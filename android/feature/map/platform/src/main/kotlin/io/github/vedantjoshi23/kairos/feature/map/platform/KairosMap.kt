@@ -152,7 +152,7 @@ fun KairosMap(
     // The attribution "i" rides above whatever occupies the bottom slot (STD-SKINS rule 4).
     LaunchedEffect(attributionBottomPx, attributionTint) {
         mapView.getMapAsync { map ->
-            // Inside the leading 24 dp of the credits pill, which starts 16 dp from the edge.
+            // In the 28 dp slot left of the credits pill, which starts 16 dp from the edge.
             map.uiSettings.setAttributionMargins((18 * density).toInt(), 0, 0, attributionBottomPx)
             map.uiSettings.setAttributionTintColor(attributionTint)
         }

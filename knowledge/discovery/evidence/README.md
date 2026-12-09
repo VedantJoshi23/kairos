@@ -2794,6 +2794,20 @@ claims:
     confidence: 90
     evidence_ids: [EVD-057]
     investigation: feature-inventory
+  - id: KC-184
+    statement: >
+      On the device (2026-12-09), a 600 m simulated trip with a 0.3 km alarm
+      rang on the alarm stream and posted the arrival alert. With the phone in
+      use, Android showed it as a heads-up, not the full-screen activity; the
+      full-screen alarm opens from it and on the lock screen. The alarm screen
+      read "Within 300 m of Dropped pin", Dismiss stopped the sound, and the
+      session ended once every alarm was dismissed. The Law 14 manual pass
+      (TalkBack, lock screen, 200% font, tap guard) still needs a person and is
+      a gate before any Play submission.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-057]
+    investigation: technical-debt
 ```
 
 ---

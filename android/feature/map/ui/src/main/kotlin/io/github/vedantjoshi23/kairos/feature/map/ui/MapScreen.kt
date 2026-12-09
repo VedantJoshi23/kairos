@@ -49,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -133,7 +132,8 @@ fun MapScreen(
             bottomPaddingPx = (height - bottomTopPx).toInt().coerceAtLeast(0),
             // The "i" (about 20 dp) is centred in the 28 dp pill: 4 dp above the pill's bottom edge.
             attributionBottomPx = (height - creditBottomPx + with(density) { 4.dp.toPx() }).toInt().coerceAtLeast(0),
-            attributionTint = MaterialTheme.colorScheme.onSurface.toArgb(),
+            // The "i" sits on the map itself, so it follows the skin's brightness, not the app theme.
+            attributionTint = if (selected?.isLight != false) 0xFF0E1A24.toInt() else 0xFFFFFFFF.toInt(),
             onLongPress = onLongPress,
             onBearingChange = { bearing = it },
             onUserPan = onUserPan,
@@ -172,14 +172,16 @@ fun MapScreen(
                 .onGloballyPositioned { bottomTopPx = it.positionInRoot().y },
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                // The MapLibre attribution "i" is drawn in this pill's leading 24 dp (proxy review P1-5).
+                // The MapLibre attribution "i" is drawn by the map in this 28 dp slot, centred on the pill:
+                // an opaque pill over it would hide it (EVD-057).
+                Spacer(Modifier.width(28.dp))
                 ChromeSurface(
                     onClick = onShowCredits,
                     shape = MaterialTheme.shapes.small,
                     modifier = Modifier.height(28.dp).onGloballyPositioned { creditBottomPx = it.positionInRoot().y + it.size.height }
                         .semantics { contentDescription = "Map credits: OpenStreetMap contributors" },
                 ) {
-                    Box(Modifier.padding(start = 28.dp, end = 10.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
                         Text("© OpenStreetMap", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

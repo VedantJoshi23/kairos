@@ -28,7 +28,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
@@ -83,7 +85,12 @@ private fun SkinCard(skin: SkinMeta, selected: Boolean, onClick: () -> Unit, mod
         modifier
             .clip(MaterialTheme.shapes.medium)
             .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
-            .semantics { contentDescription = description }
+            // Stated explicitly as well, so TalkBack and UI tests both see which style is active.
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                this.selected = selected
+                stateDescription = if (selected) "Selected" else "Not selected"
+            }
             .padding(4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
