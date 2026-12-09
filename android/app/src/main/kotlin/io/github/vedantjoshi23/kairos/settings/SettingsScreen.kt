@@ -87,6 +87,7 @@ internal fun SettingsScreen(deps: SettingsDeps, onBack: () -> Unit, onNavigate: 
             headline = "Map style",
             supporting = SkinNames.of(skinId),
             leading = KairosIcons.Layers,
+            trailing = chevron,
             modifier = Modifier.clickable { onNavigate(SettingsRoutes.STYLE) },
         )
         SwitchRow(
@@ -110,6 +111,10 @@ internal fun SettingsScreen(deps: SettingsDeps, onBack: () -> Unit, onNavigate: 
                             selected = theme == mode,
                             onClick = { scope.launch { deps.settings.setTheme(mode) } },
                             shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
                         ) { Text(label) }
                     }
                 }
@@ -174,11 +179,13 @@ internal fun SettingsScreen(deps: SettingsDeps, onBack: () -> Unit, onNavigate: 
         SettingRow(
             headline = "Map data and credits",
             leading = KairosIcons.Map,
+            trailing = chevron,
             modifier = Modifier.clickable { onNavigate(SettingsRoutes.ABOUT) },
         )
         SettingRow(
             headline = "Open-source licences",
-            leading = KairosIcons.Policy,
+            leading = KairosIcons.License,
+            trailing = chevron,
             modifier = Modifier.clickable { onNavigate(SettingsRoutes.LICENCES) },
         )
         SettingRow(
@@ -196,6 +203,7 @@ internal fun SettingsScreen(deps: SettingsDeps, onBack: () -> Unit, onNavigate: 
             headline = "Crash reports",
             supporting = if (hasCrash) "1 saved report" else "None",
             leading = KairosIcons.BugReport,
+            trailing = chevron,
             modifier = Modifier.clickable { onNavigate(SettingsRoutes.CRASH) },
         )
 
@@ -273,3 +281,6 @@ internal fun SettingsScreen(deps: SettingsDeps, onBack: () -> Unit, onNavigate: 
 private val DateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 
 private fun formatDate(ms: Long): String = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(DateFormat)
+
+/** Rows that open an in-app page end in a chevron (proxy review P1-7). */
+private val chevron: @Composable () -> Unit = { Icon(KairosIcons.ChevronRight, contentDescription = null) }

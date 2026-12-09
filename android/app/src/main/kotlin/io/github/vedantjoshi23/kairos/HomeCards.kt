@@ -69,9 +69,9 @@ private val cardShape @Composable get() = MaterialTheme.shapes.large
 @Composable
 fun WelcomeCard(onDismiss: () -> Unit) {
     ChromeSurface(shape = cardShape, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(Modifier.size(48.dp).background(Brand.Ink, CircleShape), contentAlignment = Alignment.Center) { BrandRing(36.dp) }
+        Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp)) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) { BrandRing(30.dp) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Never miss your stop", style = MaterialTheme.typography.titleMedium)
                     Text(
@@ -81,6 +81,7 @@ fun WelcomeCard(onDismiss: () -> Unit) {
                     )
                 }
             }
+            Spacer(Modifier.height(8.dp))
             TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Got it") }
         }
     }
@@ -123,7 +124,7 @@ fun DestinationCard(
                 if (distanceM != null) {
                     Text("${formatDistance(distanceM)} away in a straight line", style = MaterialTheme.typography.bodyMedium.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    TextButton(onClick = onShowDistance, contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
+                    TextButton(onClick = onShowDistance, contentPadding = androidx.compose.foundation.layout.PaddingValues(end = 12.dp)) {
                         Icon(KairosIcons.MyLocation, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Show distance from me")

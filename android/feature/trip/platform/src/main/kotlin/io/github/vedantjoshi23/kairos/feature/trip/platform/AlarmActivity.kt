@@ -393,6 +393,24 @@ private fun MomentRing(kind: AlertKind, style: KindStyle) {
                     size = Size(size.width - stroke, size.height - stroke),
                     style = Stroke(width = stroke, cap = StrokeCap.Round),
                 )
+                // The brand "moment ring": a 300° arc with the traveller in the 60° gap at upper right.
+                AlertKind.ARRIVAL -> {
+                    drawArc(
+                        color = style.accent,
+                        startAngle = -15f,
+                        sweepAngle = 300f,
+                        useCenter = false,
+                        topLeft = Offset(stroke / 2f, stroke / 2f),
+                        size = Size(size.width - stroke, size.height - stroke),
+                        style = Stroke(width = stroke, cap = StrokeCap.Round),
+                    )
+                    val a = Math.toRadians(-45.0)
+                    drawCircle(
+                        color = Brand.TealLight,
+                        radius = 12.dp.toPx(),
+                        center = Offset(center.x + radius * kotlin.math.cos(a).toFloat(), center.y + radius * kotlin.math.sin(a).toFloat()),
+                    )
+                }
                 else -> drawCircle(color = style.accent, radius = radius, style = Stroke(width = stroke))
             }
         }

@@ -1,5 +1,6 @@
 package io.github.vedantjoshi23.kairos.feature.map.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -48,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -116,6 +118,7 @@ fun MapScreen(
     val reduced = LocalReducedMotion.current
     // A new occupant (a dropped pin, a started trip) takes the slot back from the picker.
     LaunchedEffect(slotKey) { pickerOpen = false }
+    BackHandler(enabled = pickerOpen) { pickerOpen = false }
 
     Box(Modifier.fillMaxSize().onGloballyPositioned { rootHeightPx = it.size.height }) {
         val height = if (rootHeightPx > 0) rootHeightPx.toFloat() else screenPx
@@ -128,7 +131,9 @@ fun MapScreen(
             animate = !reduced,
             topPaddingDp = 72,
             bottomPaddingPx = (height - bottomTopPx).toInt().coerceAtLeast(0),
-            attributionBottomPx = (height - creditBottomPx).toInt().coerceAtLeast(0),
+            // The "i" (about 20 dp) is centred in the 28 dp pill: 4 dp above the pill's bottom edge.
+            attributionBottomPx = (height - creditBottomPx + with(density) { 4.dp.toPx() }).toInt().coerceAtLeast(0),
+            attributionTint = MaterialTheme.colorScheme.onSurface.toArgb(),
             onLongPress = onLongPress,
             onBearingChange = { bearing = it },
             onUserPan = onUserPan,
@@ -167,18 +172,20 @@ fun MapScreen(
                 .onGloballyPositioned { bottomTopPx = it.positionInRoot().y },
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                Spacer(Modifier.width(32.dp)) // the MapLibre attribution "i" sits here
+                // The MapLibre attribution "i" is drawn in this pill's leading 24 dp (proxy review P1-5).
                 ChromeSurface(
                     onClick = onShowCredits,
                     shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.height(24.dp).onGloballyPositioned { creditBottomPx = it.positionInRoot().y + it.size.height }
+                    modifier = Modifier.height(28.dp).onGloballyPositioned { creditBottomPx = it.positionInRoot().y + it.size.height }
                         .semantics { contentDescription = "Map credits: OpenStreetMap contributors" },
                 ) {
-                    Box(Modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.padding(start = 28.dp, end = 10.dp), contentAlignment = Alignment.Center) {
                         Text("© OpenStreetMap", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Spacer(Modifier.weight(1f))
+                // Hidden while the picker is open, so locate-me never leaves the thumb zone (P1-6).
+                AnimatedVisibility(visible = !pickerOpen, enter = fadeIn(tween(motionMs(150))), exit = fadeOut(tween(motionMs(150)))) {
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (selected?.is3D == true) {
                         ChromeSurface(
@@ -195,6 +202,7 @@ fun MapScreen(
                         }
                     }
                     LocateFab(locate, onLocateMe)
+                }
                 }
             }
             Spacer(Modifier.height(16.dp))

@@ -33,6 +33,8 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -152,10 +154,11 @@ fun ArmTripSheet(
         }
     }
 
-    Column(Modifier.fillMaxWidth()) {
+    // Full height, so the sheet always reaches the top and the Start bar sits at the bottom (proxy review P0-1).
+    Column(Modifier.fillMaxWidth().fillMaxHeight()) {
         Column(
             Modifier
-                .weight(1f, fill = false)
+                .weight(1f)
                 .verticalScroll(scroll)
                 .padding(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -223,7 +226,9 @@ fun ArmTripSheet(
 
             if (findings.isNotEmpty()) {
                 Text("Before you go", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-                findings.forEach { f -> FindingItem(f, onFix = { onFix(f.item) }) }
+                // One location row: when both are missing, the permission row's Fix runs disclosure-then-permission.
+                val shown = if (findings.any { it.item == PreflightItem.LOCATION_PERMISSION }) findings.filterNot { it.item == PreflightItem.DISCLOSURE } else findings
+                shown.forEach { f -> FindingItem(f, onFix = { onFix(f.item) }) }
             }
         }
 
@@ -326,6 +331,10 @@ private fun ModePicker(mode: TravelMode, onSelect: (TravelMode) -> Unit) {
                     selected = m == mode,
                     onClick = { onSelect(m) },
                     shape = SegmentedButtonDefaults.itemShape(index = i, count = modes.size),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
                     icon = { Icon(modeIcon(m), contentDescription = null, modifier = Modifier.size(18.dp)) },
                     label = { Text(modeLabel(m)) },
                 )
@@ -413,12 +422,20 @@ private fun LogSlider(meters: Double, alarmNumber: Int, onChange: (Double) -> Un
             }
         },
     ) {
-        Slider(
-            value = position,
-            onValueChange = { onChange(LogScale.snap(LogScale.meters(it))) },
-            valueRange = 0f..1f,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Column {
+            Slider(
+                value = position,
+                onValueChange = { onChange(LogScale.snap(LogScale.meters(it))) },
+                valueRange = 0f..1f,
+                colors = SliderDefaults.colors(inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Text("200 m", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.weight(1f))
+                Text("50 km", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 
@@ -518,7 +535,7 @@ object PreflightText {
         PreflightItem.LOCATION_PERMISSION -> "allow location access"
         PreflightItem.SYSTEM_LOCATION -> "turn on location"
         PreflightItem.FIX_SOURCE -> "Google Play services is required for location"
-        PreflightItem.PRECISION -> "allow precise location for small radii"
+        PreflightItem.PRECISION -> "allow precise location so short distances work"
         PreflightItem.NOTIFICATIONS -> "allow notifications so the alarm can ring"
         PreflightItem.ALARM_VOLUME -> "alarm volume is 0; vibration and the screen will still wake you"
         PreflightItem.FULL_SCREEN_INTENT -> "full-screen alarms are off; a loud heads-up alarm will be used"

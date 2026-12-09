@@ -91,6 +91,7 @@ fun KairosMap(
     topPaddingDp: Int,
     bottomPaddingPx: Int,
     attributionBottomPx: Int,
+    attributionTint: Int,
     onLongPress: (lat: Double, lon: Double) -> Unit,
     onBearingChange: (Float) -> Unit,
     onUserPan: () -> Unit,
@@ -149,8 +150,12 @@ fun KairosMap(
     }, modifier = modifier)
 
     // The attribution "i" rides above whatever occupies the bottom slot (STD-SKINS rule 4).
-    LaunchedEffect(attributionBottomPx) {
-        mapView.getMapAsync { map -> map.uiSettings.setAttributionMargins((16 * density).toInt(), 0, 0, attributionBottomPx) }
+    LaunchedEffect(attributionBottomPx, attributionTint) {
+        mapView.getMapAsync { map ->
+            // Inside the leading 24 dp of the credits pill, which starts 16 dp from the edge.
+            map.uiSettings.setAttributionMargins((18 * density).toInt(), 0, 0, attributionBottomPx)
+            map.uiSettings.setAttributionTintColor(attributionTint)
+        }
     }
 
     // Skin switch: the camera is untouched, overlays and grid are redrawn (C1, J2).
