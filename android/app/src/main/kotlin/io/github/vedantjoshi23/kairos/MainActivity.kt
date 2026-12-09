@@ -47,6 +47,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.luminance
+import android.view.WindowManager
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -488,6 +492,7 @@ class MainActivity : ComponentActivity() {
                 onDismissRequest = decline,
                 properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false),
             ) {
+                FullScreenDialogWindow()
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     DisclosureScreen(
                         onAccept = {
@@ -528,6 +533,35 @@ class MainActivity : ComponentActivity() {
             )
         }
     }
+
+    /**
+     * Makes the enclosing Dialog window cover the whole screen, edge-to-edge, so its content's
+     * safeDrawing insets keep the sticky buttons above the gesture bar (EVD-057).
+     */
+    @Composable
+    private fun FullScreenDialogWindow() {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+        val light = !isSystemInDarkThemeFor(MaterialTheme.colorScheme.background)
+        SideEffect {
+            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            if (Build.VERSION.SDK_INT >= 28) {
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+            @Suppress("DEPRECATION")
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = light
+                isAppearanceLightNavigationBars = light
+            }
+        }
+    }
+
+    private fun isSystemInDarkThemeFor(background: androidx.compose.ui.graphics.Color): Boolean = background.luminance() < 0.5f
 
     /** With no known position, a simulation starts 15 km north of the destination. */
     private fun offsetNorth(p: LatLng, meters: Double): LatLng =

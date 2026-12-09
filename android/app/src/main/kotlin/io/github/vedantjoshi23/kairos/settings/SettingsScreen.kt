@@ -36,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
+import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmActivity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import io.github.vedantjoshi23.kairos.CrashGuard
@@ -206,6 +208,21 @@ internal fun SettingsScreen(deps: SettingsDeps, onBack: () -> Unit, onNavigate: 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp).heightIn(min = 56.dp),
             )
+            // Design QA only: opens each alarm screen with no trip behind it, so its buttons do nothing.
+            listOf(
+                AlertKind.ARRIVAL to "Preview arrival alarm",
+                AlertKind.LOCATION_LOST to "Preview location-lost alarm",
+                AlertKind.TRIP_INTERRUPTED to "Preview interrupted alarm",
+                AlertKind.STALE_TRIP_PROMPT to "Preview still-travelling prompt",
+            ).forEach { (kind, label) ->
+                SettingRow(
+                    headline = label,
+                    leading = KairosIcons.Alarm,
+                    modifier = Modifier.clickable {
+                        context.startActivity(AlarmActivity.intent(context, kind, alarmId = null, radiusM = 10_000.0, distanceM = 9_600.0))
+                    },
+                )
+            }
         }
         Spacer(Modifier.height(24.dp))
     }
