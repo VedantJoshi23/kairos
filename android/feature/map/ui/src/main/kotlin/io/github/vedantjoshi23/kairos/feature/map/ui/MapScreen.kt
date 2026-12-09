@@ -130,8 +130,9 @@ fun MapScreen(
             animate = !reduced,
             topPaddingDp = 72,
             bottomPaddingPx = (height - bottomTopPx).toInt().coerceAtLeast(0),
-            // The "i" (about 20 dp) is centred in the 28 dp pill: 4 dp above the pill's bottom edge.
-            attributionBottomPx = (height - creditBottomPx + with(density) { 4.dp.toPx() }).toInt().coerceAtLeast(0),
+            // Centres the "i" on the 28 dp pill. 13 dp, measured on device: the 21 dp icon plus
+            // MapLibre's own padding below it (EVD-057).
+            attributionBottomPx = (height - creditBottomPx + with(density) { 13.dp.toPx() }).toInt().coerceAtLeast(0),
             // The "i" sits on the map itself, so it follows the skin's brightness, not the app theme.
             attributionTint = if (selected?.isLight != false) 0xFF0E1A24.toInt() else 0xFFFFFFFF.toInt(),
             onLongPress = onLongPress,
