@@ -20,6 +20,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -450,7 +455,10 @@ class MainActivity : ComponentActivity() {
             ModalBottomSheet(
                 onDismissRequest = { arming = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                // The sheet stops 24 dp below the status bar (UX-BRIEF §3.5; proxy review A).
+                modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 24.dp),
             ) {
+                SheetBarsFollowTheme()
                 ArmTripSheet(
                     destinationLabel = PIN_LABEL,
                     context = ArmContext(
@@ -556,6 +564,19 @@ class MainActivity : ComponentActivity() {
             window.statusBarColor = android.graphics.Color.TRANSPARENT
             @Suppress("DEPRECATION")
             window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = light
+                isAppearanceLightNavigationBars = light
+            }
+        }
+    }
+
+    /** A sheet is its own window: its status-bar icons follow the app theme, not the skin below. */
+    @Composable
+    private fun SheetBarsFollowTheme() {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+        val light = !isSystemInDarkThemeFor(MaterialTheme.colorScheme.background)
+        SideEffect {
             WindowCompat.getInsetsController(window, window.decorView).apply {
                 isAppearanceLightStatusBars = light
                 isAppearanceLightNavigationBars = light

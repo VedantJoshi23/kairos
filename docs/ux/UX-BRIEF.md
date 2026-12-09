@@ -3,7 +3,7 @@
 - **Author:** Owner proxy (ADR-0001), on the owner's instruction of 2026-12-09: "production-grade user interface design, splash screens, animation, user experience overall … Do not expect any inputs from my end anymore."
 - **Status:** Approved by the owner proxy for implementation on `m8/slice-1` (and later slices). This is a design brief, **not a spec**. It changes looks, layout, copy and motion. It changes **no behaviour** that a Frozen spec defines. Where a good UX idea would need a behaviour change, it is marked **needs spec revision** and is **not** built.
 - **Applies with:** `PRM-FEATURE` for each story. Any gap between the code and a Frozen spec that this work finds is logged in `knowledge/decisions/DIVERGENCE-LOG.md`, not fixed silently.
-- **Reference device:** Nothing A142, 1084 × 2412 px, about 2.625 px per dp (about 413 × 919 dp). Acceptance criteria give dp; multiply by 2.625 to check px bounds in a `uiautomator dump`.
+- **Reference device:** Nothing A142, 1084 × 2412 px, 375 dpi at the phone's display-size setting, about 2.34 px per dp (about 463 × 1031 dp; measured with `adb shell wm density`). Acceptance criteria give dp; multiply by 2.34 to check px bounds in a `uiautomator dump`.
 
 ### Binding guardrails (cited, not restated)
 
@@ -529,7 +529,7 @@ Priority:
 
 "**Spec touch**" marks a story that touches a Frozen spec's behaviour path. Every such story here is a looks-only change on top of unchanged behaviour, unless it says **needs spec revision**. In that case only the compliant part is built.
 
-Verification uses a device screenshot and/or `adb shell uiautomator dump` on the A142 (px = dp × 2.625). TalkBack checks are manual.
+Verification uses a device screenshot and/or `adb shell uiautomator dump` on the A142 (px = dp × 2.34). TalkBack checks are manual.
 
 ### UX-01 · Design system and theme (P0)
 
