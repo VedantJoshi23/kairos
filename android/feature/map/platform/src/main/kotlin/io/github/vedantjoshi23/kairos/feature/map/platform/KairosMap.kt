@@ -73,6 +73,9 @@ sealed interface CameraRequest {
     /** Fit every point in view. */
     data class Fit(val points: List<Pair<Double, Double>>, override val id: Long = System.nanoTime()) : CameraRequest
 
+    /** Zoom in to at least [zoom], keeping the centre (the 2D/3D button, so 3D buildings show). */
+    data class ZoomAtLeast(val zoom: Double, override val id: Long = System.nanoTime()) : CameraRequest
+
     /** Bearing back to north; in 2D the tilt goes back to 0 too. */
     data class North(override val id: Long = System.nanoTime()) : CameraRequest
 }
@@ -169,7 +172,8 @@ fun KairosMap(
     LaunchedEffect(showGrid) {
         mapView.getMapAsync { map -> map.style?.let { s -> drawGrid(map, s, showGrid) } }
     }
-    // 3D shows a tilted camera; 2D is flat and tilt gestures are off. Only a toggle moves the camera.
+    // 3D shows a tilted camera; 2D is flat and tilt gestures are off. A skin switch keeps the
+    // centre and zoom (FEAT-SKINNED-MAP §3); only the 2D/3D button also zooms in (ZoomAtLeast).
     val previousTilted = remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(tilted) {
         mapView.getMapAsync { map ->
@@ -178,7 +182,7 @@ fun KairosMap(
             previousTilted.value = tilted
             val cam = map.cameraPosition
             val target = CameraPosition.Builder(cam)
-            if (tilted && toggled) target.tilt(TILT_3D).zoom(max(cam.zoom, ZOOM_3D))
+            if (tilted && toggled) target.tilt(TILT_3D)
             else if (!tilted) target.tilt(0.0)
             else return@getMapAsync
             move(map, CameraUpdateFactory.newCameraPosition(target.build()), animate, 500)
@@ -207,6 +211,10 @@ fun KairosMap(
                     val update = CameraUpdateFactory.newLatLngBounds(bounds, pad, (top + pad).toInt(), pad, (bottom + pad).toInt())
                     move(map, update, animate, 600)
                 }
+                is CameraRequest.ZoomAtLeast -> {
+                    val cam = map.cameraPosition
+                    if (cam.zoom < request.zoom) move(map, CameraUpdateFactory.zoomTo(request.zoom), animate, 500)
+                }
                 is CameraRequest.North -> {
                     val builder = CameraPosition.Builder(map.cameraPosition).bearing(0.0)
                     if (!tilted) builder.tilt(0.0)
@@ -223,9 +231,6 @@ private fun move(map: MapLibreMap, update: org.maplibre.android.camera.CameraUpd
 }
 
 private const val TILT_3D = 55.0
-
-/** 3D buildings start at z13 (skin styles); open 3D a little closer so they read as a city. */
-private const val ZOOM_3D = 15.5
 
 private const val OVERLAY_SOURCE = "kairos-overlays"
 

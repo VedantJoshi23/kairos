@@ -38,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -113,6 +114,8 @@ fun MapScreen(
     var rootHeightPx by remember { mutableIntStateOf(0) }
     var creditBottomPx by remember { mutableFloatStateOf(screenPx) }
     val reduced = LocalReducedMotion.current
+    // A new occupant (a dropped pin, a started trip) takes the slot back from the picker.
+    LaunchedEffect(slotKey) { pickerOpen = false }
 
     Box(Modifier.fillMaxSize().onGloballyPositioned { rootHeightPx = it.size.height }) {
         val height = if (rootHeightPx > 0) rootHeightPx.toFloat() else screenPx
@@ -179,7 +182,10 @@ fun MapScreen(
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (selected?.is3D == true) {
                         ChromeSurface(
-                            onClick = { onFlatChange(!flat) },
+                            onClick = {
+                                onFlatChange(!flat)
+                                if (flat) onCameraRequest(CameraRequest.ZoomAtLeast(ZOOM_3D))
+                            },
                             modifier = Modifier.size(48.dp).semantics { contentDescription = if (flat) "Switch to 3D view" else "Switch to flat 2D view" },
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -214,6 +220,9 @@ fun MapScreen(
 }
 
 private object PickerKey
+
+/** 3D buildings start at z13 (skin styles); the 3D button opens a little closer so they read as a city (KC-181). */
+private const val ZOOM_3D = 15.5
 
 @Composable
 private fun SkinPill(skins: List<SkinMeta>, selected: SkinMeta?, onOpen: () -> Unit, onSelectSkin: (String) -> Unit, tilted: Boolean) {

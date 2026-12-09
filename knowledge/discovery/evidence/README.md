@@ -2757,6 +2757,47 @@ claims:
 
 ---
 
+## EVD-057
+
+```yaml
+id: EVD-057
+type: repository
+source: UI overhaul increment 1 (docs/ux/UX-BRIEF.md) on the owner's Nothing A142 over adb, 2026-12-09; CI runs 48291163250 and 48291608756
+received: 2026-12-09
+summary: >
+  The production UI overhaul (UX-01 to UX-13 and UX-16) builds and runs on the
+  device. Device checks found four defects, all fixed: the splash exit animation
+  crashed when the app started without a launcher icon (null icon view); the
+  location disclosure opened behind the arm-trip sheet's window; a skin switch
+  zoomed the camera in (FEAT-SKINNED-MAP keeps the camera); and the status-bar
+  icons stayed light over light skins. CI debug builds now share a fixed debug
+  key, so each build installs over the last.
+pipeline: repository
+processed: true
+claims:
+  - id: KC-182
+    statement: >
+      The prominent location disclosure must render in its own top-level window
+      (a full-screen dialog). Drawn in the activity window it can sit under a
+      bottom sheet, unseen, which would break STD-COMPLIANCE rule 2.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-057]
+    investigation: hidden-business-rules
+  - id: KC-183
+    statement: >
+      A skin switch keeps the camera centre and zoom and only changes tilt; the
+      2D/3D button alone zooms in to 15.5 so 3D buildings show. Status-bar icon
+      colour follows the skin's land luminance (cut-off 0.179) and is re-applied
+      on every composition, because sheets reset it.
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-057]
+    investigation: feature-inventory
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

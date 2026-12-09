@@ -11,7 +11,6 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -47,8 +46,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -115,8 +117,9 @@ class MainActivity : ComponentActivity() {
             if (systemAnimationsOff(this)) {
                 provider.remove()
             } else {
-                provider.iconView.animate().scaleX(0.9f).scaleY(0.9f).setDuration(200).start()
-                provider.view.animate().alpha(0f).setDuration(200).withEndAction { provider.remove() }.start()
+                // The icon view is null when the app starts without a launcher icon (shortcuts, adb, some
+                // launchers), so only the splash view itself is animated (EVD-057).
+                provider.view.animate().alpha(0f).scaleX(1.04f).scaleY(1.04f).setDuration(200).withEndAction { provider.remove() }.start()
             }
         }
         super.onCreate(savedInstanceState)
@@ -206,9 +209,10 @@ class MainActivity : ComponentActivity() {
 
     /** Status-bar icons follow the skin under them (UX-BRIEF §1.3 rule 4). */
     private fun systemBarsFor(lightMap: Boolean) {
-        val transparent = android.graphics.Color.TRANSPARENT
-        val style = if (lightMap) SystemBarStyle.light(transparent, transparent) else SystemBarStyle.dark(transparent)
-        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = lightMap
+            isAppearanceLightNavigationBars = lightMap
+        }
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -257,7 +261,8 @@ class MainActivity : ComponentActivity() {
         val pinHintDone by settings.pinHintDone.collectAsState(initial = true)
 
         val lightMap = skin?.isLight ?: true
-        LaunchedEffect(lightMap) { systemBarsFor(lightMap) }
+        // Re-asserted on every composition: sheets and dialogs can reset the bar appearance (EVD-057).
+        SideEffect { systemBarsFor(lightMap) }
 
         val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
             val granted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
@@ -434,23 +439,6 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            if (showDisclosure) {
-                BackHandler { scope.launch { consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = false) }; showDisclosure = false; pendingAfterConsent = null; declined = true }
-                DisclosureScreen(
-                    onAccept = {
-                        scope.launch {
-                            consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = true)
-                            disclosed = true
-                            showDisclosure = false
-                            permissions.launch(requiredPermissions())
-                        }
-                    },
-                    onDecline = {
-                        scope.launch { consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = false) }
-                        showDisclosure = false; pendingAfterConsent = null; declined = true
-                    },
-                )
-            }
         }
 
         val dest = destination
@@ -486,6 +474,33 @@ class MainActivity : ComponentActivity() {
                     onFix = { item -> fix(item, ctx) { withLocation {} } },
                     onCancel = { arming = false },
                 )
+            }
+        }
+
+        // The disclosure gets its own full-screen window, so it is always on top, even over the
+        // arm-trip sheet (STD-COMPLIANCE rule 2; EVD-057). Back or outside = "Not now".
+        if (showDisclosure) {
+            val decline = {
+                scope.launch { consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = false) }
+                showDisclosure = false; pendingAfterConsent = null; declined = true
+            }
+            Dialog(
+                onDismissRequest = decline,
+                properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false),
+            ) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    DisclosureScreen(
+                        onAccept = {
+                            scope.launch {
+                                consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = true)
+                                disclosed = true
+                                showDisclosure = false
+                                permissions.launch(requiredPermissions())
+                            }
+                        },
+                        onDecline = decline,
+                    )
+                }
             }
         }
 

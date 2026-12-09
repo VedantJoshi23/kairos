@@ -16,6 +16,7 @@ local.properties
 
 # Secrets: never commit (STD-SECURITY rule 1)
 *.keystore
+!android/app/debug.keystore
 *.jks
 *.p12
 .env

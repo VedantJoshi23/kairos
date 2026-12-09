@@ -18,7 +18,20 @@ android {
         versionName = "0.1.0-slice1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // A fixed debug key, so every CI build installs over the last one. Debug keys are not secret;
+    // the release key is never in the repository.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
         }
