@@ -34,6 +34,15 @@ class StyleGuardTest {
         val src = obj["sources"]!!.jsonObject["openmaptiles"]!!.jsonObject
         assertEquals("https://t/{z}/{x}/{y}.pbf", src["tiles"]!!.jsonArray.single().jsonPrimitive.content)
         assertEquals(null, src["url"])
+        // Without maxzoom the renderer fetches empty z15+ tiles and the map goes blank.
+        assertEquals(StyleGuard.TILE_MAX_ZOOM, src["maxzoom"]!!.jsonPrimitive.content.toInt())
         assertEquals("asset://glyphs/{fontstack}/{range}.pbf", obj["glyphs"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun tileJsonEndpointFollowsTheProvidersCurrentVersion() {
+        val result = StyleGuard.prepare(style, "https://t/planet", null)
+        val src = Json.parseToJsonElement(result.styleJson).jsonObject["sources"]!!.jsonObject["openmaptiles"]!!.jsonObject
+        assertEquals("https://t/planet", src["url"]!!.jsonPrimitive.content)
+        assertEquals(null, src["tiles"])
     }
 }

@@ -63,6 +63,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmActivity
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmContext
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmTripSheet
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -155,17 +156,27 @@ class MainActivity : ComponentActivity() {
         }
 
         fun locateOnce() = scope.launch {
-            val fix = runCatching { withTimeoutOrNull(15_000) { location.fixes(tripActive = false).firstOrNull() } }
-                .onFailure { CrashGuard.record(ctx, "locateOnce", it) }
-                .getOrNull()
+            val fix = try {
+                withTimeoutOrNull(15_000) { location.fixes(tripActive = false).firstOrNull() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                CrashGuard.record(ctx, "locateOnce", e); null
+            }
             if (fix != null) { me = fix; center = fix.position.lat to fix.position.lon }
         }
 
         // While a trip or a simulation runs, follow the fixes so the "You" marker moves.
         LaunchedEffect(tripActive, simulating) {
             if (!tripActive && !simulating) return@LaunchedEffect
-            runCatching { location.fixes(tripActive = false).collect { me = it } }
-                .onFailure { CrashGuard.record(ctx, "followFixes", it) }
+            // Cancellation (trip ended, composition left) is normal, not a crash: rethrow it.
+            try {
+                location.fixes(tripActive = false).collect { me = it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                CrashGuard.record(ctx, "followFixes", e)
+            }
         }
 
         if (showDisclosure) {

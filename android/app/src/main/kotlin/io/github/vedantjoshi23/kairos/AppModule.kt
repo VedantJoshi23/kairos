@@ -21,7 +21,8 @@ object AppModule {
     @Provides @Singleton fun configResolver(): ConfigResolver = ConfigResolver(
         builtIn = BootstrapConfig(
             apiBaseUrl = "https://kairos-api.duckdns.org/",
-            tileUrl = "https://tiles.openfreemap.org/planet/20261025_080012_pt/{z}/{x}/{y}.pbf",
+            // TileJSON, not a dated tile path: OpenFreeMap retires old planet versions.
+            tileUrl = "https://tiles.openfreemap.org/planet",
             glyphUrl = null,
             demUrl = "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png",
         ),

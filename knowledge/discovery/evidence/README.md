@@ -2693,6 +2693,70 @@ claims:
 
 ---
 
+## EVD-056
+
+```yaml
+id: EVD-056
+type: conversation
+source: Owner device reports on a Nothing A142 (Android 16), 2026-12-09, including an Ahmedabad to Ankleshwar trip; adb over an SSH tunnel to the device (boot reason, rollback state, saved crash report); tile fetches from tiles.openfreemap.org
+received: 2026-12-09
+summary: >
+  First field use of slice 1. The trip alarm worked over a real journey,
+  and killing the app raised the "Trip alarm interrupted" alert as
+  designed. The owner saw a phone reboot; the device's only reboot since
+  2026-11-07 is reason "reboot,rollback_staged_install" on 2026-11-24, a
+  Google Play system update rollback, not Kairos. Three bugs were found
+  and fixed: a false "followFixes" crash report, the map going blank
+  beyond z14, and a 2D/3D toggle that never moved the camera. The tile
+  endpoint was pinned to a dated planet version; it now uses TileJSON.
+pipeline: repository
+processed: true
+claims:
+  - id: KC-178
+    statement: >
+      Kairos holds only normal app permissions and cannot reboot the
+      device. The reboot the owner saw matches the 2026-11-24 Play system
+      update rollback (persist.sys.boot.reason.history), which Android
+      triggers only on failures of updated system modules.
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-056]
+    investigation: technical-debt
+  - id: KC-179
+    statement: >
+      Catching a coroutine CancellationException is a defect: runCatching
+      around a Compose effect recorded LeftCompositionCancellationException
+      (a normal cancel) as a crash. Error boundaries must rethrow
+      cancellation.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-056]
+    investigation: technical-debt
+  - id: KC-180
+    statement: >
+      OpenFreeMap returns empty tiles above z14. A substituted tile
+      template must declare maxzoom 14 so the renderer overzooms; without
+      it the map is blank from z15. The dated planet path is retired as
+      new versions ship, so the built-in endpoint is the TileJSON URL
+      https://tiles.openfreemap.org/planet, which names the current
+      version and zoom range. StyleGuard accepts either form.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-056]
+    investigation: technical-architecture
+  - id: KC-181
+    statement: >
+      For 3D skins the toggle drives the camera: 3D tilts to 55 degrees
+      and zooms to at least 15.5 so the buildings show; 2D sets tilt 0 and
+      disables tilt gestures. App start never moves the camera.
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-056]
+    investigation: feature-inventory
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

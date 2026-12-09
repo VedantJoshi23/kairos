@@ -48,8 +48,9 @@ fun MapScreen(
     hint: String?,
     bottomPanel: @Composable () -> Unit,
 ) {
+    val tilted = skins.firstOrNull { it.id == selectedSkin }?.is3D == true && !flat
     Box(Modifier.fillMaxSize()) {
-        KairosMap(styleJson, overlays, showGrid, centerOn, onLongPress, onMapError, Modifier.fillMaxSize())
+        KairosMap(styleJson, overlays, showGrid, tilted, centerOn, onLongPress, onMapError, Modifier.fillMaxSize())
 
         Surface(
             modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp),

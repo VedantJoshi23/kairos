@@ -12,10 +12,13 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * The runtime boundary guard (Law 12, ADR-0003): strips every layer that draws the
  * `boundary` source-layer before the style reaches the renderer, and substitutes the
- * remote-configurable source endpoints. Styles themselves are bundled and linted.
+ * remote-configurable source endpoint: a TileJSON URL or a `{z}/{x}/{y}` tile template. Styles themselves are bundled and linted.
  */
 object StyleGuard {
     const val BOUNDARY_SOURCE_LAYER = "boundary"
+
+    /** OpenMapTiles vector tiles stop at z14 (KC-171); deeper zooms overzoom them instead of fetching empty tiles. */
+    const val TILE_MAX_ZOOM = 14
     private val json = Json { prettyPrint = false }
 
     data class Result(val styleJson: String, val removedLayers: Int)
@@ -36,8 +39,17 @@ object StyleGuard {
         val obj = source.jsonObject
         if (obj["type"]?.jsonPrimitive?.content != "vector") return source
         val m = obj.toMutableMap()
-        m.remove("url")
-        m["tiles"] = JsonArray(listOf(JsonPrimitive(tileUrl)))
+        if (isTemplate(tileUrl)) {
+            m.remove("url")
+            m["tiles"] = JsonArray(listOf(JsonPrimitive(tileUrl)))
+            m.putIfAbsent("maxzoom", JsonPrimitive(TILE_MAX_ZOOM))
+        } else {
+            // A TileJSON endpoint names the provider's current tile version and its zoom range.
+            m.remove("tiles")
+            m["url"] = JsonPrimitive(tileUrl)
+        }
         return JsonObject(m)
     }
+
+    private fun isTemplate(url: String) = url.contains("{z}")
 }

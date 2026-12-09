@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -66,6 +67,7 @@ fun KairosMap(
     styleJson: String,
     overlays: List<Overlay>,
     showGrid: Boolean,
+    tilted: Boolean,
     centerOn: Pair<Double, Double>?,
     onLongPress: (lat: Double, lon: Double) -> Unit,
     onError: (Throwable) -> Unit,
@@ -133,11 +135,31 @@ fun KairosMap(
     LaunchedEffect(showGrid) {
         mapView.getMapAsync { map -> map.style?.let { s -> drawGrid(map, s, showGrid) } }
     }
+    // 3D shows a tilted camera; 2D is flat and tilt gestures are off. Only a toggle moves the camera.
+    val previousTilted = remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(tilted) {
+        mapView.getMapAsync { map ->
+            map.uiSettings.isTiltGesturesEnabled = tilted
+            val toggled = previousTilted.value != null && previousTilted.value != tilted
+            previousTilted.value = tilted
+            val cam = map.cameraPosition
+            val target = CameraPosition.Builder(cam)
+            if (tilted && toggled) target.tilt(TILT_3D).zoom(max(cam.zoom, ZOOM_3D))
+            else if (!tilted) target.tilt(0.0)
+            else return@getMapAsync
+            map.animateCamera(CameraUpdateFactory.newCameraPosition(target.build()))
+        }
+    }
     LaunchedEffect(centerOn) {
         val c = centerOn ?: return@LaunchedEffect
         mapView.getMapAsync { it.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(c.first, c.second), 13.0)) }
     }
 }
+
+private const val TILT_3D = 55.0
+
+/** 3D buildings start at z13 (skin styles); open 3D a little closer so they read as a city. */
+private const val ZOOM_3D = 15.5
 
 private const val OVERLAY_SOURCE = "kairos-overlays"
 
