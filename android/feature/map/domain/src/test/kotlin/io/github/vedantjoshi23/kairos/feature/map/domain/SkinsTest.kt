@@ -22,6 +22,14 @@ class SkinsTest {
         assertTrue(metas.single { it.id == "cube-3d" }.is3D)
     }
 
+    @Test fun statusBarIconsFollowEachSkinsLand() {
+        val metas = skinsDir.listFiles()!!.filter { it.isDirectory }.associate { d ->
+            SkinMetaParser.parse(File(d, "meta.json").readText()).let { it.id to it.isLight }
+        }
+        // Sepia, cube and tactical are light under the chrome; night is dark (UX-BRIEF §1.3).
+        assertEquals(mapOf("terrain-sepia" to true, "cube-3d" to true, "tactical-grid" to true, "vertical-night" to false), metas)
+    }
+
     @Test fun threeDSkinWithoutFallbackIsRejected() {
         assertFailsWith<IllegalArgumentException> {
             SkinMetaParser.parse("""{"codename":"x","is3D":true,"fallback2D":null}""")

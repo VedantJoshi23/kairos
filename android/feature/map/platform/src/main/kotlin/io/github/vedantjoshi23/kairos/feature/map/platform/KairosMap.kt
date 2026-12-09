@@ -22,6 +22,7 @@ import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
@@ -62,18 +63,39 @@ object SkinAssets {
     }
 }
 
+/** A one-shot camera move; a new [id] re-runs the same kind of move. */
+sealed interface CameraRequest {
+    val id: Long
+
+    /** Centre on a point, zooming in to at least [minZoom]. */
+    data class Center(val lat: Double, val lon: Double, val minZoom: Double, override val id: Long = System.nanoTime()) : CameraRequest
+
+    /** Fit every point in view. */
+    data class Fit(val points: List<Pair<Double, Double>>, override val id: Long = System.nanoTime()) : CameraRequest
+
+    /** Bearing back to north; in 2D the tilt goes back to 0 too. */
+    data class North(override val id: Long = System.nanoTime()) : CameraRequest
+}
+
 @Composable
 fun KairosMap(
     styleJson: String,
     overlays: List<Overlay>,
     showGrid: Boolean,
     tilted: Boolean,
-    centerOn: Pair<Double, Double>?,
+    camera: CameraRequest?,
+    animate: Boolean,
+    topPaddingDp: Int,
+    bottomPaddingPx: Int,
+    attributionBottomPx: Int,
     onLongPress: (lat: Double, lon: Double) -> Unit,
+    onBearingChange: (Float) -> Unit,
+    onUserPan: () -> Unit,
     onError: (Throwable) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val density = context.resources.displayMetrics.density
     // Error boundary: native map start-up failures surface as an error, not a crash.
     val created = remember {
         runCatching {
@@ -89,6 +111,8 @@ fun KairosMap(
     val currentOverlays = rememberUpdatedState(overlays)
     val currentGrid = rememberUpdatedState(showGrid)
     val currentLongPress = rememberUpdatedState(onLongPress)
+    val currentBearing = rememberUpdatedState(onBearingChange)
+    val currentPan = rememberUpdatedState(onUserPan)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -106,15 +130,25 @@ fun KairosMap(
     }
     AndroidView(factory = {
         mapView.getMapAsync { map ->
-            // Attribution stays visible on every map view (R11).
+            // Attribution stays visible on every map view (R11); the logo and built-in compass are off.
             map.uiSettings.isAttributionEnabled = true
             map.uiSettings.isLogoEnabled = false
+            map.uiSettings.isCompassEnabled = false
             map.cameraPosition = CameraPosition.Builder().target(LatLng(22.0, 79.0)).zoom(4.0).build()
             map.addOnMapLongClickListener { p -> currentLongPress.value(p.latitude, p.longitude); true }
             map.addOnCameraIdleListener { map.style?.let { s -> drawGrid(map, s, currentGrid.value) } }
+            map.addOnCameraMoveListener { currentBearing.value(map.cameraPosition.bearing.toFloat()) }
+            map.addOnCameraMoveStartedListener { reason ->
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) currentPan.value()
+            }
         }
         mapView
     }, modifier = modifier)
+
+    // The attribution "i" rides above whatever occupies the bottom slot (STD-SKINS rule 4).
+    LaunchedEffect(attributionBottomPx) {
+        mapView.getMapAsync { map -> map.uiSettings.setAttributionMargins((16 * density).toInt(), 0, 0, attributionBottomPx) }
+    }
 
     // Skin switch: the camera is untouched, overlays and grid are redrawn (C1, J2).
     LaunchedEffect(styleJson) {
@@ -147,13 +181,45 @@ fun KairosMap(
             if (tilted && toggled) target.tilt(TILT_3D).zoom(max(cam.zoom, ZOOM_3D))
             else if (!tilted) target.tilt(0.0)
             else return@getMapAsync
-            map.animateCamera(CameraUpdateFactory.newCameraPosition(target.build()))
+            move(map, CameraUpdateFactory.newCameraPosition(target.build()), animate, 500)
         }
     }
-    LaunchedEffect(centerOn) {
-        val c = centerOn ?: return@LaunchedEffect
-        mapView.getMapAsync { it.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(c.first, c.second), 13.0)) }
+    LaunchedEffect(camera?.id) {
+        val request = camera ?: return@LaunchedEffect
+        mapView.getMapAsync { map ->
+            val top = (topPaddingDp * density).toDouble()
+            val bottom = bottomPaddingPx.toDouble()
+            val side = (16 * density).toDouble()
+            when (request) {
+                is CameraRequest.Center -> {
+                    val cam = map.cameraPosition
+                    val position = CameraPosition.Builder(cam)
+                        .target(LatLng(request.lat, request.lon))
+                        .zoom(max(cam.zoom, request.minZoom))
+                        .padding(side, top, side, bottom)
+                        .build()
+                    move(map, CameraUpdateFactory.newCameraPosition(position), animate, 600)
+                }
+                is CameraRequest.Fit -> {
+                    if (request.points.size < 2) return@getMapAsync
+                    val bounds = LatLngBounds.Builder().apply { request.points.forEach { include(LatLng(it.first, it.second)) } }.build()
+                    val pad = (64 * density).toInt()
+                    val update = CameraUpdateFactory.newLatLngBounds(bounds, pad, (top + pad).toInt(), pad, (bottom + pad).toInt())
+                    move(map, update, animate, 600)
+                }
+                is CameraRequest.North -> {
+                    val builder = CameraPosition.Builder(map.cameraPosition).bearing(0.0)
+                    if (!tilted) builder.tilt(0.0)
+                    move(map, CameraUpdateFactory.newCameraPosition(builder.build()), animate, 300)
+                }
+            }
+        }
     }
+}
+
+/** Reduced motion jumps instead of flying (STD-ACCESSIBILITY rule 4). */
+private fun move(map: MapLibreMap, update: org.maplibre.android.camera.CameraUpdate, animate: Boolean, ms: Int) {
+    if (animate) map.easeCamera(update, ms) else map.moveCamera(update)
 }
 
 private const val TILT_3D = 55.0
@@ -162,6 +228,13 @@ private const val TILT_3D = 55.0
 private const val ZOOM_3D = 15.5
 
 private const val OVERLAY_SOURCE = "kairos-overlays"
+
+private val Ink = "#0E1A24"
+private val Amber = "#FFB547"
+private val Teal = "#14A3AD"
+
+private fun kind(k: Overlay.Kind) =
+    org.maplibre.android.style.expressions.Expression.eq(org.maplibre.android.style.expressions.Expression.get("kind"), k.name)
 
 private fun drawOverlays(style: Style, overlays: List<Overlay>) {
     val features = overlays.map { o ->
@@ -177,34 +250,56 @@ private fun drawOverlays(style: Style, overlays: List<Overlay>) {
         return
     }
     style.addSource(GeoJsonSource(OVERLAY_SOURCE, collection))
-    // "You": a filled dot. Destination: a hollow ring. Both are labelled.
+    // Fixed brand colours with an Ink outline, legible on every skin (UX-BRIEF §1.3).
+    // "You": a filled teal dot. Destination: an open amber ring around a dot. Both are labelled,
+    // so shape and label, not colour alone, tell them apart (STD-ACCESSIBILITY rule 3).
     style.addLayer(
-        CircleLayer("kairos-me", OVERLAY_SOURCE).withProperties(
-            PropertyFactory.circleRadius(7f),
-            PropertyFactory.circleColor("#0E6B6A"),
-            PropertyFactory.circleStrokeColor("#FFFFFF"),
-            PropertyFactory.circleStrokeWidth(2.5f),
-        ).withFilter(org.maplibre.android.style.expressions.Expression.eq(
-            org.maplibre.android.style.expressions.Expression.get("kind"), "ME")),
+        CircleLayer("kairos-destination-edge", OVERLAY_SOURCE).withProperties(
+            PropertyFactory.circleRadius(14f),
+            PropertyFactory.circleOpacity(0f),
+            PropertyFactory.circleStrokeColor(Ink),
+            PropertyFactory.circleStrokeWidth(8f),
+        ).withFilter(kind(Overlay.Kind.DESTINATION)),
     )
     style.addLayer(
         CircleLayer("kairos-destination", OVERLAY_SOURCE).withProperties(
-            PropertyFactory.circleRadius(12f),
+            PropertyFactory.circleRadius(14f),
             PropertyFactory.circleOpacity(0f),
-            PropertyFactory.circleStrokeColor("#B4530A"),
+            PropertyFactory.circleStrokeColor(Amber),
             PropertyFactory.circleStrokeWidth(4f),
-        ).withFilter(org.maplibre.android.style.expressions.Expression.eq(
-            org.maplibre.android.style.expressions.Expression.get("kind"), "DESTINATION")),
+        ).withFilter(kind(Overlay.Kind.DESTINATION)),
+    )
+    style.addLayer(
+        CircleLayer("kairos-destination-dot", OVERLAY_SOURCE).withProperties(
+            PropertyFactory.circleRadius(5f),
+            PropertyFactory.circleColor(Amber),
+            PropertyFactory.circleStrokeColor(Ink),
+            PropertyFactory.circleStrokeWidth(1.5f),
+        ).withFilter(kind(Overlay.Kind.DESTINATION)),
+    )
+    style.addLayer(
+        CircleLayer("kairos-me-edge", OVERLAY_SOURCE).withProperties(
+            PropertyFactory.circleRadius(13f),
+            PropertyFactory.circleColor(Ink),
+        ).withFilter(kind(Overlay.Kind.ME)),
+    )
+    style.addLayer(
+        CircleLayer("kairos-me", OVERLAY_SOURCE).withProperties(
+            PropertyFactory.circleRadius(9f),
+            PropertyFactory.circleColor(Teal),
+            PropertyFactory.circleStrokeColor("#FFFFFF"),
+            PropertyFactory.circleStrokeWidth(3f),
+        ).withFilter(kind(Overlay.Kind.ME)),
     )
     style.addLayer(
         SymbolLayer("kairos-overlay-labels", OVERLAY_SOURCE).withProperties(
             PropertyFactory.textField(org.maplibre.android.style.expressions.Expression.get("label")),
             PropertyFactory.textFont(arrayOf("NotoSans-Regular")),
             PropertyFactory.textSize(13f),
-            PropertyFactory.textOffset(arrayOf(0f, 1.6f)),
-            PropertyFactory.textColor("#13212B"),
+            PropertyFactory.textOffset(arrayOf(0f, 2.0f)),
+            PropertyFactory.textColor(Ink),
             PropertyFactory.textHaloColor("#FFFFFF"),
-            PropertyFactory.textHaloWidth(1.8f),
+            PropertyFactory.textHaloWidth(2.2f),
             PropertyFactory.textAllowOverlap(true),
         ),
     )

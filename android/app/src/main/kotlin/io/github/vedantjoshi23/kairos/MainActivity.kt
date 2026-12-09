@@ -4,31 +4,39 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,13 +44,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.vedantjoshi23.kairos.core.config.ConfigResolver
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosTheme
+import io.github.vedantjoshi23.kairos.core.designsystem.ThemeMode
+import io.github.vedantjoshi23.kairos.core.designsystem.systemAnimationsOff
 import io.github.vedantjoshi23.kairos.core.kernel.Geo
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.location.api.ConsentApi
@@ -53,9 +68,11 @@ import io.github.vedantjoshi23.kairos.feature.location.api.LocationFixDto
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationSource
 import io.github.vedantjoshi23.kairos.feature.location.ui.DisclosureScreen
 import io.github.vedantjoshi23.kairos.feature.map.domain.SkinMeta
+import io.github.vedantjoshi23.kairos.feature.map.platform.CameraRequest
 import io.github.vedantjoshi23.kairos.feature.map.platform.DeviceClass
 import io.github.vedantjoshi23.kairos.feature.map.platform.Overlay
 import io.github.vedantjoshi23.kairos.feature.map.platform.SkinAssets
+import io.github.vedantjoshi23.kairos.feature.map.ui.LocateState
 import io.github.vedantjoshi23.kairos.feature.map.ui.MapScreen
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightInput
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightItem
@@ -63,13 +80,18 @@ import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmActivity
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmContext
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmTripSheet
+import io.github.vedantjoshi23.kairos.settings.CrashReportSheetContent
+import io.github.vedantjoshi23.kairos.settings.SettingsDeps
+import io.github.vedantjoshi23.kairos.settings.SettingsRoutes
+import io.github.vedantjoshi23.kairos.settings.settingsGraph
+import io.github.vedantjoshi23.kairos.settings.shareText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
-/** The composition root's screen: map, skins, long-press destinations and the trip flow (J1, J2, J3). */
+/** The composition root: map, skins, long-press destinations, the trip flow and Settings (J1, J2, J3). */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var location: LocationSource
@@ -82,8 +104,23 @@ class MainActivity : ComponentActivity() {
 
     private val settings by lazy { MapSettings(applicationContext) }
 
+    /** The splash stays until the first style is produced, capped at 1 s (UX-BRIEF §2.3; STD-PERFORMANCE). */
+    @Volatile private var styleReady = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
+        val started = SystemClock.elapsedRealtime()
+        splash.setKeepOnScreenCondition { !styleReady && SystemClock.elapsedRealtime() - started < 1_000 }
+        splash.setOnExitAnimationListener { provider ->
+            if (systemAnimationsOff(this)) {
+                provider.remove()
+            } else {
+                provider.iconView.animate().scaleX(0.9f).scaleY(0.9f).setDuration(200).start()
+                provider.view.animate().alpha(0f).setDuration(200).withEndAction { provider.remove() }.start()
+            }
+        }
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         if (intent.getBooleanExtra(AlarmActivity.EXTRA_RESUME, false)) {
             // Resume after an interruption is always a foreground user action (R25, R5).
             startTripService(Intent(this, TripService::class.java).setAction(TripService.ACTION_RESUME))
@@ -92,60 +129,148 @@ class MainActivity : ComponentActivity() {
         val catalog = runCatching { SkinAssets.catalog(this) }.onFailure { CrashGuard.record(this, "skinCatalog", it) }.getOrDefault(emptyList())
         val defaultFlat = DeviceClass.prefers2D(this)
         setContent {
-            KairosTheme {
-                Surface(Modifier.fillMaxSize()) {
-                    var report by remember { mutableStateOf(crash) }
+            val theme by settings.theme.collectAsState(initial = ThemeMode.SYSTEM)
+            val reduceMotion by settings.reduceMotion.collectAsState(initial = false)
+            KairosTheme(mode = theme, reduceMotion = reduceMotion) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val skinId by settings.skin(DEFAULT_SKIN).collectAsState(initial = DEFAULT_SKIN)
                     val flat by settings.flat(defaultFlat).collectAsState(initial = defaultFlat)
                     var styleAttempt by remember { mutableStateOf(0) }
                     val skin = catalog.firstOrNull { it.id == skinId } ?: catalog.firstOrNull { it.id == DEFAULT_SKIN }
-                    val style = remember(skin, flat, styleAttempt) { loadStyle(skin, flat) }
-                    when {
-                        report != null -> CrashReportScreen(report!!) { CrashGuard.clear(this@MainActivity); report = null }
-                        skin == null || style.isFailure -> ErrorCard(
-                            "The map couldn't load",
-                            style.exceptionOrNull()?.let { "${it::class.java.simpleName}: ${it.message}" } ?: "No skins were found in the app.",
-                        ) { styleAttempt++ }
-                        else -> AppRoot(style.getOrThrow(), catalog, skin, flat)
+                    val style = remember(skin, flat, styleAttempt) { loadStyle(skin, flat).also { styleReady = true } }
+                    val nav = rememberNavController()
+                    val reduced = reduceMotion || systemAnimationsOff(this@MainActivity)
+                    // Keyed on the catalogue only: rebuilding deps would rebuild the graph and could reset the
+                    // back stack while Settings is open. A reduce-motion change reaches page transitions on the next launch.
+                    val deps = remember(catalog) {
+                        SettingsDeps(
+                            settings = settings,
+                            consent = consent,
+                            catalog = catalog,
+                            defaultSkin = DEFAULT_SKIN,
+                            prefers2D = defaultFlat,
+                            tripActive = TripService.active,
+                            versionName = BuildConfig.VERSION_NAME,
+                            versionCode = BuildConfig.VERSION_CODE,
+                            isDebug = BuildConfig.DEBUG,
+                            reduceMotion = reduced,
+                        )
+                    }
+                    NavHost(
+                        navController = nav,
+                        startDestination = "map",
+                        enterTransition = { fadeIn(tween(if (reduced) 0 else 300)) },
+                        exitTransition = { fadeOut(tween(if (reduced) 0 else 300)) },
+                    ) {
+                        composable("map") {
+                            var report by remember { mutableStateOf(crash) }
+                            AppRoot(
+                                style = style.getOrNull(),
+                                styleError = when {
+                                    skin == null -> IllegalStateException("No skins were found in the app.")
+                                    else -> style.exceptionOrNull()
+                                },
+                                onRetryStyle = { styleAttempt++ },
+                                catalog = catalog,
+                                skin = skin,
+                                flat = flat,
+                                onOpenSettings = { nav.navigate(SettingsRoutes.ROOT) },
+                            )
+                            report?.let { r ->
+                                CrashSheet(
+                                    report = r,
+                                    onView = { report = null; nav.navigate(SettingsRoutes.CRASH) },
+                                    onDismiss = { report = null },
+                                )
+                            }
+                        }
+                        settingsGraph(nav, deps)
                     }
                 }
             }
         }
     }
 
-    /** Error boundary: a bad style or asset shows an error card, never a crash. */
+    /** Error boundary: a bad style or asset shows an error state, never a crash. */
     private fun loadStyle(skin: SkinMeta?, flat: Boolean): Result<String> = runCatching {
         requireNotNull(skin) { "no skin" }
         SkinAssets.load(this, skin, config.get().resolve(null, null).config.tileUrl, flatten = flat)
     }.onFailure { CrashGuard.record(this, "loadStyle", it) }
 
     /** Error boundary for starting the trip service (e.g. a background-start restriction). */
-    private fun startTripService(intent: Intent): Boolean = runCatching {
+    private fun startTripService(intent: Intent): Throwable? = runCatching {
         ContextCompat.startForegroundService(this, intent)
     }.onFailure {
         CrashGuard.record(this, "startTripService", it)
-        Toast.makeText(this, "Couldn't start the trip: ${it::class.java.simpleName}", Toast.LENGTH_LONG).show()
-    }.isSuccess
+    }.exceptionOrNull()
+
+    /** Status-bar icons follow the skin under them (UX-BRIEF §1.3 rule 4). */
+    private fun systemBarsFor(lightMap: Boolean) {
+        val transparent = android.graphics.Color.TRANSPARENT
+        val style = if (lightMap) SystemBarStyle.light(transparent, transparent) else SystemBarStyle.dark(transparent)
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    }
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun AppRoot(style: String, catalog: List<SkinMeta>, skin: SkinMeta, flat: Boolean) {
+    private fun CrashSheet(report: String, onView: () -> Unit, onDismiss: () -> Unit) {
+        val ctx = LocalContext.current
+        // Still never silent (KC-175): the report stays under Settings until it is deleted.
+        ModalBottomSheet(onDismissRequest = onDismiss) {
+            CrashReportSheetContent(report = report, onShare = { shareText(ctx, report) }, onView = onView, onDismiss = onDismiss)
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun AppRoot(
+        style: String?,
+        styleError: Throwable?,
+        onRetryStyle: () -> Unit,
+        catalog: List<SkinMeta>,
+        skin: SkinMeta?,
+        flat: Boolean,
+        onOpenSettings: () -> Unit,
+    ) {
         val scope = rememberCoroutineScope()
         val ctx = LocalContext.current
+        val haptics = LocalHapticFeedback.current
+        val snackbar = remember { SnackbarHostState() }
         var showDisclosure by remember { mutableStateOf(false) }
         var disclosed by remember { mutableStateOf(false) }
+        var declined by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { disclosed = consent.isInForce(ConsentKind.LOCATION_DISCLOSURE) }
         var pendingAfterConsent by remember { mutableStateOf<(() -> Unit)?>(null) }
         var me by remember { mutableStateOf<LocationFixDto?>(null) }
-        var center by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+        var camera by remember { mutableStateOf<CameraRequest?>(null) }
         var destination by remember { mutableStateOf<LatLng?>(null) }
-        var tripDestination by remember { mutableStateOf<LatLng?>(null) }
+        var arming by remember { mutableStateOf(false) }
+        var locating by remember { mutableStateOf(false) }
+        var following by remember { mutableStateOf(true) }
         var mapError by remember { mutableStateOf<Throwable?>(null) }
+        var showCredits by remember { mutableStateOf(false) }
+        var permanentlyDenied by remember { mutableStateOf(false) }
         val tripActive by TripService.active.collectAsState()
+        val trip by TripService.status.collectAsState()
         val simulating by simulator.active.collectAsState()
+        val welcomeSeen by settings.welcomeSeen.collectAsState(initial = true)
+        val pinHintDone by settings.pinHintDone.collectAsState(initial = true)
+
+        val lightMap = skin?.isLight ?: true
+        LaunchedEffect(lightMap) { systemBarsFor(lightMap) }
 
         val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
-            pendingAfterConsent?.invoke(); pendingAfterConsent = null
+            val granted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                declined = false
+                pendingAfterConsent?.invoke()
+            } else {
+                declined = true
+                // Android stops showing the prompt after repeated denials (FEAT-LOCATION-CONSENT §7).
+                permanentlyDenied = !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+            }
+            pendingAfterConsent = null
         }
 
         fun withLocation(action: () -> Unit) {
@@ -155,23 +280,36 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        fun locateOnce() = scope.launch {
+        fun locateOnce(then: (LocationFixDto) -> Unit = {}) = scope.launch {
+            locating = true
             val fix = try {
                 withTimeoutOrNull(15_000) { location.fixes(tripActive = false).firstOrNull() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 CrashGuard.record(ctx, "locateOnce", e); null
+            } finally {
+                locating = false
             }
-            if (fix != null) { me = fix; center = fix.position.lat to fix.position.lon }
+            if (fix != null) {
+                me = fix
+                then(fix)
+            } else {
+                val result = snackbar.showSnackbar("Couldn't find your location. Is location on?", actionLabel = "Settings", duration = SnackbarDuration.Long)
+                if (result == SnackbarResult.ActionPerformed) ctx.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            }
         }
 
         // While a trip or a simulation runs, follow the fixes so the "You" marker moves.
         LaunchedEffect(tripActive, simulating) {
             if (!tripActive && !simulating) return@LaunchedEffect
+            following = true
             // Cancellation (trip ended, composition left) is normal, not a crash: rethrow it.
             try {
-                location.fixes(tripActive = false).collect { me = it }
+                location.fixes(tripActive = false).collect { fix ->
+                    me = fix
+                    if (following) camera = CameraRequest.Center(fix.position.lat, fix.position.lon, minZoom = 13.0)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -179,116 +317,200 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        if (showDisclosure) {
-            DisclosureScreen(
-                onAccept = {
-                    scope.launch {
-                        consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = true)
-                        disclosed = true
-                        showDisclosure = false
-                        permissions.launch(requiredPermissions())
-                    }
-                },
-                onDecline = {
-                    scope.launch { consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = false) }
-                    showDisclosure = false; pendingAfterConsent = null
-                },
-            )
-            return
-        }
+        BackHandler(enabled = destination != null && !tripActive) { destination = null }
 
-        mapError?.let { e ->
-            ErrorCard("The map couldn't start", "${e::class.java.simpleName}: ${e.message}") { mapError = null }
-            return
-        }
-
+        val tripDestination = trip?.let { LatLng(it.lat, it.lon) }
         val overlays = buildList {
             me?.let { add(Overlay("me", Overlay.Kind.ME, it.position.lat, it.position.lon, "You")) }
             (tripDestination.takeIf { tripActive } ?: destination)?.let {
-                add(Overlay("destination", Overlay.Kind.DESTINATION, it.lat, it.lon, "Destination"))
+                add(Overlay("destination", Overlay.Kind.DESTINATION, it.lat, it.lon, trip?.label?.takeIf { tripActive } ?: PIN_LABEL))
             }
         }
-        MapScreen(
-            onMapError = { e -> CrashGuard.record(ctx, "map", e); mapError = e },
-            styleJson = style,
-            overlays = overlays,
-            centerOn = center,
-            onLongPress = { lat, lon -> if (!tripActive) destination = LatLng(lat, lon) },
-            onLocateMe = { withLocation { locateOnce() } },
-            skins = catalog,
-            selectedSkin = skin.id,
-            onSelectSkin = { id -> scope.launch { settings.setSkin(id) } },
-            flat = flat,
-            onFlatChange = { f -> scope.launch { settings.setFlat(f) } },
-            showGrid = skin.grid,
-            hint = if (!tripActive && destination == null) "Long-press anywhere on the map to set an arrival alarm." else null,
-            bottomPanel = {
-                if (tripActive) {
-                    TripBanner(
-                        simulatorAvailable = simulator.available,
-                        simulating = simulating,
-                        onEnd = { startTripService(Intent(ctx, TripService::class.java).setAction(TripService.ACTION_END)); simulator.stop() },
-                        onSimulate = { kmh ->
-                            val to = tripDestination ?: return@TripBanner
-                            val from = me?.position ?: offsetNorth(to, 15_000.0)
-                            simulator.start(from, to, kmh / 3.6)
-                        },
-                        onStopSimulation = { simulator.stop() },
-                    )
-                }
-            },
-        )
+        val locateState = when {
+            locating -> LocateState.SEARCHING
+            declined -> LocateState.DENIED
+            tripActive && following -> LocateState.FOLLOWING
+            else -> LocateState.IDLE
+        }
+        val slotKey: Any? = when {
+            tripActive -> "trip"
+            destination != null -> "pin"
+            !welcomeSeen -> "welcome"
+            !pinHintDone -> "hint"
+            else -> null
+        }
+
+        Box(Modifier.fillMaxSize()) {
+            if (style != null && mapError == null) {
+                MapScreen(
+                    onMapError = { e -> CrashGuard.record(ctx, "map", e); mapError = e },
+                    styleJson = style,
+                    overlays = overlays,
+                    camera = camera,
+                    onCameraRequest = { camera = it },
+                    onLongPress = { lat, lon ->
+                        if (!tripActive) {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            destination = LatLng(lat, lon)
+                            if (!welcomeSeen) scope.launch { settings.setWelcomeSeen() }
+                        }
+                    },
+                    onUserPan = { if (tripActive) following = false },
+                    locate = locateState,
+                    onLocateMe = {
+                        when {
+                            tripActive && !following -> { following = true; me?.let { camera = CameraRequest.Center(it.position.lat, it.position.lon, 15.0) } }
+                            tripActive -> following = false
+                            else -> withLocation { locateOnce { camera = CameraRequest.Center(it.position.lat, it.position.lon, 15.0) } }
+                        }
+                    },
+                    skins = catalog,
+                    selectedSkin = skin?.id.orEmpty(),
+                    onSelectSkin = { id -> scope.launch { settings.setSkin(id) } },
+                    flat = flat,
+                    onFlatChange = { f -> scope.launch { settings.setFlat(f) } },
+                    showGrid = skin?.grid == true,
+                    onOpenSettings = onOpenSettings,
+                    onShowCredits = { showCredits = true },
+                    slotKey = slotKey,
+                    aboveSlot = {
+                        SnackbarHost(snackbar)
+                        if (declined && !tripActive) LocationOffChip { withLocation { locateOnce() } }
+                    },
+                    bottomSlot = {
+                        when (slotKey) {
+                            "trip" -> trip?.let { t ->
+                                TripCard(
+                                    label = t.label,
+                                    distanceM = me?.let { Geo.distanceMeters(it.position, LatLng(t.lat, t.lon)) },
+                                    armedRadiiM = t.armedRadiiM,
+                                    onEnd = { startTripService(Intent(ctx, TripService::class.java).setAction(TripService.ACTION_END)); simulator.stop() },
+                                    developer = if (simulator.available) {
+                                        {
+                                            DeveloperSimulatorRow(
+                                                simulating = simulating,
+                                                onSimulate = { kmh ->
+                                                    val to = LatLng(t.lat, t.lon)
+                                                    val from = me?.position ?: offsetNorth(to, 15_000.0)
+                                                    simulator.start(from, to, kmh / 3.6)
+                                                },
+                                                onStop = { simulator.stop() },
+                                            )
+                                        }
+                                    } else null,
+                                )
+                            }
+                            "pin" -> destination?.let { d ->
+                                DestinationCard(
+                                    label = PIN_LABEL,
+                                    position = d,
+                                    distanceM = me?.let { Geo.distanceMeters(it.position, d) },
+                                    onShowDistance = { withLocation { locateOnce() } },
+                                    onWakeMe = { arming = true },
+                                    onRemove = { destination = null },
+                                )
+                            }
+                            "welcome" -> WelcomeCard { scope.launch { settings.setWelcomeSeen() } }
+                            "hint" -> PinHintCard { scope.launch { settings.setPinHintDone() } }
+                            else -> Unit
+                        }
+                    },
+                )
+            } else {
+                MapLoadError(
+                    error = mapError ?: styleError,
+                    onRetry = { mapError = null; onRetryStyle() },
+                    tripCard = trip?.takeIf { tripActive }?.let { t ->
+                        {
+                            TripCard(
+                                label = t.label,
+                                distanceM = me?.let { Geo.distanceMeters(it.position, LatLng(t.lat, t.lon)) },
+                                armedRadiiM = t.armedRadiiM,
+                                onEnd = { startTripService(Intent(ctx, TripService::class.java).setAction(TripService.ACTION_END)) },
+                                developer = null,
+                            )
+                        }
+                    },
+                )
+            }
+
+            if (showDisclosure) {
+                BackHandler { scope.launch { consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = false) }; showDisclosure = false; pendingAfterConsent = null; declined = true }
+                DisclosureScreen(
+                    onAccept = {
+                        scope.launch {
+                            consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = true)
+                            disclosed = true
+                            showDisclosure = false
+                            permissions.launch(requiredPermissions())
+                        }
+                    },
+                    onDecline = {
+                        scope.launch { consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = false) }
+                        showDisclosure = false; pendingAfterConsent = null; declined = true
+                    },
+                )
+            }
+        }
 
         val dest = destination
-        if (dest != null && !tripActive) {
-            ModalBottomSheet(onDismissRequest = { destination = null }) {
+        if (arming && dest != null && !tripActive) {
+            ModalBottomSheet(
+                onDismissRequest = { arming = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            ) {
                 ArmTripSheet(
-                    destinationLabel = "the pinned place",
+                    destinationLabel = PIN_LABEL,
                     context = ArmContext(
                         tripDistanceM = me?.let { Geo.distanceMeters(it.position, dest) },
                         preflight = { smallest -> preflightInput(ctx, smallest, disclosed) },
                     ),
                     onStart = { mode, radii ->
                         withLocation {
-                            if (startTripService(TripService.startIntent(ctx, dest.lat, dest.lon, "the pinned place", mode.name, radii.toDoubleArray()))) {
-                                tripDestination = dest
+                            val failure = startTripService(TripService.startIntent(ctx, dest.lat, dest.lon, PIN_LABEL, mode.name, radii.toDoubleArray()))
+                            if (failure == null) {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                arming = false
                                 destination = null
+                                scope.launch { settings.setPinHintDone() }
+                                camera = me?.let { CameraRequest.Fit(listOf(it.position.lat to it.position.lon, dest.lat to dest.lon)) }
+                                    ?: CameraRequest.Center(dest.lat, dest.lon, 12.0)
+                            } else {
+                                scope.launch {
+                                    val r = snackbar.showSnackbar("Couldn't start the trip. Try again.", actionLabel = "Details", duration = SnackbarDuration.Long)
+                                    if (r == SnackbarResult.ActionPerformed) snackbar.showSnackbar("${failure::class.java.simpleName}: ${failure.message}", duration = SnackbarDuration.Long)
+                                }
                             }
                         }
                     },
                     onFix = { item -> fix(item, ctx) { withLocation {} } },
-                    onCancel = { destination = null },
+                    onCancel = { arming = false },
                 )
             }
         }
-    }
 
-    @Composable
-    private fun TripBanner(
-        simulatorAvailable: Boolean,
-        simulating: Boolean,
-        onEnd: () -> Unit,
-        onSimulate: (kmh: Double) -> Unit,
-        onStopSimulation: () -> Unit,
-    ) {
-        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primary) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Trip active: your arrival alarm is armed.", color = MaterialTheme.colorScheme.onPrimary)
-                Button(onClick = onEnd) { Text("End trip") }
-                if (simulatorAvailable) {
-                    Text(
-                        if (simulating) "DEV: simulating movement" else "DEV: simulate movement toward the destination",
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(30.0, 100.0, 300.0).forEach { kmh ->
-                            OutlinedButton(onClick = { onSimulate(kmh) }) { Text("${kmh.toInt()} km/h", color = MaterialTheme.colorScheme.onPrimary) }
-                        }
-                        if (simulating) OutlinedButton(onClick = onStopSimulation) { Text("Stop", color = MaterialTheme.colorScheme.onPrimary) }
-                    }
-                }
-            }
+        if (showCredits) {
+            AlertDialog(
+                onDismissRequest = { showCredits = false },
+                title = { Text("Map credits") },
+                text = { Text("Map data © OpenStreetMap contributors, ODbL.\nTiles by OpenFreeMap. Schema by OpenMapTiles.") },
+                confirmButton = { TextButton(onClick = { showCredits = false }) { Text("Close") } },
+            )
+        }
+
+        if (permanentlyDenied) {
+            AlertDialog(
+                onDismissRequest = { permanentlyDenied = false },
+                title = { Text("Location permission is off") },
+                text = { Text("Turn it on for Kairos in Android settings to use alarms and locate me.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        permanentlyDenied = false
+                        ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(android.net.Uri.parse("package:" + ctx.packageName)))
+                    }) { Text("Open settings") }
+                },
+                dismissButton = { TextButton(onClick = { permanentlyDenied = false }) { Text("Not now") } },
+            )
         }
     }
 
@@ -336,5 +558,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val DEFAULT_SKIN = "terrain-sepia"
+        const val PIN_LABEL = "Dropped pin"
     }
 }

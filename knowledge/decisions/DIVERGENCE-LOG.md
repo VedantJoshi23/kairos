@@ -64,7 +64,7 @@ rule 1).
 | DIV-002 | `STD-TESTING` rules 2, 7 | Instrumented safety-path tests (a)–(i) and coverage gates (≥90% trip domain) | JVM unit tests (58) plus one emulator launch smoke test; safety-path instrumented tests (a)–(i) and the coverage gate are still missing | `m8/slice-1` | open | 2026-11-30 | |
 | DIV-003 | `FEAT-SKINNED-MAP` §3 (bootstrap) | Fetch the bootstrap file, enforce the allowlist, keep last-known-good | `ConfigResolver` is implemented and tested, but the app uses only the built-in config; no fetch or last-known-good persistence yet | `m8/slice-1` | open | 2026-11-30 | |
 | DIV-004 | `STD-ACCESSIBILITY` rule 3; `FEAT-ARRIVAL-ALARM` §3 | The quest marker is distinguished by shape and label, not colour alone | Was: circles differing only by colour. Now: a filled dot labelled "You" and a hollow ring labelled "Destination" | `m8/slice-1` | code-fixed |  | 2026-11-02 |
-| DIV-005 | `FEAT-LOCATION-CONSENT` §3 (withdrawal) | Consent can be withdrawn in Settings, with defined effects per kind | Withdrawal is supported by `ConsentApi`, but there is no Settings screen yet | `m8/slice-1` | open | 2026-11-30 | |
+| DIV-005 | `FEAT-LOCATION-CONSENT` §3 (withdrawal) | Consent can be withdrawn in Settings, with defined effects per kind | Was: withdrawal supported by `ConsentApi` but no Settings screen. Now: Settings › Privacy › Location consent has "Withdraw" (confirm dialog), calling `ConsentApi.withdraw(LOCATION_DISCLOSURE)`; effects unchanged (UX-11). See Notes | `m8/slice-1` | code-fixed | 2026-11-30 | 2026-12-09 |
 
 | ID | Spec § | Spec says | Code does | Found in | Status | Due | Resolved |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -77,3 +77,22 @@ rule 1).
 Use this section only when a one-line row can't explain a resolution
 (for example a divergence that led to an ADR). Head each note with its
 `DIV-NNN` ID.
+
+#### DIV-005
+
+Resolved by UX-11 (`docs/ux/UX-BRIEF.md` §3.9): Settings › Privacy ›
+Location consent shows "Agreed on <date>" or "Not agreed" and a
+"Withdraw" action with a confirm dialog. Withdrawal calls
+`ConsentApi.withdraw(ConsentKind.LOCATION_DISCLOSURE)`, which writes
+`withdrawnAt` on the record; its effects are exactly what the existing
+implementation does under FEAT-LOCATION-CONSENT §3, unchanged. A
+read-only `ConsentApi.recordedAtMillis` was added for the date shown.
+
+**Open question for the spec owner.** FEAT-LOCATION-CONSENT §3 does not
+define in-app withdrawal of the location consent while a trip is
+active. To avoid an undefined state on the alarm path (Law 1), the UI
+disables "Withdraw" while a trip runs, with the supporting text "End
+your trip to withdraw". This is a UI guard only, not a change to
+withdrawal effects. The spec owner should decide whether mid-trip
+withdrawal is allowed and, if so, what it does to the running trip;
+the guard stays until then.

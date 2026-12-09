@@ -1,43 +1,95 @@
 package io.github.vedantjoshi23.kairos.feature.map.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.vedantjoshi23.kairos.core.designsystem.ChromeSurface
+import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
+import io.github.vedantjoshi23.kairos.core.designsystem.LocalReducedMotion
+import io.github.vedantjoshi23.kairos.core.designsystem.motionMs
 import io.github.vedantjoshi23.kairos.feature.map.domain.SkinMeta
+import io.github.vedantjoshi23.kairos.feature.map.platform.CameraRequest
 import io.github.vedantjoshi23.kairos.feature.map.platform.KairosMap
 import io.github.vedantjoshi23.kairos.feature.map.platform.Overlay
+import kotlin.math.abs
 
-/** Working names until the owner chooses public skin names (ADR-0001 rule 4). */
-fun skinWorkingName(id: String): String = id.split('-').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
+/** The locate-me button's state (UX-BRIEF §3.2). */
+enum class LocateState { IDLE, SEARCHING, FOLLOWING, DENIED }
 
+private val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
+private val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0.0f, 0.8f, 0.15f)
+
+/**
+ * Home map (UX-BRIEF §3.2): full-bleed map, a top row with the skin pill and Settings, a right
+ * rail with 2D/3D and locate-me in the thumb zone, and one bottom-slot occupant chosen by app/.
+ * The skin picker takes the slot while it is open.
+ */
 @Composable
 fun MapScreen(
     onMapError: (Throwable) -> Unit,
     styleJson: String,
     overlays: List<Overlay>,
-    centerOn: Pair<Double, Double>?,
+    camera: CameraRequest?,
+    onCameraRequest: (CameraRequest) -> Unit,
     onLongPress: (Double, Double) -> Unit,
+    onUserPan: () -> Unit,
+    locate: LocateState,
     onLocateMe: () -> Unit,
     skins: List<SkinMeta>,
     selectedSkin: String,
@@ -45,71 +97,217 @@ fun MapScreen(
     flat: Boolean,
     onFlatChange: (Boolean) -> Unit,
     showGrid: Boolean,
-    hint: String?,
-    bottomPanel: @Composable () -> Unit,
+    onOpenSettings: () -> Unit,
+    onShowCredits: () -> Unit,
+    slotKey: Any?,
+    bottomSlot: @Composable () -> Unit,
+    aboveSlot: @Composable () -> Unit = {},
 ) {
-    val tilted = skins.firstOrNull { it.id == selectedSkin }?.is3D == true && !flat
-    Box(Modifier.fillMaxSize()) {
-        KairosMap(styleJson, overlays, showGrid, tilted, centerOn, onLongPress, onMapError, Modifier.fillMaxSize())
+    val selected = skins.firstOrNull { it.id == selectedSkin }
+    val tilted = selected?.is3D == true && !flat
+    val density = LocalDensity.current
+    val screenPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    var pickerOpen by remember { mutableStateOf(false) }
+    var bearing by remember { mutableFloatStateOf(0f) }
+    var bottomTopPx by remember { mutableFloatStateOf(screenPx) }
+    var rootHeightPx by remember { mutableIntStateOf(0) }
+    var creditBottomPx by remember { mutableFloatStateOf(screenPx) }
+    val reduced = LocalReducedMotion.current
 
-        Surface(
-            modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-            tonalElevation = 3.dp,
+    Box(Modifier.fillMaxSize().onGloballyPositioned { rootHeightPx = it.size.height }) {
+        val height = if (rootHeightPx > 0) rootHeightPx.toFloat() else screenPx
+        KairosMap(
+            styleJson = styleJson,
+            overlays = overlays,
+            showGrid = showGrid,
+            tilted = tilted,
+            camera = camera,
+            animate = !reduced,
+            topPaddingDp = 72,
+            bottomPaddingPx = (height - bottomTopPx).toInt().coerceAtLeast(0),
+            attributionBottomPx = (height - creditBottomPx).toInt().coerceAtLeast(0),
+            onLongPress = onLongPress,
+            onBearingChange = { bearing = it },
+            onUserPan = onUserPan,
+            onError = onMapError,
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        // Top row: skin pill (tap opens the picker, swipe switches skins) and Settings.
+        Column(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text("Kairos", style = MaterialTheme.typography.titleMedium)
-                    val selected = skins.firstOrNull { it.id == selectedSkin }
-                    if (selected?.is3D == true) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("2D", style = MaterialTheme.typography.labelMedium)
-                            Switch(
-                                checked = flat,
-                                onCheckedChange = onFlatChange,
-                                modifier = Modifier.semantics { contentDescription = "Use the flat 2D version of this skin" },
-                            )
-                        }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SkinPill(skins, selected, onOpen = { pickerOpen = !pickerOpen }, onSelectSkin = onSelectSkin, tilted = tilted)
+                Spacer(Modifier.weight(1f))
+                RoundButton(KairosIcons.Settings, "Settings", onOpenSettings)
+            }
+            AnimatedVisibility(
+                visible = abs(bearing) > 0.5f,
+                enter = fadeIn(tween(motionMs(150))),
+                exit = fadeOut(tween(motionMs(150))),
+                modifier = Modifier.align(Alignment.End),
+            ) {
+                ChromeSurface(onClick = { onCameraRequest(CameraRequest.North()) }, modifier = Modifier.size(48.dp).semantics { contentDescription = "Reset map to north" }) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(KairosIcons.Navigation, null, modifier = Modifier.size(22.dp).rotate(-bearing), tint = MaterialTheme.colorScheme.onSurface)
                     }
-                }
-                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(skins, key = { it.id }) { skin ->
-                        FilterChip(
-                            selected = skin.id == selectedSkin,
-                            onClick = { onSelectSkin(skin.id) },
-                            label = { Text(skinWorkingName(skin.id) + if (skin.is3D) " · 3D" else "") },
-                        )
-                    }
-                }
-                val selected = skins.firstOrNull { it.id == selectedSkin }
-                if (selected?.is3D == true && !flat) {
-                    Text(
-                        "Tilt with two fingers to see the 3D city.",
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                    )
                 }
             }
         }
 
+        // Bottom: credits and the right rail, then extra chips, then the one slot occupant.
         Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                .onGloballyPositioned { bottomTopPx = it.positionInRoot().y },
         ) {
-            if (hint != null) {
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)) {
-                    Text(hint, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                Spacer(Modifier.width(32.dp)) // the MapLibre attribution "i" sits here
+                ChromeSurface(
+                    onClick = onShowCredits,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.height(24.dp).onGloballyPositioned { creditBottomPx = it.positionInRoot().y + it.size.height }
+                        .semantics { contentDescription = "Map credits: OpenStreetMap contributors" },
+                ) {
+                    Box(Modifier.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                        Text("© OpenStreetMap", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (selected?.is3D == true) {
+                        ChromeSurface(
+                            onClick = { onFlatChange(!flat) },
+                            modifier = Modifier.size(48.dp).semantics { contentDescription = if (flat) "Switch to 3D view" else "Switch to flat 2D view" },
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                Icon(if (flat) KairosIcons.Map else KairosIcons.ViewInAr, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
+                                Text(if (flat) "2D" else "3D", fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+                    }
+                    LocateFab(locate, onLocateMe)
                 }
             }
-            bottomPanel()
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                ExtendedFloatingActionButton(onClick = onLocateMe) { Text("Locate me") }
+            Spacer(Modifier.height(16.dp))
+            aboveSlot()
+            AnimatedContent(
+                targetState = if (pickerOpen) PickerKey else slotKey,
+                transitionSpec = {
+                    (slideInVertically(tween(motionMs(250), easing = EmphasizedDecelerate)) { it / 4 } + fadeIn(tween(motionMs(250))))
+                        .togetherWith(slideOutVertically(tween(motionMs(200), easing = EmphasizedAccelerate)) { it / 4 } + fadeOut(tween(motionMs(200))))
+                },
+                label = "bottom-slot",
+            ) { key ->
+                if (key == PickerKey) {
+                    SkinPickerCard(skins, selectedSkin, onSelectSkin, onClose = { pickerOpen = false })
+                } else {
+                    bottomSlot()
+                }
             }
+        }
+    }
+}
+
+private object PickerKey
+
+@Composable
+private fun SkinPill(skins: List<SkinMeta>, selected: SkinMeta?, onOpen: () -> Unit, onSelectSkin: (String) -> Unit, tilted: Boolean) {
+    val ordered = SkinNames.sorted(skins)
+    val index = ordered.indexOfFirst { it.id == selected?.id }
+    fun step(by: Int) {
+        if (ordered.isEmpty()) return
+        onSelectSkin(ordered[((if (index < 0) 0 else index) + by).mod(ordered.size)].id)
+    }
+    var drag by remember { mutableFloatStateOf(0f) }
+    val threshold = with(LocalDensity.current) { 48.dp.toPx() }
+    val name = selected?.let { SkinNames.of(it.id) } ?: "Map style"
+    ChromeSurface(
+        onClick = onOpen,
+        modifier = Modifier.height(48.dp).widthIn(min = 120.dp, max = (LocalConfiguration.current.screenWidthDp * 0.6f).dp)
+            .draggable(
+                rememberDraggableState { drag += it },
+                Orientation.Horizontal,
+                onDragStarted = { drag = 0f },
+                onDragStopped = { velocity ->
+                    if (drag < -threshold || velocity < -600f) step(1) else if (drag > threshold || velocity > 600f) step(-1)
+                    drag = 0f
+                },
+            )
+            .semantics {
+                contentDescription = "Map style: $name. Double-tap to open map styles."
+                customActions = listOf(
+                    CustomAccessibilityAction("Next map style") { step(1); true },
+                    CustomAccessibilityAction("Previous map style") { step(-1); true },
+                )
+            },
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(KairosIcons.Layers, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(8.dp))
+            Crossfade(name, animationSpec = tween(motionMs(150)), label = "skin-name", modifier = Modifier.weight(1f, fill = false)) {
+                Text(it, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (tilted) {
+                Spacer(Modifier.width(4.dp))
+                ThreeDBadge()
+            }
+            Icon(KairosIcons.ExpandMore, null, Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun RoundButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+    ChromeSurface(onClick = onClick, modifier = Modifier.size(48.dp).semantics { contentDescription = description }) {
+        Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface) }
+    }
+}
+
+@Composable
+private fun LocateFab(state: LocateState, onClick: () -> Unit) {
+    val description = when (state) {
+        LocateState.FOLLOWING -> "Stop following my location"
+        LocateState.DENIED -> "Location is off. Show my location"
+        else -> "Show my location"
+    }
+    FloatingActionButton(
+        onClick = onClick,
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier.size(56.dp).semantics { contentDescription = description },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            when (state) {
+                LocateState.SEARCHING -> {
+                    CircularProgressIndicator(Modifier.size(40.dp), strokeWidth = 2.dp)
+                    Icon(KairosIcons.LocationSearching, null)
+                }
+                LocateState.FOLLOWING -> Icon(KairosIcons.MyLocationFilled, null)
+                LocateState.DENIED -> Icon(KairosIcons.LocationDisabled, null)
+                LocateState.IDLE -> Icon(KairosIcons.MyLocation, null)
+            }
+        }
+    }
+}
+
+/** The skin picker in the bottom slot: non-modal, so the map stays visible while comparing (§3.3). */
+@Composable
+private fun SkinPickerCard(skins: List<SkinMeta>, selectedId: String, onSelect: (String) -> Unit, onClose: () -> Unit) {
+    ChromeSurface(shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 20.dp)) {
+            Box(Modifier.fillMaxWidth().padding(end = 12.dp), contentAlignment = Alignment.Center) {
+                HorizontalDivider(Modifier.width(32.dp), thickness = 4.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Map style", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                IconButton(onClick = onClose, modifier = Modifier.semantics { contentDescription = "Close map styles" }) {
+                    Icon(KairosIcons.Close, null)
+                }
+            }
+            SkinPickerGrid(skins, selectedId, onSelect, Modifier.padding(end = 12.dp, top = 8.dp))
         }
     }
 }

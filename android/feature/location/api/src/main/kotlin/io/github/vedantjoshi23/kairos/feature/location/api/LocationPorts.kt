@@ -21,6 +21,9 @@ interface ConsentApi {
     suspend fun record(kind: ConsentKind, granted: Boolean)
     suspend fun withdraw(kind: ConsentKind)
     suspend fun isInForce(kind: ConsentKind): Boolean
+
+    /** When the consent now in force was given (wall-clock ms), or null if none is in force. Read-only, for Settings. */
+    suspend fun recordedAtMillis(kind: ConsentKind): Long? = null
 }
 
 /**

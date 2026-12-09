@@ -133,7 +133,8 @@ class PhoneAlertAdapter(private val context: Context, private val sound: AlarmSo
         val open = AlarmActivity.intent(context, alert.kind, alert.alarmId?.value)
         val pi = PendingIntent.getActivity(context, notificationId(alert), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val builder = NotificationCompat.Builder(context, channel)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_stat_kairos)
+            .setColor(Notifications.BRAND_AMBER)
             .setContentTitle(AlertText.title(alert.kind))
             .setContentText(AlertText.body(alert.kind))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -178,7 +179,8 @@ object InterruptedNotifier {
         val open = AlarmActivity.intent(context, AlertKind.TRIP_INTERRUPTED, null)
         val pi = PendingIntent.getActivity(context, ID, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(context, Channels.INTERRUPTED)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_stat_kairos)
+            .setColor(Notifications.BRAND_AMBER)
             .setContentTitle(AlertText.title(AlertKind.TRIP_INTERRUPTED))
             .setContentText("Trip to $destinationLabel. " + AlertText.body(AlertKind.TRIP_INTERRUPTED))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -192,6 +194,11 @@ object InterruptedNotifier {
     }
 
     fun clear(context: Context) = NotificationManagerCompat.from(context).cancel(ID)
+}
+
+/** Shared notification styling (UX-BRIEF §2.2): the brand small icon, tinted amber. */
+internal object Notifications {
+    val BRAND_AMBER: Int = 0xFFFFB547.toInt()
 }
 
 internal fun Context.serviceIntent(action: String): Intent = Intent(this, TripService::class.java).setAction(action)

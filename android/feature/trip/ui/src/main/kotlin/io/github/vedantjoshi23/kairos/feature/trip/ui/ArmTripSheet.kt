@@ -1,28 +1,70 @@
 package io.github.vedantjoshi23.kairos.feature.trip.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
+import io.github.vedantjoshi23.kairos.core.designsystem.LocalReducedMotion
+import io.github.vedantjoshi23.kairos.core.designsystem.tabular
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ArrivalPolicy
+import io.github.vedantjoshi23.kairos.feature.trip.domain.DistanceFormat
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Preflight
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightFinding
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightInput
@@ -30,15 +72,30 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightItem
 import io.github.vedantjoshi23.kairos.feature.trip.domain.RadiusPolicy
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Severity
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.ln
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /** What the sheet needs from outside BC1, supplied by app/ (composition root). */
 data class ArmContext(val tripDistanceM: Double?, val preflight: (smallestRadiusM: Double) -> PreflightInput)
 
+/** One alarm being set up; the id keeps each card's state stable when another is removed. */
+private data class AlarmDraft(val id: Int, val meters: Double)
+
+/** R4: the radii already inside, and the largest of them for the dialog title. */
+private data class InsideAsk(val radiiM: List<Double>, val withinM: Double)
+
 /**
  * J3 steps 1-6: the radius is required (0.2-50 km) with a trip-scaled suggestion; the
  * travel mode is chosen (R22); pre-flight runs on every start (R26); arming inside a
- * radius asks first (R4).
+ * radius asks first (R4). Looks per UX-BRIEF §3.5; the behaviour above is unchanged.
+ *
+ * Meant to fill an expanded bottom sheet: the body scrolls and the Start bar stays put.
+ * [onBack] is the header back button; when null it falls back to [onCancel].
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ArmTripSheet(
     destinationLabel: String,
@@ -46,62 +103,409 @@ fun ArmTripSheet(
     onStart: (mode: TravelMode, radiiM: List<Double>) -> Unit,
     onFix: (PreflightItem) -> Unit,
     onCancel: () -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
     var mode by remember { mutableStateOf(TravelMode.RAIL) }
-    val suggestion = context.tripDistanceM?.let { RadiusPolicy.suggest(it, mode) } ?: 10_000.0
-    val radiiKm = remember { mutableStateListOf(formatKm(suggestion)) }
+    val suggestion = context.tripDistanceM?.let { roundTo(RadiusPolicy.suggest(it, mode), 100.0) }
+    val alarms = remember { mutableStateListOf(AlarmDraft(0, suggestion ?: 10_000.0)) }
+    var nextId by remember { mutableStateOf(1) }
     var findings by remember { mutableStateOf<List<PreflightFinding>>(emptyList()) }
-    var insideAsk by remember { mutableStateOf<List<Double>?>(null) }
+    var startAnyway by remember { mutableStateOf(false) }
+    var insideAsk by remember { mutableStateOf<InsideAsk?>(null) }
+    var editing by remember { mutableStateOf<Int?>(null) } // index of the alarm being typed
 
-    val parsed = radiiKm.map { it.toDoubleOrNull()?.times(1000) }
-    val valid = parsed.isNotEmpty() && parsed.all { it != null && RadiusPolicy.isValid(it) }
+    val haptics = LocalHapticFeedback.current
+    val reducedMotion = LocalReducedMotion.current
+    val scroll = rememberScrollState()
+    val valid = alarms.isNotEmpty() && alarms.all { RadiusPolicy.isValid(it.meters) }
 
-    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Wake me near $destinationLabel", style = MaterialTheme.typography.titleLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TravelMode.entries.forEach { m ->
-                FilterChip(selected = m == mode, onClick = { mode = m }, label = { Text(m.name.lowercase().replaceFirstChar { it.uppercase() }) })
+    // Haptics per §1.8: Confirm on a successful start, Reject on a blocked pre-flight.
+    // Compose 1.7 has neither type, so both use LongPress.
+    fun start(radii: List<Double>) {
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        onStart(mode, radii)
+    }
+
+    fun pressStart() {
+        val radii = alarms.map { it.meters }
+        val result = Preflight.check(context.preflight(radii.min())) // R26: every press reruns every check
+        if (!Preflight.canStart(result)) {
+            findings = result
+            startAnyway = false
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            return
+        }
+        // Warnings only: show them first, and start on a second tap that sees the same warnings.
+        if (result.isNotEmpty() && !(startAnyway && findings == result)) {
+            findings = result
+            startAnyway = true
+            return
+        }
+        findings = result
+        val inside = context.tripDistanceM?.let { ArrivalPolicy.radiiAlreadyInside(it, radii) }.orEmpty()
+        if (inside.isNotEmpty()) insideAsk = InsideAsk(radii, inside.max()) else start(radii)
+    }
+
+    LaunchedEffect(findings) {
+        if (findings.isNotEmpty()) {
+            if (reducedMotion) scroll.scrollTo(scroll.maxValue) else scroll.animateScrollTo(scroll.maxValue)
+        }
+    }
+
+    Column(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(scroll)
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack ?: onCancel) {
+                    Icon(KairosIcons.ArrowBack, contentDescription = "Back to pin")
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Wake me near $destinationLabel",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Text("How are you travelling?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+            ModePicker(mode = mode, onSelect = { mode = it })
+
+            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Alarms", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Each alarm rings once when you're within its distance of the destination.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            alarms.forEachIndexed { i, draft ->
+                key(draft.id) {
+                    AlarmCard(
+                        index = i,
+                        meters = draft.meters,
+                        removable = alarms.size >= 2,
+                        onChange = { m -> alarms[i] = draft.copy(meters = m) },
+                        onEdit = { editing = i },
+                        onRemove = { alarms.removeAt(i) },
+                    )
+                    if (i == 0 && suggestion != null && abs(draft.meters - suggestion) > 1.0) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Suggested for this trip: ${DistanceFormat.radius(suggestion)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = { alarms[0] = alarms[0].copy(meters = suggestion) }) { Text("Use") }
+                        }
+                    }
+                }
+            }
+
+            OutlinedButton(
+                onClick = {
+                    val smallest = alarms.minOfOrNull { it.meters } ?: 4_000.0
+                    alarms.add(AlarmDraft(nextId, maxOf(RadiusPolicy.MIN_M, minOf(2_000.0, smallest / 2))))
+                    nextId += 1
+                },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Icon(KairosIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Add another alarm")
+            }
+
+            if (findings.isNotEmpty()) {
+                Text("Before you go", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                findings.forEach { f -> FindingItem(f, onFix = { onFix(f.item) }) }
             }
         }
-        radiiKm.forEachIndexed { i, value ->
-            OutlinedTextField(
-                value = value,
-                onValueChange = { radiiKm[i] = it },
-                label = { Text("Alarm ${i + 1} radius (km, 0.2 to 50)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                isError = parsed.getOrNull(i)?.let { !RadiusPolicy.isValid(it) } ?: true,
-                modifier = Modifier.fillMaxWidth(),
+
+        // Sticky action bar.
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            Column {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                val label = if (startAnyway) "Start anyway" else "Start trip"
+                val description = "$label with alarms at ${listOfDistances(alarms.map { it.meters })}"
+                Button(
+                    onClick = { pressStart() },
+                    enabled = valid,
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .padding(16.dp)
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .semantics { contentDescription = description },
+                ) {
+                    Icon(KairosIcons.AlarmOn, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(label)
+                }
+            }
+        }
+    }
+
+    editing?.let { i ->
+        val current = alarms.getOrNull(i)
+        if (current == null) {
+            editing = null
+        } else {
+            DistanceDialog(
+                index = i,
+                initialM = current.meters,
+                onDismiss = { editing = null },
+                onConfirm = { m ->
+                    if (i < alarms.size) alarms[i] = alarms[i].copy(meters = m)
+                    editing = null
+                },
             )
         }
-        TextButton(onClick = { radiiKm.add(formatKm(2_000.0)) }) { Text("Add another alarm") }
-        findings.forEach { f ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text((if (f.severity == Severity.BLOCK) "Needed: " else "Warning: ") + PreflightText.of(f.item), modifier = Modifier.weight(1f))
-                TextButton(onClick = { onFix(f.item) }) { Text("Fix") }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(enabled = valid, onClick = {
-                val radii = parsed.filterNotNull()
-                val result = Preflight.check(context.preflight(radii.min()))
-                findings = result
-                if (!Preflight.canStart(result)) return@Button
-                val inside = context.tripDistanceM?.let { ArrivalPolicy.radiiAlreadyInside(it, radii) }.orEmpty()
-                if (inside.isNotEmpty()) insideAsk = radii else onStart(mode, radii)
-            }) { Text("Start trip") }
-            TextButton(onClick = onCancel) { Text("Cancel") }
-        }
     }
 
-    insideAsk?.let { radii ->
+    insideAsk?.let { ask ->
         AlertDialog(
             onDismissRequest = { insideAsk = null },
-            title = { Text("You're already inside a radius") },
-            text = { Text("Shrink the radius, or arm anyway: it will then ring at about ${formatKm(ArrivalPolicyHelper.arrival(mode, radii))} km from the destination.") },
-            confirmButton = { TextButton(onClick = { insideAsk = null; onStart(mode, radii) }) { Text("Arm anyway") } },
-            dismissButton = { TextButton(onClick = { insideAsk = null }) { Text("Shrink radius") } },
+            title = { Text("You're already within ${DistanceFormat.radius(ask.withinM)}") },
+            text = {
+                Text(
+                    "Change the distance, or arm anyway. It will then ring when you're about " +
+                        "${DistanceFormat.radius(ArrivalPolicyHelper.arrival(mode, ask.radiiM))} away.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { insideAsk = null; start(ask.radiiM) }) { Text("Arm anyway") } },
+            dismissButton = { TextButton(onClick = { insideAsk = null }) { Text("Change distance") } },
         )
     }
+}
+
+private fun modeLabel(m: TravelMode): String = when (m) {
+    TravelMode.WALK -> "Walk"
+    TravelMode.CYCLE -> "Cycle"
+    TravelMode.ROAD -> "Road"
+    TravelMode.RAIL -> "Rail"
+}
+
+private fun modeIcon(m: TravelMode): ImageVector = when (m) {
+    TravelMode.WALK -> KairosIcons.DirectionsWalk
+    TravelMode.CYCLE -> KairosIcons.DirectionsBike
+    TravelMode.ROAD -> KairosIcons.DirectionsCar
+    TravelMode.RAIL -> KairosIcons.Train
+}
+
+/** Four segments; at font scale 1.5 or more a 2 x 2 grid of chips so no label truncates. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ModePicker(mode: TravelMode, onSelect: (TravelMode) -> Unit) {
+    val modes = TravelMode.entries
+    if (LocalDensity.current.fontScale >= 1.5f) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            modes.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { m ->
+                        FilterChip(
+                            selected = m == mode,
+                            onClick = { onSelect(m) },
+                            label = { Text(modeLabel(m)) },
+                            leadingIcon = { Icon(modeIcon(m), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        )
+                    }
+                }
+            }
+        }
+    } else {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            modes.forEachIndexed { i, m ->
+                SegmentedButton(
+                    selected = m == mode,
+                    onClick = { onSelect(m) },
+                    shape = SegmentedButtonDefaults.itemShape(index = i, count = modes.size),
+                    icon = { Icon(modeIcon(m), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    label = { Text(modeLabel(m)) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlarmCard(
+    index: Int,
+    meters: Double,
+    removable: Boolean,
+    onChange: (Double) -> Unit,
+    onEdit: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val invalid = !RadiusPolicy.isValid(meters)
+    val n = index + 1
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = MaterialTheme.shapes.medium,
+        border = if (invalid) BorderStroke(1.dp, MaterialTheme.colorScheme.error) else null,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(28.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "$n",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = "Alarm $n" },
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    DistanceFormat.radius(meters),
+                    style = MaterialTheme.typography.headlineSmall.tabular,
+                    color = if (invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onEdit) {
+                    Icon(KairosIcons.Edit, contentDescription = "Type a distance for alarm $n")
+                }
+                if (removable) {
+                    IconButton(onClick = onRemove) {
+                        Icon(KairosIcons.Delete, contentDescription = "Remove alarm $n")
+                    }
+                }
+            }
+            LogSlider(meters = meters, alarmNumber = n, onChange = onChange)
+            if (invalid) {
+                Text(
+                    "Choose between 0.2 and 50 km",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A log-scale slider over 0.2-50 km that snaps to 0.1 km below 1 km, 0.5 km to 10 km and
+ * 1 km above. TalkBack sees the snap list, so one increment is one snap step, and hears the
+ * formatted value.
+ */
+@Composable
+private fun LogSlider(meters: Double, alarmNumber: Int, onChange: (Double) -> Unit) {
+    val position = LogScale.position(meters)
+    val snapIndex = LogScale.nearestIndex(meters)
+    val last = LogScale.SNAPS.size - 1
+    Box(
+        Modifier.fillMaxWidth().clearAndSetSemantics {
+            contentDescription = "Distance for alarm $alarmNumber"
+            stateDescription = DistanceFormat.radius(meters)
+            progressBarRangeInfo = ProgressBarRangeInfo(snapIndex.toFloat(), 0f..last.toFloat(), steps = last - 1)
+            setProgress { target ->
+                onChange(LogScale.SNAPS[target.roundToInt().coerceIn(0, last)])
+                true
+            }
+        },
+    ) {
+        Slider(
+            value = position,
+            onValueChange = { onChange(LogScale.snap(LogScale.meters(it))) },
+            valueRange = 0f..1f,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+private object LogScale {
+    private val SPAN = ln(RadiusPolicy.MAX_M / RadiusPolicy.MIN_M)
+
+    /** Every value the slider can land on, smallest first. */
+    val SNAPS: List<Double> = buildList {
+        var m = RadiusPolicy.MIN_M
+        while (m < 1_000.0) { add(m); m += 100.0 }
+        m = 1_000.0
+        while (m <= 10_000.0) { add(m); m += 500.0 }
+        m = 11_000.0
+        while (m <= RadiusPolicy.MAX_M) { add(m); m += 1_000.0 }
+    }
+
+    fun position(meters: Double): Float =
+        (ln(meters.coerceIn(RadiusPolicy.MIN_M, RadiusPolicy.MAX_M) / RadiusPolicy.MIN_M) / SPAN).toFloat().coerceIn(0f, 1f)
+
+    fun meters(position: Float): Double = RadiusPolicy.MIN_M * (RadiusPolicy.MAX_M / RadiusPolicy.MIN_M).pow(position.toDouble())
+
+    fun snap(meters: Double): Double {
+        val step = when {
+            meters < 1_000.0 -> 100.0
+            meters <= 10_000.0 -> 500.0
+            else -> 1_000.0
+        }
+        return roundTo(meters, step).coerceIn(RadiusPolicy.MIN_M, RadiusPolicy.MAX_M)
+    }
+
+    fun nearestIndex(meters: Double): Int = SNAPS.indices.minBy { abs(SNAPS[it] - meters) }
+}
+
+private fun roundTo(value: Double, step: Double): Double = (value / step).roundToInt() * step
+
+/** The edit dialog: a typed distance in km. Out-of-range values are kept and shown as an error on the card. */
+@Composable
+private fun DistanceDialog(index: Int, initialM: Double, onDismiss: () -> Unit, onConfirm: (Double) -> Unit) {
+    var text by remember {
+        mutableStateOf(String.format(Locale.US, "%.2f", initialM / 1_000.0).trimEnd('0').trimEnd('.'))
+    }
+    val km = text.trim().replace(',', '.').toDoubleOrNull()
+    val inRange = km != null && RadiusPolicy.isValid(km * 1_000.0)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Distance for alarm ${index + 1}") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text("Distance in km") },
+                supportingText = { Text("Between 0.2 and 50 km") },
+                isError = !inRange,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { km?.let { onConfirm(it * 1_000.0) } }, enabled = km != null && km > 0) { Text("Done") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun FindingItem(f: PreflightFinding, onFix: () -> Unit) {
+    val block = f.severity == Severity.BLOCK
+    ListItem(
+        headlineContent = { Text(PreflightText.sentence(f.item)) },
+        leadingContent = {
+            Icon(
+                if (block) KairosIcons.ErrorFilled else KairosIcons.WarningFilled,
+                contentDescription = if (block) "Needed" else "Warning",
+                tint = if (block) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
+            )
+        },
+        trailingContent = { TextButton(onClick = onFix) { Text("Fix") } },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium),
+    )
+}
+
+/** "10 km", "10 km and 2 km", "10 km, 5 km and 2 km". */
+private fun listOfDistances(radiiM: List<Double>): String {
+    val parts = radiiM.map { DistanceFormat.radius(it) }
+    return if (parts.size <= 1) parts.joinToString() else parts.dropLast(1).joinToString(", ") + " and " + parts.last()
 }
 
 private object ArrivalPolicyHelper {
@@ -119,6 +523,7 @@ object PreflightText {
         PreflightItem.ALARM_VOLUME -> "alarm volume is 0; vibration and the screen will still wake you"
         PreflightItem.FULL_SCREEN_INTENT -> "full-screen alarms are off; a loud heads-up alarm will be used"
     }
-}
 
-private fun formatKm(m: Double): String = "%.1f".format(m / 1000)
+    /** [of] as a sentence: capitalised, ending with a full stop (UX-BRIEF §3.5). */
+    fun sentence(item: PreflightItem): String = of(item).replaceFirstChar { it.uppercase() } + "."
+}

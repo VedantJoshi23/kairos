@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.vedantjoshi23.kairos.core.designsystem.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -14,10 +15,22 @@ private val Context.settings by preferencesDataStore(name = "settings")
 class MapSettings(private val context: Context) {
     private val skinKey = stringPreferencesKey("default_skin")
     private val flatKey = booleanPreferencesKey("flat_maps")
+    private val themeKey = stringPreferencesKey("theme")
+    private val reduceMotionKey = booleanPreferencesKey("reduce_motion")
+    private val welcomeSeenKey = booleanPreferencesKey("welcome_seen")
+    private val pinHintDoneKey = booleanPreferencesKey("pin_hint_done")
 
     fun skin(default: String): Flow<String> = context.settings.data.map { it[skinKey] ?: default }
     fun flat(default: Boolean): Flow<Boolean> = context.settings.data.map { it[flatKey] ?: default }
+    val theme: Flow<ThemeMode> = context.settings.data.map { p -> p[themeKey]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM }
+    val reduceMotion: Flow<Boolean> = context.settings.data.map { it[reduceMotionKey] ?: false }
+    val welcomeSeen: Flow<Boolean> = context.settings.data.map { it[welcomeSeenKey] ?: false }
+    val pinHintDone: Flow<Boolean> = context.settings.data.map { it[pinHintDoneKey] ?: false }
 
     suspend fun setSkin(id: String) { context.settings.edit { it[skinKey] = id } }
     suspend fun setFlat(flat: Boolean) { context.settings.edit { it[flatKey] = flat } }
+    suspend fun setTheme(mode: ThemeMode) { context.settings.edit { it[themeKey] = mode.name } }
+    suspend fun setReduceMotion(on: Boolean) { context.settings.edit { it[reduceMotionKey] = on } }
+    suspend fun setWelcomeSeen() { context.settings.edit { it[welcomeSeenKey] = true } }
+    suspend fun setPinHintDone() { context.settings.edit { it[pinHintDoneKey] = true } }
 }

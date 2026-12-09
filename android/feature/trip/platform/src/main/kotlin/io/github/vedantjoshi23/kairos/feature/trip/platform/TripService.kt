@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
@@ -25,6 +26,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.Alarm
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmState
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Destination
+import io.github.vedantjoshi23.kairos.feature.trip.domain.DistanceFormat
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Fix
 import io.github.vedantjoshi23.kairos.feature.trip.domain.FixSource
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Heartbeat
@@ -133,6 +135,7 @@ class TripService : LifecycleService() {
             locationSource.fixes(tripActive = true).collect { dto ->
                 val fix = Fix(dto.position, dto.accuracyM, dto.elapsedMs, if (dto.fromNetwork) FixSource.NETWORK else FixSource.GPS)
                 applyEffects(session?.onFix(fix).orEmpty())
+                refreshOngoing()
             }
         }
         jobs += lifecycleScope.launch(guard) {
@@ -180,6 +183,11 @@ class TripService : LifecycleService() {
                 s.alarms.map { AlarmEntity(it.id.value, s.tripId.value, it.radiusM, it.state.name) },
             )
         }
+        _status.value = if (s.ended) null else Status(
+            s.destination.position.lat, s.destination.position.lon, s.destination.label,
+            armedRadiiM = s.alarms.filter { it.state == AlarmState.ARMED }.map { it.radiusM },
+            allRadiiM = s.alarms.map { it.radiusM },
+        )
         writeHeartbeat()
     }
 
@@ -197,17 +205,41 @@ class TripService : LifecycleService() {
         lifecycleScope.launch { BootRecordStore.clear(this@TripService) }
         session = null
         _active.value = false
+        _status.value = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
+    /** The last text shown in the trip notification, so a fix only re-posts it when it changed. */
+    private var ongoingText: String? = null
+
+    /** J3 step 6: live distance and next alarm, at most one update per fix, never alerting. */
+    private fun refreshOngoing() {
+        val s = session ?: return
+        if (s.ended || ongoingTextFor(s) == ongoingText) return
+        runCatching { NotificationManagerCompat.from(this).notify(FOREGROUND_ID, ongoing(s)) }
+    }
+
+    private fun ongoingTextFor(s: TripSession): String {
+        val distance = s.lastKnownDistanceM?.let { "${DistanceFormat.remaining(it)} to go" } ?: "Waiting for location"
+        val next = s.alarms.filter { it.state == AlarmState.ARMED }.maxOfOrNull { it.radiusM }
+        return if (next == null) distance else "$distance · next alarm at ${DistanceFormat.radius(next)}"
+    }
+
     private fun ongoing(s: TripSession): Notification {
         val end = PendingIntent.getService(this, 1, serviceIntent(ACTION_END), PendingIntent.FLAG_IMMUTABLE)
+        val text = ongoingTextFor(s)
+        ongoingText = text
         return NotificationCompat.Builder(this, Channels.TRIP)
-            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+            .setSmallIcon(R.drawable.ic_stat_kairos)
+            .setColor(Notifications.BRAND_AMBER)
             .setContentTitle("Trip to ${s.destination.label}")
-            .setContentText("Arrival alarm armed. Kairos is watching your distance.")
+            .setContentText(text)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setShowWhen(false)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .addAction(0, "End trip", end)
             .build()
     }
@@ -228,6 +260,12 @@ class TripService : LifecycleService() {
         const val EXTRA_KIND = "kind"
         private const val FOREGROUND_ID = 0x4B52
         private const val TAG = "KairosTrip"
+
+        /** What the trip card shows: the destination and which alarm radii can still ring. */
+        data class Status(val lat: Double, val lon: Double, val label: String, val armedRadiiM: List<Double>, val allRadiiM: List<Double>)
+
+        private val _status = MutableStateFlow<Status?>(null)
+        val status: StateFlow<Status?> = _status
 
         private val _active = MutableStateFlow(false)
         val active: StateFlow<Boolean> = _active

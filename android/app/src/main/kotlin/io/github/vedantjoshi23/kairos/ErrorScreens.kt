@@ -3,56 +3,78 @@ package io.github.vedantjoshi23.kairos
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
 
-/** Shown on the launch after a crash, so it is never silent. */
+/**
+ * The map couldn't load (UX-BRIEF §3.10): plain words first, the technical detail behind
+ * "Details". With a trip active the trip card still renders, so "End trip" stays reachable (Law 1).
+ */
 @Composable
-fun CrashReportScreen(report: String, onDismiss: () -> Unit) {
+fun MapLoadError(error: Throwable?, onRetry: () -> Unit, tripCard: (@Composable () -> Unit)?) {
     val context = LocalContext.current
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Kairos stopped unexpectedly last time", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-        Text("The details below contain no location or personal data. Copy them and send them to the developer.")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { copy(context, report) }) { Text("Copy details") }
-            OutlinedButton(onClick = onDismiss) { Text("Continue") }
+    var details by remember { mutableStateOf(false) }
+    val technical = error?.let { "${it::class.java.simpleName}: ${it.message}" } ?: "Unknown error"
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Column(
+            Modifier.align(Alignment.Center).fillMaxWidth().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(KairosIcons.Map, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("The map couldn't load", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            Text(
+                "Check your connection and try again. Your trip and alarms are not affected.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Button(onClick = onRetry) { Text("Try again") }
+            TextButton(onClick = { details = !details }) { Text(if (details) "Hide details" else "Details") }
+            if (details) {
+                Text(
+                    technical,
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                )
+                TextButton(onClick = { copy(context, technical) }) { Text("Copy") }
+            }
         }
-        Text(
-            report,
-            fontFamily = FontFamily.Monospace,
-            fontSize = 11.sp,
-            modifier = Modifier.verticalScroll(rememberScrollState()),
-        )
-    }
-}
-
-/** A recoverable failure in one part of the app: explain it and offer a retry. */
-@Composable
-fun ErrorCard(title: String, detail: String, onRetry: (() -> Unit)?) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-        Text(detail, style = MaterialTheme.typography.bodyMedium)
-        if (onRetry != null) Button(onClick = onRetry) { Text("Try again") }
+        if (tripCard != null) {
+            Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp)) { tripCard() }
+        }
     }
 }
 
 private fun copy(context: Context, text: String) {
-    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Kairos crash report", text))
+    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Kairos error", text))
 }
