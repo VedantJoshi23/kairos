@@ -53,7 +53,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Assemble debug APK and run all unit tests
         working-directory: android
-        run: ./gradlew assembleDebug testDebugUnitTest --console=plain
+        run: ./gradlew assembleDebug testDebugUnitTest --console=plain --continue
       - name: Law 3 check (no background location in the merged manifest)
         working-directory: android
         run: |

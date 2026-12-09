@@ -193,11 +193,13 @@ fun MapScreen(
             }
             Spacer(Modifier.height(16.dp))
             aboveSlot()
+            val enterMs = motionMs(250)
+            val exitMs = motionMs(200)
             AnimatedContent(
                 targetState = if (pickerOpen) PickerKey else slotKey,
                 transitionSpec = {
-                    (slideInVertically(tween(motionMs(250), easing = EmphasizedDecelerate)) { it / 4 } + fadeIn(tween(motionMs(250))))
-                        .togetherWith(slideOutVertically(tween(motionMs(200), easing = EmphasizedAccelerate)) { it / 4 } + fadeOut(tween(motionMs(200))))
+                    (slideInVertically(tween(enterMs, easing = EmphasizedDecelerate)) { it / 4 } + fadeIn(tween(enterMs)))
+                        .togetherWith(slideOutVertically(tween(exitMs, easing = EmphasizedAccelerate)) { it / 4 } + fadeOut(tween(exitMs)))
                 },
                 label = "bottom-slot",
             ) { key ->
