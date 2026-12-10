@@ -53,7 +53,13 @@ data class Stop(
 }
 
 /** What the user asked for in one alarm, before it is armed. */
-data class AlarmPlan(val id: AlarmId, val radiusM: Double, val content: AlarmContent = AlarmContent())
+data class AlarmPlan(
+    val id: AlarmId,
+    val radiusM: Double,
+    val content: AlarmContent = AlarmContent(),
+    /** [AlarmTriggerMode.ARRIVAL] only when the user chose "Arm anyway" in the R4 dialog for this alarm. */
+    val triggerMode: AlarmTriggerMode = AlarmTriggerMode.RADIUS,
+)
 
 /** One stop of a plan (FEAT-ERRAND-TRIP §4 `TripPlan`). The text is normalised on arming. */
 data class StopPlan(

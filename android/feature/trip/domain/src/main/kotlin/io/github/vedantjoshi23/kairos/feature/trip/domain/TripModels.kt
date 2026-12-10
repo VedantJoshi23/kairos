@@ -20,6 +20,15 @@ enum class AlarmState { ARMED, SNOOZED, FIRED, DISMISSED;
     val isActive: Boolean get() = this != DISMISSED
 }
 
+/**
+ * What makes an armed alarm fire (FEAT-ARRIVAL-ALARM §3, R4; DIV-009, DISC-DATA-MODEL v1.5.1).
+ * [RADIUS]: the first fix within its radius. [ARRIVAL]: armed through the R4 dialog's
+ * "Arm anyway" while already inside the radius; it fires at its stop's current R17 arrival
+ * distance instead, and becomes [RADIUS] for good once a fix puts the user clearly outside the
+ * radius ([TriggerPolicy.revertsToRadius]). The change is one-way: only ever earlier (Law 2).
+ */
+enum class AlarmTriggerMode { RADIUS, ARRIVAL }
+
 data class Alarm(
     val id: AlarmId,
     val radiusM: Double,
@@ -28,6 +37,8 @@ data class Alarm(
     val snoozeUntilElapsedMs: Long? = null,
     /** Name, description, tone and vibration (FEAT-ALARM-CUSTOMISATION); device-only. */
     val content: AlarmContent = AlarmContent(),
+    /** R4: [AlarmTriggerMode.ARRIVAL] only for an alarm armed through "Arm anyway". */
+    val triggerMode: AlarmTriggerMode = AlarmTriggerMode.RADIUS,
 )
 
 enum class FixSource { GPS, NETWORK }

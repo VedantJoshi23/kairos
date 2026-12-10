@@ -47,6 +47,40 @@ object ArrivalPolicy {
     /** R4: radii the user is already inside when arming; the UI must ask before arming these. */
     fun radiiAlreadyInside(currentDistanceM: Double, radiiM: List<Double>): List<Double> =
         radiiM.filter { currentDistanceM <= it }
+
+    /**
+     * R4 "Arm anyway": each alarm the user is already inside is armed [AlarmTriggerMode.ARRIVAL];
+     * every other alarm stays [AlarmTriggerMode.RADIUS], so none fires later than its radius (Law 2).
+     * With no known distance nothing is inside, and every alarm is a radius alarm.
+     */
+    fun triggerModesForArmAnyway(currentDistanceM: Double?, radiiM: List<Double>): List<AlarmTriggerMode> =
+        radiiM.map { if (currentDistanceM != null && currentDistanceM <= it) AlarmTriggerMode.ARRIVAL else AlarmTriggerMode.RADIUS }
+}
+
+/** How an armed alarm's trigger is evaluated per fix (R4, R17; DIV-009 option (a)). */
+object TriggerPolicy {
+    /** The revert margin's floor: GPS jitter at the radius's edge must not revert an R4 alarm. */
+    const val REVERT_MIN_MARGIN_M = 200.0
+
+    /** The revert margin's share of the radius. */
+    const val REVERT_RADIUS_SHARE = 0.10
+
+    /** The distance beyond the radius at which an ARRIVAL alarm becomes a RADIUS alarm for good. */
+    fun revertMarginM(radiusM: Double): Double = max(REVERT_RADIUS_SHARE * radiusM, REVERT_MIN_MARGIN_M)
+
+    /** A fix this far out puts the user clearly outside [alarm]'s radius: it reverts to RADIUS. */
+    fun revertsToRadius(alarm: Alarm, distanceM: Double): Boolean =
+        alarm.triggerMode == AlarmTriggerMode.ARRIVAL && distanceM > alarm.radiusM + revertMarginM(alarm.radiusM)
+
+    /**
+     * The distance at or under which [alarm] fires: its radius, or for an ARRIVAL alarm its stop's
+     * current arrival distance [stopArrivalM] (R17, as raised by Invariant 18). R17 never exceeds
+     * the smallest active radius at the stop, so an ARRIVAL alarm never fires outside its radius.
+     */
+    fun triggerDistanceM(alarm: Alarm, stopArrivalM: Double): Double = when (alarm.triggerMode) {
+        AlarmTriggerMode.RADIUS -> alarm.radiusM
+        AlarmTriggerMode.ARRIVAL -> stopArrivalM
+    }
 }
 
 enum class PreflightItem {

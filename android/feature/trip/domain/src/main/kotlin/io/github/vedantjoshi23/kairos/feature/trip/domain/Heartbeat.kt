@@ -12,6 +12,10 @@ data class Heartbeat(val atWallMs: Long, val elapsedMs: Long, val bootCount: Int
  * notes, items or alarm names (DOM-TRIP Invariant 17). A one-stop trip leaves them empty
  * and 0, so its record is exactly the single-destination record (ADR-0011 point 6), and a
  * record written before E2 reads the same way.
+ *
+ * *(v1.5.1)* [alarmTriggerModes] lines up with [alarmStates]: each alarm's
+ * [AlarmTriggerMode] name. It is empty when every alarm is RADIUS, so such a record, and one
+ * written before v1.5.1, reads as all RADIUS (DIV-009).
  */
 data class TripBootRecord(
     val tripId: String,
@@ -21,6 +25,7 @@ data class TripBootRecord(
     val heartbeat: Heartbeat?,
     val armedStopLabels: List<String> = emptyList(),
     val armedStopCount: Int = 0,
+    val alarmTriggerModes: List<String> = emptyList(),
 ) {
     companion object {
         const val MAX_STOP_LABELS = 5
