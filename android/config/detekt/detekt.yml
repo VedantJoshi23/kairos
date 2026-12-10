@@ -1,0 +1,35 @@
+# detekt configuration (STD-CODE rules 5-6; DIV-001). It builds on detekt's default config
+# (--build-upon-default-config) and changes only what is listed here.
+#
+# Zero warnings on new code (STD-CODE rule 6): any finding fails CI. Findings in code that
+# predates this check are listed in baseline.xml; the baseline never holds a
+# LocationInterpolation finding (those are fixed, not baselined).
+
+config:
+  validation: true
+  warningsAsErrors: true
+
+# Project rules (android/detekt-rules). CI builds the jar and passes it with --plugins.
+kairos:
+  active: true
+  LocationInterpolation:
+    active: true
+
+style:
+  # Formatting, line length included, belongs to ktlint (.editorconfig keeps wide lines).
+  MaxLineLength:
+    active: false
+  # Compose dimensions, colours and durations are design tokens written in place
+  # (UX-BRIEF), and domain thresholds are already named constants.
+  MagicNumber:
+    active: false
+
+naming:
+  # Composable functions are PascalCase by convention.
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+
+complexity:
+  # Composables take many optional styling and callback parameters by convention.
+  LongParameterList:
+    ignoreAnnotated: ['Composable']

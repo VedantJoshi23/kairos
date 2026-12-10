@@ -1,0 +1,71 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:AlarmActivity.kt$@Composable private fun AlarmScreen( shown: Shown, unlocked: Boolean, tapGuardOff: Boolean, onDismiss: () -&gt; Unit, onSnooze: () -&gt; Unit, onAck: () -&gt; Unit, onResume: () -&gt; Unit, onEndTrip: () -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:ArmAnywayPendingTest.kt$ArmAnywayPendingTest$@Test fun theInvariantHoldsOverRandomScripts()</ID>
+    <ID>CyclomaticComplexMethod:ArmTripSheet.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ArmTripSheet( destinationLabel: String, context: ArmContext, initialMode: TravelMode?, onModeChange: (TravelMode) -&gt; Unit, onStart: (mode: TravelMode, radiiM: List&lt;Double&gt;, contents: List&lt;AlarmContent&gt;, triggerModes: List&lt;AlarmTriggerMode&gt;) -&gt; Unit, onFix: (PreflightItem) -&gt; Unit, onCancel: () -&gt; Unit, onBack: (() -&gt; Unit)? = null, )</ID>
+    <ID>CyclomaticComplexMethod:KairosMap.kt$@Composable fun KairosMap( styleJson: String, overlays: List&lt;Overlay&gt;, showGrid: Boolean, tilted: Boolean, camera: CameraRequest?, animate: Boolean, topPaddingDp: Int, bottomPaddingPx: Int, attributionBottomPx: Int, attributionTint: Int, onLongPress: (lat: Double, lon: Double) -&gt; Unit, onBearingChange: (Float) -&gt; Unit, onUserPan: () -&gt; Unit, onError: (Throwable) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>CyclomaticComplexMethod:MainActivity.kt$MainActivity$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun AppRoot( style: String?, styleError: Throwable?, onRetryStyle: () -&gt; Unit, catalog: List&lt;SkinMeta&gt;, skin: SkinMeta?, flat: Boolean, onOpenSettings: () -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:MapScreen.kt$@Composable fun MapScreen( onMapError: (Throwable) -&gt; Unit, styleJson: String, overlays: List&lt;Overlay&gt;, camera: CameraRequest?, onCameraRequest: (CameraRequest) -&gt; Unit, onLongPress: (Double, Double) -&gt; Unit, onUserPan: () -&gt; Unit, locate: LocateState, onLocateMe: () -&gt; Unit, skins: List&lt;SkinMeta&gt;, selectedSkin: String, onSelectSkin: (String) -&gt; Unit, flat: Boolean, onFlatChange: (Boolean) -&gt; Unit, showGrid: Boolean, onOpenSettings: () -&gt; Unit, onShowCredits: () -&gt; Unit, slotKey: Any?, bottomSlot: @Composable () -&gt; Unit, aboveSlot: @Composable () -&gt; Unit = {}, modeButton: (@Composable () -&gt; Unit)? = null, )</ID>
+    <ID>CyclomaticComplexMethod:ModeChangeTest.kt$ModeChangeTest$@Test fun aChangeNeverDelaysAnyAlarmArrivalOrLocationLossAlert()</ID>
+    <ID>CyclomaticComplexMethod:OneStopEquivalenceTest.kt$OneStopEquivalenceTest$private fun runScenario(seed: Int)</ID>
+    <ID>CyclomaticComplexMethod:SettingsScreen.kt$@Composable internal fun SettingsScreen(deps: SettingsDeps, onBack: () -&gt; Unit, onNavigate: (String) -&gt; Unit)</ID>
+    <ID>CyclomaticComplexMethod:TripSession.kt$TripSession$fun onFix(fix: Fix): List&lt;TripEffect&gt;</ID>
+    <ID>CyclomaticComplexMethod:TripSession.kt$TripSession$fun onTick(nowElapsedMs: Long): List&lt;TripEffect&gt;</ID>
+    <ID>ExplicitItLambdaParameter:TripRecords.kt$TripRecords${ i, it -&gt; ChecklistItemEntity(it.id.value, st.id.value, i, it.text, it.checked) }</ID>
+    <ID>LongMethod:AlarmActivity.kt$@Composable private fun AlarmScreen( shown: Shown, unlocked: Boolean, tapGuardOff: Boolean, onDismiss: () -&gt; Unit, onSnooze: () -&gt; Unit, onAck: () -&gt; Unit, onResume: () -&gt; Unit, onEndTrip: () -&gt; Unit, )</ID>
+    <ID>LongMethod:AlarmActivity.kt$@Composable private fun MomentRing(kind: AlertKind, style: KindStyle)</ID>
+    <ID>LongMethod:ArmTripSheet.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ArmTripSheet( destinationLabel: String, context: ArmContext, initialMode: TravelMode?, onModeChange: (TravelMode) -&gt; Unit, onStart: (mode: TravelMode, radiiM: List&lt;Double&gt;, contents: List&lt;AlarmContent&gt;, triggerModes: List&lt;AlarmTriggerMode&gt;) -&gt; Unit, onFix: (PreflightItem) -&gt; Unit, onCancel: () -&gt; Unit, onBack: (() -&gt; Unit)? = null, )</ID>
+    <ID>LongMethod:DisclosureScreen.kt$@Composable fun DisclosureScreen(onAccept: () -&gt; Unit, onDecline: () -&gt; Unit)</ID>
+    <ID>LongMethod:KairosMap.kt$@Composable fun KairosMap( styleJson: String, overlays: List&lt;Overlay&gt;, showGrid: Boolean, tilted: Boolean, camera: CameraRequest?, animate: Boolean, topPaddingDp: Int, bottomPaddingPx: Int, attributionBottomPx: Int, attributionTint: Int, onLongPress: (lat: Double, lon: Double) -&gt; Unit, onBearingChange: (Float) -&gt; Unit, onUserPan: () -&gt; Unit, onError: (Throwable) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>LongMethod:KairosMap.kt$private fun drawOverlays(style: Style, overlays: List&lt;Overlay&gt;)</ID>
+    <ID>LongMethod:MainActivity.kt$MainActivity$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun AppRoot( style: String?, styleError: Throwable?, onRetryStyle: () -&gt; Unit, catalog: List&lt;SkinMeta&gt;, skin: SkinMeta?, flat: Boolean, onOpenSettings: () -&gt; Unit, )</ID>
+    <ID>LongMethod:MainActivity.kt$MainActivity$override fun onCreate(savedInstanceState: Bundle?)</ID>
+    <ID>LongMethod:MapScreen.kt$@Composable fun MapScreen( onMapError: (Throwable) -&gt; Unit, styleJson: String, overlays: List&lt;Overlay&gt;, camera: CameraRequest?, onCameraRequest: (CameraRequest) -&gt; Unit, onLongPress: (Double, Double) -&gt; Unit, onUserPan: () -&gt; Unit, locate: LocateState, onLocateMe: () -&gt; Unit, skins: List&lt;SkinMeta&gt;, selectedSkin: String, onSelectSkin: (String) -&gt; Unit, flat: Boolean, onFlatChange: (Boolean) -&gt; Unit, showGrid: Boolean, onOpenSettings: () -&gt; Unit, onShowCredits: () -&gt; Unit, slotKey: Any?, bottomSlot: @Composable () -&gt; Unit, aboveSlot: @Composable () -&gt; Unit = {}, modeButton: (@Composable () -&gt; Unit)? = null, )</ID>
+    <ID>LongMethod:OneStopEquivalenceTest.kt$OneStopEquivalenceTest$private fun runScenario(seed: Int)</ID>
+    <ID>LongMethod:SettingsPages.kt$@Composable internal fun CrashReportsScreen(onBack: () -&gt; Unit)</ID>
+    <ID>LongMethod:SettingsScreen.kt$@Composable internal fun SettingsScreen(deps: SettingsDeps, onBack: () -&gt; Unit, onNavigate: (String) -&gt; Unit)</ID>
+    <ID>LongParameterList:AlarmActivity.kt$AlarmActivity.Companion$( context: Context, kind: AlertKind, alarmId: String?, radiusM: Double? = null, distanceM: Double? = null, title: String? = null, description: String? = null, )</ID>
+    <ID>LongParameterList:Heartbeat.kt$HeartbeatPolicy$( record: TripBootRecord?, nowWallMs: Long, nowElapsedMs: Long, currentBootCount: Int?, staleThresholdMs: Long, futureToleranceMs: Long, )</ID>
+    <ID>LongParameterList:LegacyTripSession.kt$LegacyTripSession.Companion$( tripId: TripId, destination: Destination, mode: TravelMode, alarms: List&lt;Pair&lt;AlarmId, Double&gt;&gt;, nowElapsedMs: Long, contents: Map&lt;AlarmId, AlarmContent&gt; = emptyMap(), )</ID>
+    <ID>LongParameterList:SettingsGraph.kt$SettingsDeps$( val settings: MapSettings, val consent: ConsentApi, val catalog: List&lt;SkinMeta&gt;, val defaultSkin: String, val prefers2D: Boolean, val tripActive: StateFlow&lt;Boolean&gt;, val versionName: String, val versionCode: Int, val isDebug: Boolean, val reduceMotion: Boolean = false, )</ID>
+    <ID>LongParameterList:SkinPicker.kt$(x: Float, y: Float, width: Float, height: Float, side: Color, top: Color?)</ID>
+    <ID>LongParameterList:TripService.kt$TripService.Companion$( context: Context, lat: Double, lon: Double, label: String, mode: String, radiiM: DoubleArray, contents: List&lt;AlarmContent&gt; = emptyList(), triggerModes: List&lt;AlarmTriggerMode&gt; = emptyList(), )</ID>
+    <ID>LongParameterList:TripSession.kt$TripSession$( stopId: StopId, alarmId: AlarmId, radiusM: Double, content: AlarmContent, nowElapsedMs: Long, triggerMode: AlarmTriggerMode = AlarmTriggerMode.RADIUS, )</ID>
+    <ID>LongParameterList:TripSession.kt$TripSession.Companion$( tripId: TripId, destination: Destination, mode: TravelMode, alarms: List&lt;Alarm&gt;, nowElapsedMs: Long, clock: ElapsedClock? = null, )</ID>
+    <ID>LongParameterList:TripSession.kt$TripSession.Companion$( tripId: TripId, destination: Destination, mode: TravelMode, alarms: List&lt;Pair&lt;AlarmId, Double&gt;&gt;, nowElapsedMs: Long, contents: Map&lt;AlarmId, AlarmContent&gt; = emptyMap(), triggerModes: Map&lt;AlarmId, AlarmTriggerMode&gt; = emptyMap(), clock: ElapsedClock? = null, )</ID>
+    <ID>LongParameterList:TripSession.kt$TripSession.Companion$( tripId: TripId, mode: TravelMode, stops: List&lt;Stop&gt;, nowElapsedMs: Long, r3SpeedCapMps: Double? = null, clock: ElapsedClock? = null, )</ID>
+    <ID>LoopWithTooManyJumpStatements:TripSession.kt$TripSession$for</ID>
+    <ID>MatchingDeclarationName:MapScreen.kt$LocateState</ID>
+    <ID>MatchingDeclarationName:SkinPicker.kt$SkinNames</ID>
+    <ID>MayBeConst:KairosMap.kt$private val Amber = "#FFB547"</ID>
+    <ID>MayBeConst:KairosMap.kt$private val Ink = "#0E1A24"</ID>
+    <ID>MayBeConst:KairosMap.kt$private val Teal = "#14A3AD"</ID>
+    <ID>ReturnCount:AlarmActivity.kt$private fun arrivalDetail(shown: Shown, label: String?, armedM: List&lt;Double&gt;, allM: List&lt;Double&gt;): String?</ID>
+    <ID>ReturnCount:Alerts.kt$ToneCheck$fun isSilent(context: Context, tone: ToneRef.System): Boolean</ID>
+    <ID>ReturnCount:ArmTripSheet.kt$fun pressStart()</ID>
+    <ID>ReturnCount:BootstrapConfig.kt$ConfigResolver$fun isAcceptable(config: BootstrapConfig): Boolean</ID>
+    <ID>ReturnCount:DistanceFormat.kt$DistanceFormat$fun remaining(meters: Double): String</ID>
+    <ID>ReturnCount:Heartbeat.kt$HeartbeatPolicy$fun evaluate( record: TripBootRecord?, nowWallMs: Long, nowElapsedMs: Long, currentBootCount: Int?, staleThresholdMs: Long, futureToleranceMs: Long, ): BootVerdict</ID>
+    <ID>ReturnCount:LegacyTripSession.kt$LegacyTripSession$fun dismiss(alarmId: AlarmId): List&lt;TripEffect&gt;</ID>
+    <ID>ReturnCount:LegacyTripSession.kt$LegacyTripSession$fun snooze(alarmId: AlarmId, nowElapsedMs: Long): List&lt;TripEffect&gt;</ID>
+    <ID>ReturnCount:LegacyTripSession.kt$LegacyTripSession$private fun locationLostNearDestination(nowElapsedMs: Long): Boolean</ID>
+    <ID>ReturnCount:SafetyDevice.kt$SafetyDevice$fun defaultAlarmToneMs(): Int?</ID>
+    <ID>ReturnCount:TripSession.kt$TripSession$fun dismiss(alarmId: AlarmId, nowElapsedMs: Long? = null): List&lt;TripEffect&gt;</ID>
+    <ID>ReturnCount:TripSession.kt$TripSession$fun editStop(stopId: StopId, details: StopDetails, nowElapsedMs: Long): List&lt;TripEffect&gt;</ID>
+    <ID>ReturnCount:TripSession.kt$TripSession$fun markStopDone(stopId: StopId, nowElapsedMs: Long): List&lt;TripEffect&gt;</ID>
+    <ID>ReturnCount:TripSession.kt$TripSession$fun removeStop(stopId: StopId, nowElapsedMs: Long): List&lt;TripEffect&gt;</ID>
+    <ID>ReturnCount:TripSession.kt$TripSession$fun setItemChecked(stopId: StopId, itemId: ItemId, checked: Boolean, nowElapsedMs: Long): List&lt;TripEffect&gt;</ID>
+    <ID>ReturnCount:TripSession.kt$TripSession$fun snooze(alarmId: AlarmId, nowElapsedMs: Long): List&lt;TripEffect&gt;</ID>
+    <ID>SwallowedException:Alerts.kt$AlarmSound$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Alerts.kt$AlarmSound$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MainActivity.kt$MainActivity$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:TripService.kt$TripService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Watchdog.kt$e: Exception</ID>
+    <ID>TooManyFunctions:Alerts.kt$AlarmSound</ID>
+    <ID>TooManyFunctions:MainActivity.kt$MainActivity : ComponentActivity</ID>
+    <ID>TooManyFunctions:TripService.kt$TripService : LifecycleService</ID>
+    <ID>TooManyFunctions:TripSession.kt$TripSession</ID>
+  </CurrentIssues>
+</SmellBaseline>

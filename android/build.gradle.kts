@@ -12,3 +12,30 @@ plugins {
     alias(libs.plugins.hilt) apply false
     alias(libs.plugins.kover) apply false
 }
+
+// Android Lint on every Android module (STD-CICD rule 1; STD-ACCESSIBILITY Enforcement; DIV-001).
+// CI runs lintDebug. The accessibility checks are errors; there is no lint baseline, so every
+// finding of error severity is fixed in code.
+val accessibilityChecks = setOf(
+    "ContentDescription",
+    "ClickableViewAccessibility",
+    "KeyboardInaccessibleWidget",
+    "LabelFor",
+    "GetContentDescriptionOverride",
+)
+
+fun com.android.build.api.dsl.Lint.kairosLint() {
+    error += accessibilityChecks
+    abortOnError = true
+    checkReleaseBuilds = false
+    textReport = true
+}
+
+subprojects {
+    plugins.withId("com.android.application") {
+        extensions.configure<com.android.build.api.dsl.ApplicationExtension> { lint { kairosLint() } }
+    }
+    plugins.withId("com.android.library") {
+        extensions.configure<com.android.build.api.dsl.LibraryExtension> { lint { kairosLint() } }
+    }
+}

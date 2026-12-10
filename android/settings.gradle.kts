@@ -28,6 +28,8 @@ include(
     ":feature:location:domain",
     ":feature:map:api",
     ":feature:map:domain",
+    // Custom detekt rules (STD-CODE rules 5-6). Build tooling, not app code.
+    ":detekt-rules",
 )
 
 // Android modules (ARCH-SYSTEM §4). They are skipped with -PjvmOnly=true, e.g. on
