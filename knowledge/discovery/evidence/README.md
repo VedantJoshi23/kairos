@@ -3336,6 +3336,67 @@ claims:
 
 ---
 
+## EVD-067
+
+```yaml
+id: EVD-067
+type: repository
+source: Slice E2 on m8/slice-1 (commits e51f489, 4800b18, 4bab101); CI run 48513711073 (build, JVM tests, Kover gate, emulator instrumented tests and secret scan green; the specs job fails only on the overdue DIV-001 and DIV-003)
+received: 2026-12-10
+summary: >
+  Slice E2 ships the multi-stop trip domain and trip.db v3. TripSession
+  holds 1-10 stops, each with 1-3 alarms, a name, a note and a checklist
+  (FEAT-ERRAND-TRIP §3 limits; text normalised by StopRules). Every alarm
+  of every live stop is armed at once and fires on the straight-line
+  distance to its own stop. The engine evaluates stops in the order they
+  joined the trip, never the visit order, so reorderStops cannot change
+  what fires (Invariant 14); alarms that fire together raise one alert
+  each (Invariant 15). R27: per-stop R17 and ArrivalReached(stopId); R3
+  against every stop with an armed alarm, one alert naming the nearest
+  (null with no fix yet; a stop added since the last fix counts as
+  uncertain and alerts); R24 progress toward any stop with an active
+  alarm, plus, in an errand, stop state changes and user edits. Stop
+  states pending/arrived/done/removed are display only; "done" follows
+  FEAT-ERRAND-TRIP §3, removal and "Done here" dismiss that stop's alarms,
+  and the trip ends per R2 with unticked items never keeping it alive.
+  addStop, editStop, removeStop, reorderStops, setItemChecked,
+  markStopDone and per-stop addAlarm work during a trip. Events and
+  alerts carry stopId outside equality, so the old single-destination
+  entry points and every slice-1 test run unchanged; OneStopEquivalenceTest
+  compares the new engine with a frozen copy of the old one over 400
+  seeded scenarios. trip.db v2->v3 adds stop, checklist_item and
+  alarm.stopId; each existing trip becomes one stop (id stop-<tripId>)
+  with its alarms unchanged. TripBootRecord gains proto fields 9 and 10
+  (armed stop labels, at most 5, and count), filled only for errands, so a
+  one-stop record is unchanged. Trip-domain branch coverage is 95.7%.
+  Instrumented tests cover the migration, the stop and checklist round
+  trip, resume of stops, order and ticks, and that device-protected
+  storage holds stop labels but no notes, items or alarm names. No UI
+  changed. Stop.arrivalDefaultM and Trip.r3SpeedCapMps are left to M1b.
+pipeline: repository
+processed: true
+claims:
+  - id: KC-221
+    statement: >
+      E2's done-when is met: the trip domain keeps at least 90% branch
+      coverage (95.7%) and the order-shuffle test passes. Law 2 is read
+      per stop as ADR-0011 requires: the order never gates an alarm,
+      concurrent alarms are never merged away, and a one-stop trip fires
+      exactly as the single-destination trip did. The arm form's
+      unbounded alarm count is logged as DIV-008, for E3.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-067]
+    investigation: hidden-business-rules
+    notes: >
+      Confidence is 95, not 100: E2 is domain and storage only. No path
+      in the app starts a multi-stop trip until E3, so there is no device
+      check yet; FEAT-ERRAND-TRIP's instrumented close-stops and
+      lock-screen tests belong to E4.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

@@ -74,6 +74,11 @@ Approved by the owner proxy with edits K1–K6 (KC-217). M0, M1a and M1b
 may start; M2–M4 follow their gates. FEAT-COMMUTE-MODE was Frozen on
 2026-12-10 when M1a code-fixed DIV-007 (KC-219).
 
+E2 was built on 2026-12-10 (KC-221): the multi-stop domain and trip.db
+v3. Stop.arrivalDefaultM and Trip.r3SpeedCapMps are not in v3; M1b adds
+them in the next migration (v3→v4). E3 code-fixes DIV-008 (the arm form
+allows more than 3 alarms).
+
 **Build order:** E1 → M1a → E2 → M1b → E3 → E4 → E5 (DIV-001 closed
 before E5) → slice 3 (DIV-003 closed first) → M2 → M3 → R1 with M4 →
 S1 → N1 → N2 with M4. M0 runs in parallel and must finish before M2.

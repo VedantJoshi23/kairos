@@ -67,6 +67,7 @@ rule 1).
 | DIV-005 | `FEAT-LOCATION-CONSENT` §3 (withdrawal) | Consent can be withdrawn in Settings, with defined effects per kind | Was: withdrawal supported by `ConsentApi` but no Settings screen. Now: Settings › Privacy › Location consent has "Withdraw" (confirm dialog), calling `ConsentApi.withdraw(LOCATION_DISCLOSURE)`; effects unchanged (UX-11). See Notes | `m8/slice-1` | code-fixed | 2026-11-30 | 2026-12-09 |
 | DIV-006 | `FEAT-ALARM-CUSTOMISATION` §3 (Approved, not Frozen; R28) | An unplayable or missing tone falls back to a bundled tone within 2 s; there is never a silent path | Was: `AlarmSound` played the system default alarm URI, or else the default ringtone URI, with no bundled fallback and no handling if the player failed to prepare or start. Now: every ring is a tone chain ending with the bundled original Kairos tone (APK resource, no provider); a silent, missing, unreadable, slow (1.2 s) or erroring tone switches to it within 2 s; if even that fails, vibration and the visual continue with "Sound failed: alarm still active" (slice E1a). See Notes | `m8/slice-1` | code-fixed |  | 2026-12-10 |
 | DIV-007 | `FEAT-COMMUTE-MODE` §3 (Approved, not Frozen; R22 v1.3.0) | The arm form preselects the remembered commute mode; there is no hidden default before the first choice | Was: `ArmTripSheet` started every arm form with `TravelMode.RAIL` and remembered nothing. Now: it preselects the remembered `commuteMode`, stays editable (a change is remembered), and with no mode ever chosen selects nothing and requires one before Start (slice M1a). See Notes | `m8/slice-1` | code-fixed |  | 2026-12-10 |
+| DIV-008 | `FEAT-ARRIVAL-ALARM` §3 (v1.2.0); `FEAT-ERRAND-TRIP` §3 (Stop fields) | A stop has 1–3 alarms | `ArmTripSheet` ("Add another alarm") has no upper limit, so a single-destination trip can be armed with more than three alarms. The E2 engine enforces 1–3 on `arm(plan)` and per-stop `addAlarm`, but keeps the one-stop shorthand unbounded so today's arm form never fails to start (Law 1). See Notes | `m8/slice-1` | open | 2026-12-17 | |
 
 | ID | Spec § | Spec says | Code does | Found in | Status | Due | Resolved |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -170,3 +171,12 @@ rule 2 items map to tests as follows:
 The CI emulator job runs `connectedDebugAndroidTest` in every module.
 ERRAND-SLICE-PLAN requires this row closed before E2, because E2 rewrites
 the alarm engine.
+
+#### DIV-008
+
+Found in E2 (EVD-067). The one-stop shorthand `TripSession.start(destination,
+mode, alarms)` deliberately accepts any number of alarms: rejecting a fourth
+in the engine would turn a form that the UI allows into a failed start, which
+the service reports as "Trip alarm interrupted". The fix belongs in the
+form: E3 replaces the arm form's alarm list with the stop editor
+(FEAT-ERRAND-TRIP §3, 1–3 alarms), which code-fixes this row.
