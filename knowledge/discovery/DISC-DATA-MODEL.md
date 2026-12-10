@@ -1,7 +1,7 @@
 ---
 id: DISC-DATA-MODEL
 title: "Discovery: Data Model"
-version: 1.5.0
+version: 1.5.1
 status: Frozen
 owner: Vedant Joshi
 reviewers:
@@ -30,8 +30,11 @@ complexity: Medium
 
 # DISC-DATA-MODEL: Data Model
 
-> **v1.5.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
-> FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
+> **v1.5.1 is Frozen** (2026-12-10, EVD-069, DIV-009): a patch adding
+> Alarm.triggerMode and its TripBootRecord field, approved by the owner proxy
+> (ADR-0001) as option (a) of DIV-009 (KC-223). v1.5.0 was Frozen on
+> 2026-12-10 (EVD-062, ADR-0014, FEAT-COMMUTE-MODE), after owner-proxy
+> approval with edits K1–K6 (KC-217).
 
 One of the ten M1 investigations (`OV-001`, Frozen), over [the evidence
 log](evidence/README.md). Lifecycle: **Frozen** v1.0.0 (2026-11-02, KC-125). Draft v0.1.0, then
@@ -82,8 +85,8 @@ All entities are [S]. **Storage class** values:
 | **Trip** | id, travelMode, destination (lat/lon, label; *v1.4.0:* the first stop's, kept for one-stop trips and migration), state, startedAt, endedAt, **arrivalDistanceM** (R17), **lastFixAt**, **lastKnownDistanceM** (R3), **lastProgressAt** (R24) | **Device only** | CE | Trip (root) |
 | **Stop** *(v1.4.0)* | id, tripId, ordinal, name, lat/lon, note, state (pending / arrived / done / removed), arrivedAt, doneAt, defaultToneRef, defaultVibrationPattern | **Device only** | CE | Trip |
 | **ChecklistItem** *(v1.4.0)* | id, stopId, ordinal, text, checked | **Device only** | CE | Trip |
-| **Alarm** | id, tripId, **stopId** *(v1.4.0)*, radiusM, state (armed / fired / snoozed / dismissed), firedAt, **snoozeUntil**; *(v1.4.0)* name, description, toneRef (`system:<uri>` / `bundled:<id>` / null), vibrationPattern | **Device only** | CE | Trip |
-| **TripBootRecord** | tripId, armed flag, destination **label only**, alarm states, **heartbeatAt** (UTC epoch ms), **heartbeatElapsedMs** (elapsedRealtime), **heartbeatBootCount** *(v1.2.0)*, **armedStopLabels** (≤5 names) and **armedStopCount** *(v1.4.0, new field numbers)*; never notes, items or alarm names | **Device only** | **DP** (R25) | Trip |
+| **Alarm** | id, tripId, **stopId** *(v1.4.0)*, radiusM, state (armed / fired / snoozed / dismissed), firedAt, **snoozeUntil**; *(v1.4.0)* name, description, toneRef (`system:<uri>` / `bundled:<id>` / null), vibrationPattern; *(v1.5.1)* **triggerMode** (`RADIUS` / `ARRIVAL`; `ARRIVAL` only for an alarm armed through R4's "Arm anyway"; `RADIUS` for every row migrated from v1.5.0, and null or unknown reads as `RADIUS`) | **Device only** | CE | Trip |
+| **TripBootRecord** | tripId, armed flag, destination **label only**, alarm states, **heartbeatAt** (UTC epoch ms), **heartbeatElapsedMs** (elapsedRealtime), **heartbeatBootCount** *(v1.2.0)*, **armedStopLabels** (≤5 names) and **armedStopCount** *(v1.4.0, new field numbers)*; *(v1.5.1)* **alarmTriggerModes** (each alarm's triggerMode, in alarm-state order, new field number 11; empty when every alarm is `RADIUS`, which is how a record without it reads); never notes, items or alarm names | **Device only** | **DP** (R25) | Trip |
 | **LocationFix** | ts, lat/lon, accuracyM, source (gps / network), context (in-use / trip) | **Device only**, 30-day rolling log | CE | none |
 | **SafetyLogEntry** *(v1.3.0)* | ts, kind (heartbeat / watchdog / alert), distanceM, detail | **Device only**, 7 days, **no coordinates** | CE (never DP; the boot path does not write it) | BC1 (DOM-TRIP) |
 | **ExploredCell** | cellId, firstSeenAt | Device; synced | CE, Srv | ExploredArea |
@@ -160,6 +163,7 @@ All entities are [S]. **Storage class** values:
 
 - A Trip has 1..n Alarms. Alarms live and die with the trip (R2).
 - *(v1.5.0)* Trip gains `r3SpeedCapMps`, and Stop gains `arrivalDefaultM` (captured at arming, only ever raised by a mode change, R29).
+- *(v1.5.1)* Alarm gains `triggerMode` (DIV-009). An `ARRIVAL` alarm fires at its stop's current R17 arrival distance (FEAT-ARRIVAL-ALARM §3, R4) and becomes `RADIUS` for good once a fix puts the user more than max(10% of its radius, 200 m) outside the radius. The change is one-way, so it is only ever earlier (Law 2).
 - *(v1.4.0)* A Trip has 1..10 Stops; a Stop has 1..3 Alarms and 0..30 ChecklistItems. All live and die with the trip. None syncs (R8, Law 5). Only bare stop coordinates may leave the device, as transient route queries (ADR-0012).
 - An Account owns 0..n CodexEntries and ExploredCells, plus one
   ExploredArea (server side).
@@ -267,3 +271,8 @@ rules and journeys. Storage roles and retention are design proposals.
 
 - **v1.5.0 (2026-12-10):** commuteMode setting; Trip.r3SpeedCapMps; Stop.arrivalDefaultM;
   Place osmKey and osmValue (EVD-062; ADR-0014). Device-only (Law 5). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).
+- **v1.5.1 (2026-12-10):** patch. Alarm.triggerMode (`RADIUS` | `ARRIVAL`), with `RADIUS`
+  the migration default for existing rows (trip.db v4 to v5), and TripBootRecord's
+  alarmTriggerModes (proto field 11) alongside the alarm states. Additive, device-only
+  (Law 5); the DP footprint stays coordinate-free. Implements option (a) of DIV-009
+  (EVD-069). Approved by the owner proxy (ADR-0001) and Frozen (KC-223).

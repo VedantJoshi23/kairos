@@ -3432,6 +3432,58 @@ claims:
 
 ---
 
+## EVD-069
+
+```yaml
+id: EVD-069
+type: repository
+source: DIV-009 fix (owner-proxy decision, option (a)) on m8/slice-1, commits 737d46f, af640c0, ccfd0b1; CI run 48550760520 (build, JVM tests and Kover, emulator safety tests, secret scan green; the specs job red only on the overdue DIV-001 and DIV-003)
+received: 2026-12-10
+summary: >
+  The owner proxy (ADR-0001) chose option (a) for DIV-009: code conforms to the
+  Frozen FEAT-ARRIVAL-ALARM §3, R4 and R17, and the specs stay as written except
+  a DISC-DATA-MODEL v1.5.1 field. An alarm armed through the R4 dialog's "Arm
+  anyway" (only those the user is already inside) is Alarm.triggerMode ARRIVAL;
+  every other alarm is RADIUS. An ARRIVAL alarm fires on the first fix within
+  its stop's current R17 arrival distance, recomputed on every fix, so a mode
+  change that raises it applies on the next fix (K1). A fix more than
+  max(10% of the radius, 200 m) outside the radius makes it RADIUS for good,
+  which only ever makes it earlier (Law 2). R3 dead reckoning uses the arrival
+  distance for an ARRIVAL alarm and the radius for every other. Snooze,
+  dismiss, R2, R24, Law 14 and the arrival alert's kind and sound are
+  unchanged. trip.db v4 to v5 adds alarm.triggerMode (RADIUS for every
+  existing row); TripBootRecord gains proto field 11 (each alarm's mode,
+  written only when one is ARRIVAL, so other records are unchanged). The arm
+  form passes the modes through TripService's start intent. ModeChangeTest,
+  the E2 shuffle and equivalence tests pass unchanged; trip-domain branch
+  coverage is 95.6%.
+pipeline: repository
+processed: true
+claims:
+  - id: KC-223
+    statement: >
+      DIV-009 is fixed by option (a): an "Arm anyway" alarm rings at the
+      arrival distance the R4 dialog shows (500 m on rail, 100 m walking),
+      not at once; a raised arrival distance fires it on the next fix; it
+      reverts to a radius alarm past the hysteresis margin and then fires on
+      re-entering the radius; R3 uses its arrival distance; an ARRIVAL alarm
+      at one stop leaves another stop's radius alarms unchanged; and the mode
+      survives a kill and R25 resume (instrumented ArmAnywayPersistenceTest),
+      with the v4 to v5 migration tested on the emulator. DISC-DATA-MODEL
+      v1.5.1 records the field and is Frozen.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-069]
+    investigation: hidden-business-rules
+    notes: >
+      Confidence is 95, not 100: covered by JVM and emulator tests, with no
+      field run on a device yet. The arm form's dialog wiring has no Compose
+      test of its own; the trigger modes it passes come from
+      ArrivalPolicy.triggerModesForArmAnyway, which is JVM-tested.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |
