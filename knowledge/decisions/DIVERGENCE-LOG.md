@@ -172,6 +172,10 @@ rule 2 items map to tests as follows:
 The CI emulator job runs `connectedDebugAndroidTest` in every module.
 ERRAND-SLICE-PLAN requires this row closed before E2, because E2 rewrites
 the alarm engine.
+Evidence: EVD-061 (KC-201..204) holds the CI runs and the coverage figures.
+It also records the defect that (i) found: the boot record was stored in
+CE storage, fixed in 10a81b9. It lists what stays manual on a phone:
+DEVICE-CHECKLIST S3 #2, #5, #6, #7, and a device without Play services.
 
 #### DIV-008
 

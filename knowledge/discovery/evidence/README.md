@@ -3069,6 +3069,114 @@ claims:
 
 ---
 
+## EVD-061
+
+```yaml
+id: EVD-061
+type: repository
+source: Slice step E0 on branch m8/slice-1 (commits f53d6cb, e079759, 737d675, 1f69b26, e2b555c, 0177ab0, 2a1079c); CI runs 48486486878, 48487259210, 48488163866, 48491193662, 48492587559, 48549409857, 48550760520
+received: 2026-12-10
+summary: >
+  Slice step E0 closes DIV-002 (STD-TESTING rules 2 and 7). Kover
+  koverVerify gates branch coverage in the JVM CI job: at least 90% for
+  feature/trip/domain and at least 70% for location and map domain.
+  Instrumented tests for rule 2 (a)–(i) run on the CI API 34 emulator on
+  every push. Production changes are test seams only: visibility, plus
+  the same Play services check held in a var. The (i) test found a real
+  defect, which was fixed in 10a81b9: TripBootRecord was in
+  credential-encrypted storage.
+pipeline: repository
+processed: true
+claims:
+  - id: KC-201
+    statement: >
+      The Kover gate is enforced. Run 48486486878 failed it: map domain was
+      at 59.6% branch coverage against the 70% bound. After edge-case
+      tests (e079759), run 48487259210 passed: trip domain 97.1%, location
+      domain 90.5%, map domain 80.9%. In run 48550760520, after E1 and E2,
+      trip domain is at 95.6%.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-061]
+    investigation: technical-architecture
+  - id: KC-202
+    statement: >
+      The rule 2 cases map to these tests.
+      (a) trip/platform AlarmRingTest: the PhoneAlertAdapter and
+      AlarmSound used by TripService loop on USAGE_ALARM past the end of
+      the tone, until dismissed.
+      (b) InterruptedAlertTest: the R25 notification has FLAG_INSISTENT,
+      and its system-played alarm-stream sound is still active past one
+      tone length.
+      (c) AlarmRingTest.vibrationRepeatsWithTheRing and
+      InterruptedAlertTest.noServiceVibrationRepeatsWithTheSound: still
+      vibrating after more than one full Law 14 pattern, read from dumpsys
+      vibrator_manager.
+      (d) DndAndLockScreenTest: both paths under DND priority with alarms
+      allowed, and on the swipe keyguard, where AlarmActivity resumes over
+      the lock screen.
+      (e) WatchdogTest: three real broadcasts to WatchdogReceiver, each
+      re-registering the alarm (read from dumpsys alarm); an alerting
+      firing reschedules too, and a disarmed record stops it.
+      (f) WatchdogTest: stale, missing, future and other-boot heartbeats
+      raise R25; a fresh one does not.
+      (g) app TripWatchdogLifecycleTest: the real TripService under Hilt
+      schedules the watchdog and writes an armed record with a heartbeat;
+      ACTION_END cancels the alarm and disarms the record.
+      (h) location/platform PlayServicesPreflightTest: missing, outdated,
+      updating, disabled and invalid Play services set fixSourceAvailable
+      to false, and pre-flight blocks on FIX_SOURCE.
+      (i) DirectBootTest: the manifest is direct-boot aware for
+      LOCKED_BOOT_COMPLETED; a real broadcast to BootReceiver alerts and
+      starts the watchdog; the evaluation run with a CE-recording context
+      makes no CE access; and the record file is under /data/user_de, not
+      /data/user.
+      All pass in runs 48549409857 and 48550760520.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-061]
+    investigation: technical-architecture
+  - id: KC-203
+    statement: >
+      Defect found by (i), now fixed. BootRecordStore used DataStore's
+      dataStoreFile() on a device-protected context. That helper resolves
+      through applicationContext, which is the credential-encrypted
+      context. So the record was written to
+      /data/user/0/<pkg>/files/datastore/trip_boot.pb (runs 48488163866,
+      48491193662 and 48492587559). Before the first unlock the boot
+      receiver could not read it, and would have raised no R25 alert
+      (Law 1). It was fixed in 10a81b9 with an explicit File under the DP
+      filesDir, and (i) has been green since.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-061]
+    investigation: technical-debt
+  - id: KC-204
+    statement: >
+      What stays manual, on a real phone (docs/spikes/DEVICE-CHECKLIST.md
+      S3):
+      a real restart before the first unlock, with a PIN, for (i) (#6),
+      since CI cannot reboot into the locked state and apps cannot send
+      LOCKED_BOOT_COMPLETED;
+      the 9-minute inexact watchdog actually elapsing under Doze and OEM
+      killers, for (e) (#7);
+      DND and the lock screen with a PIN, biometric or OEM DND, for (d)
+      (#5);
+      hearing and feeling the ring, for (a) and (c) (#2);
+      a device without Play services, for (h), since CI simulates only the
+      status code.
+      One emulator finding: NotificationChannel.lockscreenVisibility is
+      user-owned, so Android ignores the value Channels.ensure sets. The
+      alerts set VISIBILITY_PUBLIC on the notification itself, which is
+      what the tests check, so no alert is hidden.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-061]
+    investigation: technical-debt
+```
+
+---
+
 ## EVD-062
 
 ```yaml
