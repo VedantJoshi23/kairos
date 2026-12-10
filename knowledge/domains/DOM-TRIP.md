@@ -1,7 +1,7 @@
 ---
 id: DOM-TRIP
 title: "Domain: Trip & Alarms"
-version: 1.2.0
+version: 1.3.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
@@ -29,6 +29,9 @@ complexity: High
 
 # Domain: Trip & Alarms (BC1)
 
+> **v1.3.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
+> FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
+
 **Tier:** Full
 
 Authored under Oriveda `OV-006` (Frozen) through `PRM-DOMAIN`.
@@ -47,6 +50,7 @@ The headline utility: user-started trips that hold one or more **stops** *(v1.2.
 ### Owns
 
 - Trip, Alarm, TripBootRecord (DP)
+- *(v1.3.0)* The travel mode (R22) and the Settings field `commuteMode`, the remembered commute mode chosen first (FEAT-COMMUTE-MODE)
 - *(v1.2.0)* **Stop** (a destination with a name, note and state) and **ChecklistItem**; the stop order as set by the user or accepted from a suggestion (it does not compute the order, ADR-0012)
 - *(v1.2.0)* Alarm content: name, description, tone reference and vibration pattern, and their resolution and fallback (R28)
 - Arming, pre-flight (R26) and the arm-inside-radius dialog logic (R4)
@@ -161,6 +165,14 @@ The headline utility: user-started trips that hold one or more **stops** *(v1.2.
 
 **Source:** Law 1; Law 14; R3; R28
 
+### Invariant 18 *(v1.3.0)*
+
+> A mid-trip mode change can only make safety behaviour earlier. Each armed stop's arrival default becomes the larger of its old and new values, and the R3 speed cap is the largest of all modes used in the trip. Radius alarms are unaffected.
+
+**Source:** Law 2; Law 1; R29; ADR-0014
+
+*Note (K1):* the mid-trip pre-flight rerun is advisory and never disarms, pauses or ends a running trip; a raised arrival distance can make an R4-armed alarm fire on the next fix, which is intended (FEAT-COMMUTE-MODE §3, §7).
+
 ### Invariant 17 *(v1.2.0)*
 
 > Stop notes, checklist items and alarm names never enter DP storage. TripBootRecord holds at most the armed stops' labels.
@@ -170,6 +182,7 @@ The headline utility: user-started trips that hold one or more **stops** *(v1.2.
 ## 4. API Surface
 
 - `TripApi.arm(destination, mode, alarms)`, `end()`, `editAlarms()`, `state: StateFlow<TripState>`
+- *(v1.3.0)* `TripApi.commuteMode`, `setCommuteMode`, `changeTripMode` (FEAT-COMMUTE-MODE)
 - *(v1.2.0)* `TripApi.arm(plan)`, `addStop`, `editStop`, `removeStop`, `reorderStops`, `markStopDone`, `setItemChecked`, `setAlarmDefaults` (FEAT-ERRAND-TRIP, FEAT-ALARM-CUSTOMISATION)
 - `AlertPort` (implemented by adapters: phone notification/FGS audio now, BC11 later)
 - `DemoTripApi.play()`
@@ -283,3 +296,5 @@ Result: passes (KC-165).
   labels; alarm content (FEAT-ALARM-CUSTOMISATION). §7 dependencies are
   unchanged: the order arrives through `app/`, never from DOM-ROUTING.
   Approved by the owner proxy with edits C1–C7 and Frozen (KC-200; EVD-058).
+
+*Revision 1.3.0 (2026-12-10): adds the commute mode as a BC1-owned setting and Invariant 18 (mid-trip mode changes only make safety behaviour earlier) (EVD-062; ADR-0014; FEAT-COMMUTE-MODE). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).*

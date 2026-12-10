@@ -1,7 +1,7 @@
 ---
 id: DISC-TECHNICAL-DEBT
 title: "Discovery: Technical Debt"
-version: 1.2.0
+version: 1.3.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
@@ -58,7 +58,7 @@ triggers and migration paths, so that M4 Standards and M8 can track them.
 
 | # | Debt | Why it was taken | Risk | Repayment trigger | Migration path |
 | --- | --- | --- | --- | --- | --- |
-| TD1 | Free, volunteer-run tile, search and routing providers with no SLA | Zero spend (KC-068) | An outage or policy change breaks search and routing | Budget review at 300+ downloads; any provider policy change | Swap providers behind BC10. Self-hosting costs money, so it is an **ADR-0001 rule-2 escalation** |
+| TD1 | Free, volunteer-run tile, search and routing providers with no SLA | Zero spend (KC-068) | An outage or policy change breaks search and routing | Budget review at 300+ downloads; any provider policy change | Swap providers behind BC10. Self-hosting costs money, so it is an **ADR-0001 rule-2 escalation**. *Watch list (v1.3.0):* Photon request volume per settled query (1–2) (ADR-0014) |
 | TD2 | OSRM demo's "non-commercial, reasonable use" clause | Only free routing candidate | Blocked if usage looks commercial | As TD1; **any move toward monetisation** | Self-hosted OSRM or Valhalla for the region (rule 2) |
 | TD3 | No offline routing (C9 gap against KC-074) | MVP scope | Falls short of "comparable to Google Maps" | **First post-MVP release checkpoint** | On-device routing or routing data in packs. Making routing permanently online-only would contradict KC-074 (a rule-1 escalation) |
 | TD4 | Straight-line arrival distance (R1) | Route-agnostic, works offline | Early alarms on winding roads (the safe direction) | User reports of early alarms | A route-aware distance as an *optional* refinement. Never replaces R1 |
@@ -142,3 +142,6 @@ fact-tier provider claims. The risk ratings are judgements.
 - **v1.2.0 (2026-12-10):** TD10 closed by the owner's decision
   (KC-190; ADR-0013). Its residual risk is the volunteer providers' fair
   use under reroute load (KC-199). Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).
+- **v1.3.0 (2026-12-10):** TD1's watch list gains Photon request volume per
+  settled query (1–2), for the commute-mode boost query (ADR-0014; edit K3).
+  Approved by the owner proxy and Frozen (KC-217).

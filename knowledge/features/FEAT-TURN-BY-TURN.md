@@ -1,7 +1,7 @@
 ---
 id: FEAT-TURN-BY-TURN
 title: "Kairos — Feature: Turn-by-Turn Guidance"
-version: 0.1.0
+version: 0.2.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
@@ -48,6 +48,9 @@ complexity: High
 ---
 
 ## Feature: Turn-by-Turn Guidance
+
+> **v0.2.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
+> FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
 
 Authored under Oriveda `OV-007` (Frozen) through `PRM-FEATURE` (Draft).
 Lifecycle: **Frozen** v0.1.0 (2026-12-10), after owner-proxy review
@@ -111,6 +114,11 @@ add no module dependency.
 ### 3. Acceptance Criteria
 
 **Starting and stopping (Law 3)**
+- [ ] *(v0.2.0)* Guidance uses the trip's mode profile (foot, bike, car).
+  It is **not offered on Rail**: the trip card shows "Rail: no road route
+  or turn-by-turn" and offers "Switch to walking" (DOM-TRIP Invariant 18),
+  after which guidance is offered with the foot profile. Changing the
+  mode to Rail during guidance stops it (ADR-0014).
 - [ ] Guidance is offered only on an **active trip** (one stop or
   errand), from the trip card's "Start guidance". It is never auto-started
   and never offered without a trip.
@@ -262,3 +270,5 @@ add no module dependency.
   containing guidance.
 - [ ] The owner's go-ahead for the slice (ADR-0001 rule 6). Any paid or
   self-hosted provider stays the owner's decision (Law 7).
+
+*Revision 0.2.0 (2026-12-10): profile per mode; none on Rail; Switch to walking (EVD-062; ADR-0014). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).*

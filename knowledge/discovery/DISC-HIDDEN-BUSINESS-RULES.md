@@ -1,7 +1,7 @@
 ---
 id: DISC-HIDDEN-BUSINESS-RULES
 title: "Discovery: Hidden Business Rules"
-version: 1.2.0
+version: 1.3.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
@@ -28,6 +28,9 @@ complexity: Medium
 ---
 
 # DISC-HIDDEN-BUSINESS-RULES: Hidden Business Rules
+
+> **v1.3.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
+> FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
 
 One of the ten M1 investigations (`OV-001`, Frozen), over [the evidence
 log](evidence/README.md). Lifecycle: **Frozen** v1.0.0 (2026-11-02, KC-119). Draft v0.1.0, then
@@ -158,8 +161,19 @@ These are the agent's proposals, settling KC-110.
   independent of account deletion. *(The raw-log part was added in
   v1.1.0.)*
 - [S] **R22. Travel mode.** The user picks the travel mode (walk, cycle,
-  road, rail) when arming a trip. It defaults to the route-preview mode
-  if one exists. It drives R3's speed cap and R17's arrival distance.
+  road, rail) when arming a trip. ~~It defaults to the route-preview mode
+  if one exists.~~ *(v1.3.0)* It defaults to the remembered **commute
+  mode**, which is chosen first, with one tap, at the first planning
+  action, and which the route preview also uses (KC-212, KC-214). There
+  is no hidden default before the first choice. It drives R3's speed cap
+  and R17's arrival distance, the search boost, and the routing profile
+  (ADR-0014).
+- [S] **R29. Mid-trip mode change** *(v1.3.0)*. The user may change a
+  running trip's mode. It only ever makes safety behaviour earlier: each
+  armed stop keeps the larger of its old and new arrival defaults, and
+  R3 uses the largest speed cap of any mode used in the trip.
+  *Note (K1):* the pre-flight rerun after a mid-trip change is advisory
+  and never disarms, pauses or ends the trip (FEAT-COMMUTE-MODE §3).
 - [S] **R24. Stale trip.** If the device has not moved toward the
   destination for 3 hours, the persistent notification asks whether to
   end the trip. The trip never ends automatically while an alarm is armed
@@ -282,3 +296,8 @@ KC-118).
   R17 and R24, ADR-0011) and R28 (tone guards), and extends R26 with the
   tone check. Additions only; no rule is weakened. Source: EVD-058
   (KC-186–KC-188, KC-191, KC-194). Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).
+
+## Revision History (continued)
+
+- **v1.3.0 (2026-12-10):** R22 defaults to the commute mode; R29 adds
+  monotonic mid-trip mode changes (EVD-062; ADR-0014). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).

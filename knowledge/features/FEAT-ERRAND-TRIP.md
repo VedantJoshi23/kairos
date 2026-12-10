@@ -1,7 +1,7 @@
 ---
 id: FEAT-ERRAND-TRIP
 title: "Kairos — Feature: Errand Trip (Multi-Stop, Per-Stop Alarms and Checklists)"
-version: 0.1.0
+version: 0.2.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
@@ -49,6 +49,9 @@ complexity: High
 ---
 
 ## Feature: Errand Trip (Multi-Stop, Per-Stop Alarms and Checklists)
+
+> **v0.2.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
+> FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
 
 Authored under Oriveda `OV-007` (Frozen) through `PRM-FEATURE` (Draft).
 Lifecycle: **Frozen** v0.1.0 (2026-12-10), after owner-proxy review
@@ -129,7 +132,9 @@ add no module dependency.
   - alarms: 1–3 alarms, each with a radius of 0.2–50 km (R22 range), a
     name and a sound (FEAT-ALARM-CUSTOMISATION).
 - [ ] The travel mode is per trip, not per stop (R22). R17's mode default
-  applies to every stop.
+  applies to every stop. *(v0.2.0)* A mid-trip mode change raises each
+  armed stop's arrival default to the larger value (DOM-TRIP Invariant
+  18).
 - [ ] Stops can be **added, edited, removed and reordered** before and
   during the trip. Every edit that adds or changes an alarm reruns
   pre-flight (R26) and the R4 dialog for that alarm.
@@ -214,6 +219,9 @@ add no module dependency.
   Grocer A, Pharmacy". Items and notes are never in DP storage.
 
 **Order and line (ADR-0012)**
+- [ ] *(v0.2.0)* The order follows the mode (ADR-0014): foot, bike or car
+  through the gateway. On **Rail**, it always uses the straight-line
+  nearest-neighbour order on the device, with no request.
 - [ ] With 2 or more stops, "Suggest order" calls
   `RoutingApi.suggestOrder`:
   - online, it uses the OSRM trip order through the gateway, with a
@@ -331,3 +339,5 @@ add no module dependency.
   the checklist.
 - [ ] No open DIV- entries against this spec.
 - [ ] The owner's go-ahead for these slices (ADR-0001 rule 6).
+
+*Revision 0.2.0 (2026-12-10): the order per mode (Rail uses straight-line nearest neighbour), and mode changes raise the per-stop arrival defaults (EVD-062; ADR-0014; FEAT-COMMUTE-MODE). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).*

@@ -1,7 +1,7 @@
 ---
 id: DOM-ROUTING
 title: "Domain: Routing"
-version: 1.1.0
+version: 1.2.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
@@ -28,6 +28,9 @@ complexity: Low
 ---
 
 # Domain: Routing (BC7)
+
+> **v1.2.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
+> FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
 
 **Tier:** Thin in v1.0.0. **Full from v1.1.0**: it gains the stop-order rules and turn-by-turn guidance, which sit next to the alarm and consume trip-scope location (ADR-0012, ADR-0013).
 
@@ -97,6 +100,7 @@ v1.0.0: N/A, derived from DOM-GATEWAY's routing endpoint. The preview shows 'una
 ## 4. API Surface
 
 - `RoutingApi.preview(from, to, mode)`
+- *(v1.2.0)* `RouteMode` = WALK | CYCLE | DRIVE | **RAIL**. For RAIL, every call answers on the device (a straight line, straight-line nearest-neighbour order, guidance unavailable) and **sends no request** (ADR-0014)
 - *(v1.1.0)* `RoutingApi.suggestOrder(origin, stops, mode, fixedLast?)`, `multiRoute(origin, orderedStops, mode)`, `startGuidance`, `updateStops`, `stopGuidance`, `guidance`, `setVoice`
 
 ## 5. Events
@@ -171,3 +175,5 @@ the boundary block matches the prose. Divergences: none. Result: passes.
   stop-order suggestion (ADR-0012) and turn-by-turn guidance (ADR-0013;
   the owner's decision KC-190 reverses the TD10 deferral). The tier rises
   to Full, and a dependency on DOM-LOCATION's `api/` is declared. Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).
+
+*Revision 1.2.0 (2026-12-10): adds RAIL as a mode with no network routing (EVD-062; ADR-0014). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).*

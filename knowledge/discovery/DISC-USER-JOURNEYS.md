@@ -1,13 +1,13 @@
 ---
 id: DISC-USER-JOURNEYS
 title: "Discovery: User Journeys"
-version: 1.0.0
+version: 1.1.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-10
 milestone: M1
 category: Discovery
 priority: High
@@ -29,6 +29,9 @@ complexity: Medium
 ---
 
 # DISC-USER-JOURNEYS: User Journeys
+
+> **v1.1.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
+> FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
 
 One of the ten M1 investigations (`OV-001`, Frozen), over [the evidence
 log](evidence/README.md). Lifecycle: **Frozen** v1.0.0 (2026-11-02, KC-120). Draft v0.1.0, then
@@ -78,9 +81,12 @@ All journeys are [S] designs unless they restate a Frozen rule.
    kept. Reduced motion means no transition animation (C10).
 
 **J3. Arrival alarm, the headline journey (C4; R1–R4, R17, R22, R24)**
+0. *(v1.1.0)* Choose the commute mode with one tap, the first time only.
+   The choice is remembered and can be changed from the home map
+   (FEAT-COMMUTE-MODE). It is not shown at launch (J1).
 1. Choose a destination: a search result, a long-pressed map point or a
    saved place. Tap **"Wake me"**.
-2. Set the travel mode (R22) and the radius. The radius is suggested from
+2. Confirm the travel mode (R22, preselected) and set the radius. The radius is suggested from
    the trip's straight-line length and is required.
 3. Optionally add more alarms (e.g. 10 km, 2 km).
 4. **Pre-flight checks**, re-checked silently at **every** "Start trip".
@@ -263,3 +269,8 @@ versioned revision (v1.1.0, R25–R26). They are not left implicit.
 **Overall: Inference (65)**, capped by the reboot/watchdog handling and
 the demo trip (`OV-001` §4). The journeys themselves are designs (KC-062)
 built on Frozen rules and capabilities.
+
+## Revision History
+
+- **v1.1.0 (2026-12-10):** J3 starts with the commute mode (KC-212, KC-214). J1 is unchanged.
+  Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).

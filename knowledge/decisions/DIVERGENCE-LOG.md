@@ -66,6 +66,7 @@ rule 1).
 | DIV-004 | `STD-ACCESSIBILITY` rule 3; `FEAT-ARRIVAL-ALARM` §3 | The quest marker is distinguished by shape and label, not colour alone | Was: circles differing only by colour. Now: a filled dot labelled "You" and a hollow ring labelled "Destination" | `m8/slice-1` | code-fixed |  | 2026-11-02 |
 | DIV-005 | `FEAT-LOCATION-CONSENT` §3 (withdrawal) | Consent can be withdrawn in Settings, with defined effects per kind | Was: withdrawal supported by `ConsentApi` but no Settings screen. Now: Settings › Privacy › Location consent has "Withdraw" (confirm dialog), calling `ConsentApi.withdraw(LOCATION_DISCLOSURE)`; effects unchanged (UX-11). See Notes | `m8/slice-1` | code-fixed | 2026-11-30 | 2026-12-09 |
 | DIV-006 | `FEAT-ALARM-CUSTOMISATION` §3 (Approved, not Frozen; R28) | An unplayable or missing tone falls back to a bundled tone within 2 s; there is never a silent path | `AlarmSound` plays the system default alarm URI, or else the default ringtone URI. There is no bundled fallback tone, and no handling if the player fails to prepare or start (the vibration and visual still run) | `m8/slice-1` | open |  | |
+| DIV-007 | `FEAT-COMMUTE-MODE` §3 (Approved, not Frozen; R22 v1.3.0) | The arm form preselects the remembered commute mode; there is no hidden default before the first choice | `ArmTripSheet` starts every arm form with `TravelMode.RAIL` and remembers nothing | `m8/slice-1` | open |  | |
 
 | ID | Spec § | Spec says | Code does | Found in | Status | Due | Resolved |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -118,3 +119,15 @@ v0.1.0, before the rest of E1 (the picker, names, patterns) starts, as
 ADR-0005 rule 2 requires for High tier. DISC-HIDDEN-BUSINESS-RULES R28 is
 Frozen: this row names the feature spec, and the discovery rule binds
 code only through the feature and DOM-TRIP.
+
+#### DIV-007
+
+Logged with the Draft FEAT-COMMUTE-MODE (2026-12-10, EVD-062). The proxy
+approved the set (KC-217), and DIV-007 stays open. It is handled the same
+way as DIV-006: FEAT-COMMUTE-MODE is **Approved, not Frozen** (Oriveda
+ADR-0005 rule 4). Slice M1a (`ERRAND-SLICE-PLAN.md`) removes the
+hard-coded Rail and preselects `commuteMode`, which sets this row to
+`code-fixed`, and the spec then freezes at v0.1.0. M1a's arm-form change
+is required by R22 v1.3.0 (DISC-HIDDEN-BUSINESS-RULES, Frozen), which this
+row does not name, so it needs no Frozen FEAT-COMMUTE-MODE to start. The
+spec is High tier, so it freezes before M1b starts (ADR-0005 rule 2).

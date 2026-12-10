@@ -1,4 +1,4 @@
-# Errand, Alarm-Customisation and Turn-by-Turn Slice Plan
+# Errand, Alarm-Customisation, Turn-by-Turn and Commute-Mode Slice Plan
 
 A planning note, not a specification. It carries no ID, binds nothing,
 and is skipped by the validator. It orders the work for FEAT-ERRAND-TRIP,
@@ -67,3 +67,24 @@ says so.
   reroute load (KC-199; Law 7; ADR-0001 rule 2).
 - Any store-listing copy that advertises errands or navigation
   (ADR-0001 rule 4; STD-COMPLIANCE rule 8).
+
+## Commute mode (FEAT-COMMUTE-MODE, Draft, EVD-062)
+
+Approved by the owner proxy with edits K1–K6 (KC-217). M0, M1a and M1b
+may start; M2–M4 follow their gates.
+
+**Build order:** E1 → M1a → E2 → M1b → E3 → E4 → E5 (DIV-001 closed
+before E5) → slice 3 (DIV-003 closed first) → M2 → M3 → R1 with M4 →
+S1 → N1 → N2 with M4. M0 runs in parallel and must finish before M2.
+
+| # | Step | Specs | Size | After | Done when |
+| --- | --- | --- | --- | --- | --- |
+| M0 | **Research.** Verify KC-216: Photon `osm_tag` include semantics and the returned key and value; pack POI class and subclass values for stations, stops and bike places. Record as EVD | ADR-0014 | S | any time (parallel, like T0) | EVD entry recorded; tier tables confirmed or corrected through a Draft revision |
+| M1a | **Mode first, offline (no stops needed).** The `commuteMode` setting; the first-planning inline chooser; the top-row mode button; the arm-form preselect (remove the hard-coded Rail); the three hint lines. **Resolves DIV-007** | FEAT-COMMUTE-MODE; R22 | M | E1 | Compose semantics tests pass; a device screenshot shows the mode button and the preselected arm form; DIV-007 is code-fixed |
+| M1b | **Mid-trip mode change.** `changeTripMode` with Invariant 18; `Stop.arrivalDefaultM` and `Trip.r3SpeedCapMps` with the migration; "Switch to walking"; the K1 behaviours | FEAT-COMMUTE-MODE; DOM-TRIP v1.3.0; R29 | M | E2 (in the same Room migration step or the next) | The Rail→Walk and Walk→Rail tests and the K1 tests pass; the shuffle and equivalence tests are still green |
+| M2 | **Ranker and offline boost.** The pure DOM-PLACES ranker with tier tables; `places.db` osmKey and osmValue at index time; offline search ranks by mode | FEAT-PLACE-SEARCH v1.1.0; DOM-PLACES v1.1.0 | M | slice 3 place search, M0 | Table-driven ranker tests, including never-a-filter and the minimum-3 rule |
+| M3 | **Online boost.** Gateway `boost` parameter, the osm_tag boost query, key and value in responses; the search-field mode icon and placeholder | FEAT-PROVIDER-GATEWAY v1.2.0; DOM-GATEWAY v1.2.0 | S | M2, gateway deployed | Testcontainers test; a boost-query failure falls back to primary results |
+| M4 | **Profiles per mode.** RouteMode mapping in `app/`; Rail makes no request (a straight line, straight-line order); the car label on Road. Folded into R1 (preview and order) and N2 (guidance: none on Rail) | FEAT-ROUTE-PREVIEW v1.2.0; DOM-ROUTING v1.2.0; FEAT-TURN-BY-TURN v0.2.0 | S | with R1 and N2 | A test asserts zero network calls on Rail |
+
+**Owner-reserved:** a transit or rail router (OpenTripPlanner or GTFS
+hosting) would be spend or VM capacity (Law 7; ADR-0001 rule 2).

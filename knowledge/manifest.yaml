@@ -20,7 +20,7 @@ documents:
     title: "Discovery: Feature Inventory"
     path: knowledge/discovery/DISC-FEATURE-INVENTORY.md
     status: Frozen
-    version: 1.1.0
+    version: 1.2.0
     milestone: M1
   - id: DISC-REPO-STRUCTURE
     title: "Discovery: Repository Structure"
@@ -32,19 +32,19 @@ documents:
     title: "Discovery: Hidden Business Rules"
     path: knowledge/discovery/DISC-HIDDEN-BUSINESS-RULES.md
     status: Frozen
-    version: 1.2.0
+    version: 1.3.0
     milestone: M1
   - id: DISC-USER-JOURNEYS
     title: "Discovery: User Journeys"
     path: knowledge/discovery/DISC-USER-JOURNEYS.md
     status: Frozen
-    version: 1.0.0
+    version: 1.1.0
     milestone: M1
   - id: DISC-DATA-MODEL
     title: "Discovery: Data Model"
     path: knowledge/discovery/DISC-DATA-MODEL.md
     status: Frozen
-    version: 1.4.0
+    version: 1.5.0
     milestone: M1
   - id: DISC-DOMAIN-DISCOVERY
     title: "Discovery: Domain Discovery"
@@ -62,7 +62,7 @@ documents:
     title: "Discovery: Technical Debt"
     path: knowledge/discovery/DISC-TECHNICAL-DEBT.md
     status: Frozen
-    version: 1.2.0
+    version: 1.3.0
     milestone: M1
   - id: DISC-RECOMMENDATIONS
     title: "Discovery: Recommendations"
@@ -212,7 +212,7 @@ documents:
     title: "Domain: Trip & Alarms"
     path: knowledge/domains/DOM-TRIP.md
     status: Frozen
-    version: 1.2.0
+    version: 1.3.0
     milestone: M5
   - id: DOM-LOCATION
     title: "Domain: Location"
@@ -242,13 +242,13 @@ documents:
     title: "Domain: Places"
     path: knowledge/domains/DOM-PLACES.md
     status: Frozen
-    version: 1.0.0
+    version: 1.1.0
     milestone: M5
   - id: DOM-ROUTING
     title: "Domain: Routing"
     path: knowledge/domains/DOM-ROUTING.md
     status: Frozen
-    version: 1.1.0
+    version: 1.2.0
     milestone: M5
   - id: DOM-OFFLINE
     title: "Domain: Offline Maps"
@@ -266,7 +266,7 @@ documents:
     title: "Domain: Provider Gateway"
     path: knowledge/domains/DOM-GATEWAY.md
     status: Frozen
-    version: 1.1.0
+    version: 1.2.0
     milestone: M5
   - id: DOM-PLATFORM-SURFACES
     title: "Domain: Platform Surfaces (reserved)"
@@ -284,7 +284,7 @@ documents:
     title: "Kairos — Feature: Arrival Alarm"
     path: knowledge/features/FEAT-ARRIVAL-ALARM.md
     status: Frozen
-    version: 1.1.0
+    version: 1.2.0
     milestone: M6
   - id: FEAT-LOCATION-CONSENT
     title: "Kairos — Feature: Location Disclosure, Consent & Collection Scope"
@@ -320,19 +320,19 @@ documents:
     title: "Kairos — Feature: Provider Gateway"
     path: knowledge/features/FEAT-PROVIDER-GATEWAY.md
     status: Frozen
-    version: 1.1.0
+    version: 1.2.0
     milestone: M6
   - id: FEAT-PLACE-SEARCH
     title: "Kairos — Feature: Place Search (Online + Offline)"
     path: knowledge/features/FEAT-PLACE-SEARCH.md
     status: Frozen
-    version: 1.0.1
+    version: 1.1.0
     milestone: M6
   - id: FEAT-ROUTE-PREVIEW
     title: "Kairos — Feature: Route Preview"
     path: knowledge/features/FEAT-ROUTE-PREVIEW.md
     status: Frozen
-    version: 1.1.0
+    version: 1.2.0
     milestone: M6
   - id: FEAT-CODEX-PARKING
     title: "Kairos — Feature: Codex & Parking"
@@ -380,7 +380,7 @@ documents:
     title: "Kairos — Feature: Errand Trip (Multi-Stop, Per-Stop Alarms and Checklists)"
     path: knowledge/features/FEAT-ERRAND-TRIP.md
     status: Frozen
-    version: 0.1.0
+    version: 0.2.0
     milestone: M6
   - id: FEAT-ALARM-CUSTOMISATION
     title: "Kairos — Feature: Alarm Customisation (Name, Description, Sound, Vibration)"
@@ -392,5 +392,17 @@ documents:
     title: "Kairos — Feature: Turn-by-Turn Guidance"
     path: knowledge/features/FEAT-TURN-BY-TURN.md
     status: Frozen
+    version: 0.2.0
+    milestone: M6
+  - id: ADR-0014
+    title: "Commute Mode Drives Search Ranking and Routing Profiles"
+    path: knowledge/decisions/ADR-0014-commute-mode.md
+    status: Frozen
+    version: 0.1.0
+    milestone: M8
+  - id: FEAT-COMMUTE-MODE
+    title: "Kairos — Feature: Commute Mode First, Visible Everywhere"
+    path: knowledge/features/FEAT-COMMUTE-MODE.md
+    status: Approved
     version: 0.1.0
     milestone: M6

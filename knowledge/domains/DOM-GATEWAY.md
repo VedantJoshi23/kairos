@@ -1,7 +1,7 @@
 ---
 id: DOM-GATEWAY
 title: "Domain: Provider Gateway"
-version: 1.1.0
+version: 1.2.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
@@ -28,6 +28,9 @@ complexity: Medium
 ---
 
 # Domain: Provider Gateway (BC10)
+
+> **v1.2.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
+> FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
 
 **Tier:** Full
 
@@ -89,6 +92,7 @@ A backend anticorruption layer for third-party geo services (search, reverse geo
 
 ## 4. API Surface
 
+- *(v1.2.0)* `/v1/search` accepts `boost` and returns each result's OSM key and value. For RAIL, ROAD and CYCLE it adds one Photon `osm_tag` boost query (limit 5) under the Photon aggregate limit (ADR-0014)
 - `/v1/search`, `/v1/reverse`, `/v1/route`, *(v1.1.0)* `/v1/route/multi`, `/v1/route/guidance` (STD-API): **coordinates in POST bodies only**, each rate-limited with 429 and Retry-After
 - **ACRA crash ingest** `/v1/crash`: BC10 rate limits; payloads with location fields are rejected (ARCH-SYSTEM v1.1.0)
 
@@ -152,3 +156,7 @@ the boundary block matches the prose. Divergences: none. Result: passes.
 - **v1.1.0 (2026-12-10):** adds the multi-stop and guidance
   endpoints and adapters (ADR-0012, ADR-0013). The invariants are
   unchanged and apply to both. Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).
+
+## Revision History (continued)
+
+- **v1.2.0 (2026-12-10):** search boost query (ADR-0014). The invariants are unchanged. Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).

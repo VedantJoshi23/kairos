@@ -1,7 +1,7 @@
 ---
 id: DISC-FEATURE-INVENTORY
 title: "Discovery: Feature Inventory"
-version: 1.1.0
+version: 1.2.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
@@ -27,6 +27,9 @@ complexity: Medium
 ---
 
 # DISC-FEATURE-INVENTORY: Feature Inventory
+
+> **v1.2.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
+> FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
 
 One of the ten M1 investigations (`OV-001`, Frozen), over [the evidence
 log](evidence/README.md). It binds to DISC-BUSINESS-VISION (Frozen).
@@ -218,6 +221,9 @@ too** (fact/inference, 75–90):
 - Offline: search over saved places plus the place and POI names inside
   downloaded packs.
 - Results are styled in the skin's typography.
+- *(v1.2.0)* Results are boosted, never filtered, by the commute mode: rail
+  stations first on Rail, bus stops on Road, bike rental and parking on
+  Cycle, nearby results on Walk (KC-211, KC-213; ADR-0014).
 
 **C8. Routing** [S]
 - MVP: an online route *preview* (line, distance, ETA) for walk, cycle and
@@ -417,3 +423,8 @@ capabilities are Fact (95–100); compliance obligations are Fact/Inference
     ADR-0013).
   Checkpoint alarms stay out of scope: an errand stop is a destination,
   not a route checkpoint (ADR-0011). Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).
+
+## Revision History (continued)
+
+- **v1.2.0 (2026-12-10):** mode-aware search (C7) and commute mode
+  first (EVD-062; FEAT-COMMUTE-MODE). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).

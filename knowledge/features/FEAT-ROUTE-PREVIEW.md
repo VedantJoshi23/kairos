@@ -1,7 +1,7 @@
 ---
 id: FEAT-ROUTE-PREVIEW
 title: "Kairos — Feature: Route Preview"
-version: 1.1.0
+version: 1.2.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
@@ -39,6 +39,9 @@ complexity: Low
 
 ## Feature: Route Preview
 
+> **v1.2.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
+> FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
+
 Authored under Oriveda `OV-007` (Frozen) through `PRM-FEATURE`.
 Lifecycle: **Frozen** v1.0.0 (2026-11-02, KC-166), after owner-proxy
 rounds 1–2 (ADR-0001). Freezing does not start implementation (KC-107).
@@ -73,7 +76,7 @@ add no module dependency.
 
 - [ ] Online: the route is drawn and distance and ETA are shown. Coordinates go in **POST bodies** (STD-API 4), as transient queries (Law 5).
 - [ ] The route survives a skin switch (DOM-MAP Invariant 4).
-- [ ] The route's mode becomes the default travel mode when arming (R22).
+- [ ] The route's mode becomes the default travel mode when arming (R22). *(v1.2.0)* The preview uses the commute mode: foot, bike, or car (labelled "by road (car estimate)"). On **Rail** it draws a straight line labelled "Rail: straight line (no rail routing)", with straight-line distance, no ETA and no request (ADR-0014).
 - [ ] The preview **never feeds the alarm trigger** (Law 2).
 - [ ] Offline or on failure: 'unavailable', with 'Wake me' offered.
 - [ ] *(v1.1.0)* **Multi-stop:** with 2–10 stops, `multiRoute` draws one line in the current order. A leg list shows 'You → Grocer A · 1.2 km · 6 min', and so on, plus totals. The ETA is labelled as a road estimate and never appears as an alarm promise (Law 2).
@@ -138,3 +141,5 @@ Result: passes (KC-166).
 *Revision 1.0.1 (2026-11-02): app renamed from Etak to Kairos per ADR-0010 (identity text only, non-semantic).*
 
 *Revision 1.1.0 (2026-12-10): multi-stop line, per-leg distance and ETA, and order suggestion with an offline fallback (EVD-058; ADR-0012). Still no guidance here: that is FEAT-TURN-BY-TURN (ADR-0013). Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).*
+
+*Revision 1.2.0 (2026-12-10): profile per commute mode; Rail is a straight line with no request (EVD-062; ADR-0014). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).*

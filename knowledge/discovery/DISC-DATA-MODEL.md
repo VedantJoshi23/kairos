@@ -1,7 +1,7 @@
 ---
 id: DISC-DATA-MODEL
 title: "Discovery: Data Model"
-version: 1.4.0
+version: 1.5.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
@@ -29,6 +29,9 @@ complexity: Medium
 ---
 
 # DISC-DATA-MODEL: Data Model
+
+> **v1.5.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
+> FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
 
 One of the ten M1 investigations (`OV-001`, Frozen), over [the evidence
 log](evidence/README.md). Lifecycle: **Frozen** v1.0.0 (2026-11-02, KC-125). Draft v0.1.0, then
@@ -73,7 +76,7 @@ All entities are [S]. **Storage class** values:
 | Entity | Key fields | Lives | Storage | Aggregate |
 | --- | --- | --- | --- | --- |
 | **Skin** | id, codename, version, styleRef, is3D, fallback2DId, fontSet, iconSet, accents | App bundle (static) | n/a | Skin |
-| **Place** | providerId, name, lat/lon, category | Transient (search result, cached) | CE cache | none |
+| **Place** | providerId, name, lat/lon, category; *(v1.5.0)* osmKey, osmValue (from Photon, or mapped from the pack's POI class and subclass) for the mode boost | Transient (search result, cached) | CE cache | none |
 | **CodexEntry** | id, category (Waypoint…Point of Interest, Garage), name, lat/lon, note, createdAt, updatedAt, deleted | Device; synced when signed in | CE, Srv | CodexEntry |
 | **ParkingSpot** | a CodexEntry with category Garage, plus parkedAt and an `active` flag | Device; synced | CE, Srv | CodexEntry |
 | **Trip** | id, travelMode, destination (lat/lon, label; *v1.4.0:* the first stop's, kept for one-stop trips and migration), state, startedAt, endedAt, **arrivalDistanceM** (R17), **lastFixAt**, **lastKnownDistanceM** (R3), **lastProgressAt** (R24) | **Device only** | CE | Trip (root) |
@@ -89,7 +92,7 @@ All entities are [S]. **Storage class** values:
 | **OfflinePack** | id, name, bbox, minZoom, maxZoom, sizeBytes, status | Device only | CE | OfflinePack |
 | **ConsentRecord** | kind (location-disclosure, reveal-during-trips (R18), sign-in-sync), shownAt, choice, withdrawnAt, appVersion | **Device only** (v1.1.0) | CE | ConsentRecord |
 | **Account** | id, authSubject, createdAt, deletionRequestedAt | Server | Srv | Account |
-| **Settings** | units, defaultSkin, revealOn, revealDuringTrips, alarm defaults (*v1.4.0:* alarmDefaultTone, alarmDefaultVibration), *v1.4.0:* showStopDetailsOnLockScreen, guidanceVoiceOn | Device only | CE | Settings |
+| **Settings** | units, defaultSkin, revealOn, revealDuringTrips, alarm defaults (*v1.4.0:* alarmDefaultTone, alarmDefaultVibration), *v1.4.0:* showStopDetailsOnLockScreen, guidanceVoiceOn; *v1.5.0:* commuteMode (null until first chosen) | Device only | CE | Settings |
 
 - ParkingSpot is a CodexEntry with category Garage, so parking spots are
   visible in the Codex list for free. Several spots may be saved; the
@@ -156,6 +159,7 @@ All entities are [S]. **Storage class** values:
 ### Relationships
 
 - A Trip has 1..n Alarms. Alarms live and die with the trip (R2).
+- *(v1.5.0)* Trip gains `r3SpeedCapMps`, and Stop gains `arrivalDefaultM` (captured at arming, only ever raised by a mode change, R29).
 - *(v1.4.0)* A Trip has 1..10 Stops; a Stop has 1..3 Alarms and 0..30 ChecklistItems. All live and die with the trip. None syncs (R8, Law 5). Only bare stop coordinates may leave the device, as transient route queries (ADR-0012).
 - An Account owns 0..n CodexEntries and ExploredCells, plus one
   ExploredArea (server side).
@@ -258,3 +262,8 @@ rules and journeys. Storage roles and retention are design proposals.
   FEAT-ALARM-CUSTOMISATION; FEAT-TURN-BY-TURN). Additive, all device-only
   (Law 5). The DP footprint stays coordinate-free. Approved by the
   owner proxy with edits C1–C7 and Frozen (KC-200).
+
+## Revision History (continued)
+
+- **v1.5.0 (2026-12-10):** commuteMode setting; Trip.r3SpeedCapMps; Stop.arrivalDefaultM;
+  Place osmKey and osmValue (EVD-062; ADR-0014). Device-only (Law 5). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).

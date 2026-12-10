@@ -3069,6 +3069,146 @@ claims:
 
 ---
 
+## EVD-062
+
+```yaml
+id: EVD-062
+type: conversation
+source: >
+  Owner message, 2026-12-10, relayed verbatim by the coordinating session:
+  "there are different ride options, such as road, rail, cycle and walk but
+  nothing seems to affect the work flow any way. I was thinking that if the
+  user selects rail then all the railway stations becomes priority in the
+  search results. So, choosing the commute mode should come first. Based on
+  this user story can ask the subagent to plan this into our app as well".
+received: 2026-12-10
+summary: >
+  The owner sees no effect from the travel mode and asks that the commute
+  mode be chosen first and that it shape the app, starting with search
+  (rail puts railway stations first). Drafted as FEAT-COMMUTE-MODE and
+  ADR-0014, with Draft revisions of the search, routing, trip and gateway
+  specs.
+pipeline: vision
+processed: true
+claims:
+  - id: KC-210
+    statement: >
+      The owner perceives that choosing road, rail, cycle or walk does not
+      affect the workflow in any way.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-062]
+    investigation: user-journeys
+    notes: >
+      In code the mode already drives the radius suggestion (RadiusPolicy),
+      the R17 arrival default and the R3 speed cap (TravelMode), but none
+      of it is shown, so the perception is accurate at the UI level.
+  - id: KC-211
+    statement: >
+      The owner wants railway stations to be prioritised in search results
+      when the user has selected rail.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-062]
+    investigation: feature-inventory
+  - id: KC-212
+    statement: >
+      The owner wants choosing the commute mode to come first in the flow.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-062]
+    investigation: user-journeys
+  - id: KC-213
+    statement: >
+      Interpretation of KC-211: "priority" is a ranking boost, never a
+      filter. Each mode has tag tiers (rail: railway stations, halts, tram
+      stops; road: bus stations and stops, then parking and fuel; cycle:
+      bike rental and parking; walk: nearby results first). Every
+      unboosted result still appears, and the same ranker serves online and
+      offline search.
+    status: inference
+    confidence: 85
+    evidence_ids: [EVD-062]
+    investigation: feature-inventory
+  - id: KC-214
+    statement: >
+      Interpretation of KC-212: the mode is chosen with one tap at the first
+      planning action (search, long-press or Wake me), inline and not as an
+      onboarding wall (J1), then remembered and shown on the home map as a
+      changeable control. It becomes the default for arming (R22).
+    status: inference
+    confidence: 85
+    evidence_ids: [EVD-062]
+    investigation: user-journeys
+  - id: KC-215
+    statement: >
+      Interpretation of KC-210: the mode is made visible everywhere it
+      already acts, and everywhere it can act at zero spend. That means the
+      radius suggestion and arrival distance with a plain hint, the
+      location-loss speed cap, the routing profile (foot, bike, car), the
+      errand order, and turn-by-turn. Rail has no free rail router, so it
+      shows straight lines, a straight-line order and no guidance, with
+      "Switch to walking" for the walk at the end of a rail trip.
+    status: inference
+    confidence: 80
+    evidence_ids: [EVD-062]
+    investigation: feature-inventory
+  - id: KC-216
+    statement: >
+      Photon results carry the OSM key and value of the matched object, and
+      Photon accepts osm_tag include filters. A second, tag-filtered query
+      can therefore fetch mode-relevant places the unfiltered top results
+      miss. Offline packs (OpenMapTiles schema) carry POI class and
+      subclass values, such as railway/station or bus/bus_stop, that map to
+      the same vocabulary. Not yet verified against the current Photon API
+      and the pack contents.
+    status: assumption
+    confidence: 55
+    evidence_ids: [EVD-062]
+    investigation: technical-architecture
+    notes: Verified in ERRAND-SLICE-PLAN step M0 before M2 and M3 are built.
+```
+
+---
+
+## EVD-063
+
+```yaml
+id: EVD-063
+type: conversation
+source: Owner-proxy review of the commute-mode set, relayed by the coordinating session, 2026-12-10
+received: 2026-12-10
+summary: >
+  The owner proxy (ADR-0001) returned CHANGES REQUIRED with six exact
+  edits, K1 to K6, and approved the set once they were applied. The edits
+  cover mid-trip mode-change edge cases, Walk tiering without fix
+  requests, a load valve on the Photon boost query, the top-row width, a
+  split of slice M1 into M1a and M1b with a build order, and the records.
+  Numbered EVD-063 and KC-217 because EVD-061 and KC-201..209 were
+  reserved for the E0 work.
+pipeline: vision
+processed: true
+claims:
+  - id: KC-217
+    statement: >
+      Owner proxy approved the commute-mode set on 2026-12-10 with edits
+      K1–K6; 'mode first' is read as first-in-planning plus always visible
+      (KC-214), not a launch screen (J1); go-ahead scope extended: M0,
+      M1a, M1b may start; M2–M4 follow their gates.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-063]
+    investigation: recommendations
+    notes: >
+      Freeze record: every spec in the set is Frozen at its drafted
+      version, and DISC-TECHNICAL-DEBT v1.3.0 is frozen with it for the
+      K3 watch-list line. The exception is FEAT-COMMUTE-MODE, which is
+      Approved, not Frozen, while DIV-007 is open (Oriveda ADR-0005 rule
+      4). It freezes after slice M1a code-fixes DIV-007.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

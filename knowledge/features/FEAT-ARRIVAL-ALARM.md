@@ -1,7 +1,7 @@
 ---
 id: FEAT-ARRIVAL-ALARM
 title: "Kairos — Feature: Arrival Alarm"
-version: 1.1.0
+version: 1.2.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
@@ -42,6 +42,9 @@ complexity: High
 
 ## Feature: Arrival Alarm
 
+> **v1.2.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
+> FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
+
 Authored under Oriveda `OV-007` (Frozen) through `PRM-FEATURE`.
 Lifecycle: **Frozen** v1.0.0 (2026-11-02, KC-166), after owner-proxy
 rounds 1–2 (ADR-0001). Freezing does not start implementation (KC-107).
@@ -76,7 +79,7 @@ add no module dependency.
 
 ### 3. Acceptance Criteria
 
-- [ ] Setup requires a radius and a travel mode (R22). The radius is user-set, with an allowed range of **0.2–50 km**, so the owner's 10 km example (KC-079) is included. An editable suggestion scales with trip length.
+- [ ] Setup requires a radius and a travel mode (R22). *(v1.2.0)* The mode is preselected from `commuteMode` (R22 as revised), and a mid-trip mode change follows DOM-TRIP Invariant 18. The suggestion, arrival distance and R3 speed are each shown with a one-line mode hint (FEAT-COMMUTE-MODE). The radius is user-set, with an allowed range of **0.2–50 km**, so the owner's 10 km example (KC-079) is included. An editable suggestion scales with trip length.
 - [ ] Several alarms per trip can be added, edited and removed before and during the trip. Pre-flight reruns on every edit.
 - [ ] *(v1.1.0)* A trip may hold **1–10 stops**, each with 1–3 alarms. Every criterion in this section applies **per stop**: the radius is measured to the alarm's own stop, R4 runs per alarm, R17 is per stop, and R3 names the nearest armed stop (ADR-0011, R27). Stops, checklists, ordering and concurrent alarms are specified in FEAT-ERRAND-TRIP. A one-stop trip is exactly this spec.
 - [ ] *(v1.1.0)* Each alarm carries a name, an optional description, a tone and a vibration pattern. The alarm screen shows them, and the stop's items when it has any. Tone fallback and the no-silent rule are in FEAT-ALARM-CUSTOMISATION (R28).
@@ -171,3 +174,5 @@ Result: passes (KC-166).
 *Revision 1.0.1 (2026-11-02): app renamed from Etak to Kairos per ADR-0010 (identity text only, non-semantic).*
 
 *Revision 1.1.0 (2026-12-10): multiple stops per trip and alarm content (EVD-058; ADR-0011; FEAT-ERRAND-TRIP; FEAT-ALARM-CUSTOMISATION). Additive: a one-stop trip behaves exactly as v1.0.1. Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).*
+
+*Revision 1.2.0 (2026-12-10): the mode is preselected from the commute mode, the hints are visible, and mid-trip mode changes follow DOM-TRIP Invariant 18 (EVD-062; ADR-0014; FEAT-COMMUTE-MODE). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).*
