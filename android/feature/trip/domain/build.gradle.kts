@@ -19,6 +19,7 @@ kover {
         total {
             log {
                 coverageUnits.set(kotlinx.kover.gradle.plugin.dsl.CoverageUnit.BRANCH)
+                format.set("<entity> branch coverage: <value>%")
             }
         }
         verify {
