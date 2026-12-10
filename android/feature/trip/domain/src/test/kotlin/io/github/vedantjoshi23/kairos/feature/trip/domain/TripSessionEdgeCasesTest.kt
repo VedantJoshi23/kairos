@@ -171,7 +171,7 @@ class TripSessionEdgeCasesTest {
             disclosureRecorded = false, locationPermissionGranted = false, systemLocationOn = false,
             fixSourceAvailable = false, preciseGranted = false, reportedAccuracyM = 50.0,
             notificationsGranted = false, alarmVolumeAboveZero = false, fullScreenIntentAvailable = false,
-            smallestRadiusM = 2_000.0,
+            smallestRadiusM = 2_000.0, unplayableToneAlarms = listOf("2 km alarm"),
         )
         val findings = Preflight.check(nothing)
         assertEquals(PreflightItem.entries.toList(), findings.map { it.item })

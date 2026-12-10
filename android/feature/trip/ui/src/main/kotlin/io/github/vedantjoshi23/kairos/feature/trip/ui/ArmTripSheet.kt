@@ -505,7 +505,7 @@ private fun DistanceDialog(index: Int, initialM: Double, onDismiss: () -> Unit, 
 private fun FindingItem(f: PreflightFinding, onFix: () -> Unit) {
     val block = f.severity == Severity.BLOCK
     ListItem(
-        headlineContent = { Text(PreflightText.sentence(f.item)) },
+        headlineContent = { Text(PreflightText.finding(f)) },
         leadingContent = {
             Icon(
                 if (block) KairosIcons.ErrorFilled else KairosIcons.WarningFilled,
@@ -513,7 +513,8 @@ private fun FindingItem(f: PreflightFinding, onFix: () -> Unit) {
                 tint = if (block) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
             )
         },
-        trailingContent = { TextButton(onClick = onFix) { Text("Fix") } },
+        // A tone warning has nothing to fix outside the form: the fallback tone covers it (R28).
+        trailingContent = if (f.item == PreflightItem.ALARM_TONE) null else slotOf { TextButton(onClick = onFix) { Text("Fix") } },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium),
     )
@@ -539,8 +540,20 @@ object PreflightText {
         PreflightItem.NOTIFICATIONS -> "allow notifications so the alarm can ring"
         PreflightItem.ALARM_VOLUME -> "alarm volume is 0; vibration and the screen will still wake you"
         PreflightItem.FULL_SCREEN_INTENT -> "full-screen alarms are off; a loud heads-up alarm will be used"
+        PreflightItem.ALARM_TONE -> "a chosen alarm tone can't be played; the Kairos tone will ring instead"
+    }
+
+    /** The R28 tone warning with the alarm names (FEAT-ALARM-CUSTOMISATION §3). */
+    fun finding(f: PreflightFinding): String = when {
+        f.item != PreflightItem.ALARM_TONE || f.alarmNames.isEmpty() -> sentence(f.item)
+        f.alarmNames.size == 1 -> "${f.alarmNames.single()}'s tone can't be played. The Kairos tone will ring instead."
+        else -> "The tones for ${f.alarmNames.dropLast(1).joinToString(", ")} and ${f.alarmNames.last()} can't be played. " +
+            "The Kairos tone will ring instead."
     }
 
     /** [of] as a sentence: capitalised, ending with a full stop (UX-BRIEF §3.5). */
     fun sentence(item: PreflightItem): String = of(item).replaceFirstChar { it.uppercase() } + "."
 }
+
+/** Types a lambda as a composable slot. */
+private fun slotOf(content: @Composable () -> Unit): @Composable () -> Unit = content

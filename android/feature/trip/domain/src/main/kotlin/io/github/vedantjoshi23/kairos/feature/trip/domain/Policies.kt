@@ -40,11 +40,15 @@ object ArrivalPolicy {
 enum class PreflightItem {
     DISCLOSURE, LOCATION_PERMISSION, SYSTEM_LOCATION, FIX_SOURCE, PRECISION,
     NOTIFICATIONS, ALARM_VOLUME, FULL_SCREEN_INTENT,
+
+    /** R26 extended by R28: a chosen tone can't be opened; the bundled tone will ring instead. */
+    ALARM_TONE,
 }
 
 enum class Severity { BLOCK, WARN }
 
-data class PreflightFinding(val item: PreflightItem, val severity: Severity)
+/** [alarmNames] names the alarms an [PreflightItem.ALARM_TONE] finding is about. */
+data class PreflightFinding(val item: PreflightItem, val severity: Severity, val alarmNames: List<String> = emptyList())
 
 data class PreflightInput(
     val disclosureRecorded: Boolean,
@@ -57,6 +61,8 @@ data class PreflightInput(
     val alarmVolumeAboveZero: Boolean,
     val fullScreenIntentAvailable: Boolean,
     val smallestRadiusM: Double,
+    /** Names of the alarms whose chosen tone could not be opened (R28 pre-flight tone check). */
+    val unplayableToneAlarms: List<String> = emptyList(),
 )
 
 /**
@@ -81,6 +87,10 @@ object Preflight {
         if (!input.notificationsGranted) add(PreflightFinding(PreflightItem.NOTIFICATIONS, Severity.BLOCK))
         if (!input.alarmVolumeAboveZero) add(PreflightFinding(PreflightItem.ALARM_VOLUME, Severity.WARN))
         if (!input.fullScreenIntentAvailable) add(PreflightFinding(PreflightItem.FULL_SCREEN_INTENT, Severity.WARN))
+        // Never a block: the bundled fallback tone rings instead (R28; DOM-TRIP Invariant 16).
+        if (input.unplayableToneAlarms.isNotEmpty()) {
+            add(PreflightFinding(PreflightItem.ALARM_TONE, Severity.WARN, input.unplayableToneAlarms))
+        }
     }
 
     fun canStart(findings: List<PreflightFinding>): Boolean = findings.none { it.severity == Severity.BLOCK }

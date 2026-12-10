@@ -13,3 +13,8 @@ licence.
 
 Map data (c) OpenStreetMap contributors, available under the Open
 Database License (ODbL).
+
+Alarm tones: android/feature/trip/platform/src/main/res/raw/tone_*.wav are
+original works of this project, synthesised from sine partials by
+tools/gen_alarm_tones.py. No third-party audio is used. They are covered by
+this licence (FEAT-ALARM-CUSTOMISATION; Law 11).

@@ -94,7 +94,7 @@ import java.util.Locale
  */
 class AlarmActivity : ComponentActivity() {
     /** The alert on screen; a newer alert delivered to this singleTop activity replaces it. */
-    private var shown by mutableStateOf(Shown(AlertKind.ARRIVAL, null, null, null))
+    private var shown by mutableStateOf(Shown(AlertKind.ARRIVAL, null, null, null, null, null))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -135,6 +135,8 @@ class AlarmActivity : ComponentActivity() {
         alarmId = intent.getStringExtra(EXTRA_ALARM),
         radiusM = intent.getDoubleExtra(EXTRA_RADIUS_M, -1.0).takeIf { it > 0 },
         distanceM = intent.getDoubleExtra(EXTRA_DISTANCE_M, -1.0).takeIf { it >= 0 },
+        title = intent.getStringExtra(EXTRA_TITLE),
+        description = intent.getStringExtra(EXTRA_DESCRIPTION),
     )
 
     private fun send(action: String, alarmId: String?) {
@@ -170,6 +172,12 @@ class AlarmActivity : ComponentActivity() {
         /** Optional: the latest straight-line distance, for "Now 9.6 km away". */
         const val EXTRA_DISTANCE_M = "kairos.distanceM"
 
+        /** Optional: "<alarm name> · <stop name>" (FEAT-ALARM-CUSTOMISATION §3). In memory only, never logged. */
+        const val EXTRA_TITLE = "kairos.title"
+
+        /** Optional: the alarm's description, shown under the title. */
+        const val EXTRA_DESCRIPTION = "kairos.description"
+
         private val ALARM_BG = 0xFF0A0F16.toInt()
 
         fun intent(
@@ -178,6 +186,8 @@ class AlarmActivity : ComponentActivity() {
             alarmId: String?,
             radiusM: Double? = null,
             distanceM: Double? = null,
+            title: String? = null,
+            description: String? = null,
         ): Intent =
             Intent(context, AlarmActivity::class.java)
                 .putExtra(EXTRA_KIND, kind.name)
@@ -185,12 +195,21 @@ class AlarmActivity : ComponentActivity() {
                 .apply {
                     if (radiusM != null) putExtra(EXTRA_RADIUS_M, radiusM)
                     if (distanceM != null) putExtra(EXTRA_DISTANCE_M, distanceM)
+                    if (title != null) putExtra(EXTRA_TITLE, title)
+                    if (description != null) putExtra(EXTRA_DESCRIPTION, description)
                 }
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
     }
 }
 
-private data class Shown(val kind: AlertKind, val alarmId: String?, val radiusM: Double?, val distanceM: Double?)
+private data class Shown(
+    val kind: AlertKind,
+    val alarmId: String?,
+    val radiusM: Double?,
+    val distanceM: Double?,
+    val title: String?,
+    val description: String?,
+)
 
 /** Kinds differ by ring shape and icon, not colour alone (STD-ACCESSIBILITY rule 3). */
 private data class KindStyle(val accent: Color, val icon: ImageVector)
@@ -228,6 +247,8 @@ private fun AlarmScreen(
     }
 
     val status by TripService.status.collectAsState()
+    val soundFailed by AlarmSound.soundFailed.collectAsState()
+    val title = shown.title?.takeIf { kind == AlertKind.ARRIVAL } ?: AlertText.title(kind)
     val detail = when (kind) {
         AlertKind.ARRIVAL -> {
             val s = status
@@ -255,7 +276,7 @@ private fun AlarmScreen(
                         MomentRing(kind, style)
                         Spacer(Modifier.size(8.dp))
                         Text(
-                            AlertText.title(kind),
+                            title,
                             style = MaterialTheme.typography.headlineLarge,
                             color = Brand.AlarmOn,
                             textAlign = TextAlign.Center,
@@ -264,6 +285,16 @@ private fun AlarmScreen(
                                 liveRegion = LiveRegionMode.Polite
                             },
                         )
+                        // The alarm's description sits right under its name (FEAT-ALARM-CUSTOMISATION §3).
+                        shown.description?.takeIf { kind == AlertKind.ARRIVAL }?.let { description ->
+                            Text(
+                                description,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Brand.AlarmOn,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                         Text(
                             detail,
                             style = MaterialTheme.typography.bodyLarge,
@@ -271,6 +302,16 @@ private fun AlarmScreen(
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        if (soundFailed) {
+                            // R28: even the bundled tone failed; vibration and this screen continue.
+                            Text(
+                                "Sound failed: alarm still active",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Brand.Coral,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Assertive },
+                            )
+                        }
                     }
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         when (kind) {

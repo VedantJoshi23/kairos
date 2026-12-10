@@ -83,6 +83,7 @@ private val Credits = listOf(
     Credit("Concept inspired by MapShifter", null),
     Credit("Fonts: Inter and Space Grotesk, SIL Open Font License 1.1", "https://openfontlicense.org"),
     Credit("Icons: Material Symbols, Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
+    Credit("Alarm tones: original Kairos tones, synthesised for this app (Apache License 2.0)", null),
 )
 
 /** `settings/about`: map data and credits. */

@@ -48,11 +48,13 @@ class TripSession private constructor(
             mode: TravelMode,
             alarms: List<Pair<AlarmId, Double>>,
             nowElapsedMs: Long,
+            contents: Map<AlarmId, AlarmContent> = emptyMap(),
         ): Pair<TripSession, List<TripEffect>> {
             require(alarms.isNotEmpty()) { "a trip needs at least one alarm" }
             require(alarms.all { RadiusPolicy.isValid(it.second) }) { "radius out of range" }
             require(alarms.map { it.first }.toSet().size == alarms.size) { "duplicate alarm id" }
-            val session = TripSession(tripId, destination, mode, alarms.map { Alarm(it.first, it.second) }, nowElapsedMs)
+            val armed = alarms.map { (id, radius) -> Alarm(id, radius, content = contents[id] ?: AlarmContent()) }
+            val session = TripSession(tripId, destination, mode, armed, nowElapsedMs)
             return session to listOf(TripEffect.Publish(TripEvent.TripStarted(tripId)))
         }
 
@@ -74,7 +76,7 @@ class TripSession private constructor(
             }
             val session = TripSession(tripId, destination, mode, normalised, nowElapsedMs)
             val reRing = normalised.filter { it.state == AlarmState.FIRED }
-                .map { TripEffect.Raise(Alert(AlertKind.ARRIVAL, tripId, it.id)) }
+                .map { TripEffect.Raise(session.arrivalAlert(it)) }
             return session to (listOf<TripEffect>(TripEffect.Publish(TripEvent.TripResumed(tripId))) + reRing)
         }
     }
@@ -99,7 +101,7 @@ class TripSession private constructor(
         alarms = alarms.map { alarm ->
             if (alarm.state == AlarmState.ARMED && distance <= alarm.radiusM) {
                 effects += TripEffect.Publish(TripEvent.AlarmFired(tripId, alarm.id))
-                effects += TripEffect.Raise(Alert(AlertKind.ARRIVAL, tripId, alarm.id))
+                effects += TripEffect.Raise(arrivalAlert(alarm))
                 alarm.copy(state = AlarmState.FIRED, firedAtElapsedMs = fix.elapsedMs)
             } else {
                 alarm
@@ -123,7 +125,7 @@ class TripSession private constructor(
             if (alarm.state == AlarmState.SNOOZED && until != null && nowElapsedMs >= until) {
                 // Re-ring the same alert regardless of distance (Invariant 12).
                 effects += TripEffect.Publish(TripEvent.AlarmFired(tripId, alarm.id))
-                effects += TripEffect.Raise(Alert(AlertKind.ARRIVAL, tripId, alarm.id))
+                effects += TripEffect.Raise(arrivalAlert(alarm))
                 alarm.copy(state = AlarmState.FIRED, snoozeUntilElapsedMs = null)
             } else {
                 alarm
@@ -186,13 +188,17 @@ class TripSession private constructor(
     }
 
     /** Adds an alarm to a running trip (J3 step 7). The caller re-runs pre-flight. */
-    fun addAlarm(alarmId: AlarmId, radiusM: Double): List<TripEffect> {
+    fun addAlarm(alarmId: AlarmId, radiusM: Double, content: AlarmContent = AlarmContent()): List<TripEffect> {
         require(RadiusPolicy.isValid(radiusM)) { "radius out of range" }
         require(alarms.none { it.id == alarmId }) { "duplicate alarm id" }
         if (ended) return emptyList()
-        alarms = alarms + Alarm(alarmId, radiusM)
+        alarms = alarms + Alarm(alarmId, radiusM, content = content)
         return emptyList()
     }
+
+    /** An arrival alert carrying the alarm's resolved content (FEAT-ALARM-CUSTOMISATION §4). */
+    private fun arrivalAlert(alarm: Alarm): Alert =
+        Alert(AlertKind.ARRIVAL, tripId, alarm.id).withRing(AlarmRing.of(alarm, destination.label))
 
     fun acknowledge(kind: AlertKind): List<TripEffect> =
         if (kind == AlertKind.ARRIVAL) emptyList() else listOf(TripEffect.Clear(Alert(kind, tripId)))

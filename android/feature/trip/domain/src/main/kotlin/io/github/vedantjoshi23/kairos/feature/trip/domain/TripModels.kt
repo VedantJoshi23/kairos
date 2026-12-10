@@ -26,6 +26,8 @@ data class Alarm(
     val state: AlarmState = AlarmState.ARMED,
     val firedAtElapsedMs: Long? = null,
     val snoozeUntilElapsedMs: Long? = null,
+    /** Name, description, tone and vibration (FEAT-ALARM-CUSTOMISATION); device-only. */
+    val content: AlarmContent = AlarmContent(),
 )
 
 enum class FixSource { GPS, NETWORK }
@@ -41,7 +43,16 @@ data class Fix(
 /** What rings, and why. Alerts differ by kind so the user can tell them apart (R3, R25). */
 enum class AlertKind { ARRIVAL, LOCATION_LOST, TRIP_INTERRUPTED, STALE_TRIP_PROMPT }
 
-data class Alert(val kind: AlertKind, val tripId: TripId, val alarmId: AlarmId? = null)
+data class Alert(val kind: AlertKind, val tripId: TripId, val alarmId: AlarmId? = null) {
+    /**
+     * The ringing alarm's content, on arrival alerts (FEAT-ALARM-CUSTOMISATION §4). It is not
+     * part of the alert's identity, so a Clear matches its Raise without carrying it.
+     */
+    var ring: AlarmRing? = null
+        private set
+
+    fun withRing(ring: AlarmRing?): Alert = copy().also { it.ring = ring }
+}
 
 /**
  * BC1's alerting contract (DOM-TRIP §4). Adapters decide how an alert is rendered,
