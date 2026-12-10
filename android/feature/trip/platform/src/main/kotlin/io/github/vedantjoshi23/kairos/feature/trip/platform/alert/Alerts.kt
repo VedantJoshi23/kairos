@@ -384,7 +384,7 @@ class PhoneAlertAdapter(
             .setOngoing(alert.kind != AlertKind.STALE_TRIP_PROMPT)
             .setContentIntent(pi)
         if (fullScreen) builder.setFullScreenIntent(pi, true)
-        runCatching { NotificationManagerCompat.from(context).notify(notificationId(alert), builder.build()) }
+        NotificationManagerCompat.from(context).notifySafely(notificationId(alert)) { builder.build() }
     }
 
     companion object {
@@ -431,7 +431,7 @@ object InterruptedNotifier {
             .setContentIntent(pi)
             .build()
         n.flags = n.flags or Notification.FLAG_INSISTENT
-        runCatching { NotificationManagerCompat.from(context).notify(ID, n) }
+        NotificationManagerCompat.from(context).notifySafely(ID) { n }
     }
 
     fun clear(context: Context) = NotificationManagerCompat.from(context).cancel(ID)
@@ -440,6 +440,21 @@ object InterruptedNotifier {
 /** Shared notification styling (UX-BRIEF §2.2): the brand small icon, tinted amber. */
 internal object Notifications {
     val BRAND_AMBER: Int = 0xFFFFB547.toInt()
+}
+
+/**
+ * Posts a notification and never throws, as the runCatching it replaces did (Law 1: the
+ * alarm path must not crash here). A revoked POST_NOTIFICATIONS is handled explicitly, which
+ * is what Android Lint's MissingPermission check asks for (STD-CICD rule 1).
+ */
+internal fun NotificationManagerCompat.notifySafely(id: Int, notification: () -> Notification) {
+    runCatching {
+        try {
+            notify(id, notification())
+        } catch (ignored: SecurityException) {
+            // No notification permission: nothing can be posted, and the caller carries on.
+        }
+    }
 }
 
 internal fun Context.serviceIntent(action: String): Intent = Intent(this, TripService::class.java).setAction(action)

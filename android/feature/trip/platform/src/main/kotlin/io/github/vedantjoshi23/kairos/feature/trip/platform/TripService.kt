@@ -43,6 +43,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.Channels
 import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.InterruptedNotifier
 import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.Notifications
 import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.PhoneAlertAdapter
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.notifySafely
 import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.serviceIntent
 import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.BootCount
 import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.SafetyTiming
@@ -276,7 +277,7 @@ class TripService : LifecycleService() {
     private fun refreshOngoing() {
         val s = session ?: return
         if (s.ended || ongoingTextFor(s) == ongoingText) return
-        runCatching { NotificationManagerCompat.from(this).notify(FOREGROUND_ID, ongoing(s)) }
+        NotificationManagerCompat.from(this).notifySafely(FOREGROUND_ID) { ongoing(s) }
     }
 
     private fun ongoingTextFor(s: TripSession): String {
