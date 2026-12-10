@@ -403,6 +403,6 @@ documents:
   - id: FEAT-COMMUTE-MODE
     title: "Kairos — Feature: Commute Mode First, Visible Everywhere"
     path: knowledge/features/FEAT-COMMUTE-MODE.md
-    status: Approved
+    status: Frozen
     version: 0.1.0
     milestone: M6

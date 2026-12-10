@@ -71,7 +71,8 @@ says so.
 ## Commute mode (FEAT-COMMUTE-MODE, Draft, EVD-062)
 
 Approved by the owner proxy with edits K1–K6 (KC-217). M0, M1a and M1b
-may start; M2–M4 follow their gates.
+may start; M2–M4 follow their gates. FEAT-COMMUTE-MODE was Frozen on
+2026-12-10 when M1a code-fixed DIV-007 (KC-219).
 
 **Build order:** E1 → M1a → E2 → M1b → E3 → E4 → E5 (DIV-001 closed
 before E5) → slice 3 (DIV-003 closed first) → M2 → M3 → R1 with M4 →

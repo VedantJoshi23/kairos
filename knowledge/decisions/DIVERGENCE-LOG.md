@@ -66,7 +66,7 @@ rule 1).
 | DIV-004 | `STD-ACCESSIBILITY` rule 3; `FEAT-ARRIVAL-ALARM` §3 | The quest marker is distinguished by shape and label, not colour alone | Was: circles differing only by colour. Now: a filled dot labelled "You" and a hollow ring labelled "Destination" | `m8/slice-1` | code-fixed |  | 2026-11-02 |
 | DIV-005 | `FEAT-LOCATION-CONSENT` §3 (withdrawal) | Consent can be withdrawn in Settings, with defined effects per kind | Was: withdrawal supported by `ConsentApi` but no Settings screen. Now: Settings › Privacy › Location consent has "Withdraw" (confirm dialog), calling `ConsentApi.withdraw(LOCATION_DISCLOSURE)`; effects unchanged (UX-11). See Notes | `m8/slice-1` | code-fixed | 2026-11-30 | 2026-12-09 |
 | DIV-006 | `FEAT-ALARM-CUSTOMISATION` §3 (Approved, not Frozen; R28) | An unplayable or missing tone falls back to a bundled tone within 2 s; there is never a silent path | Was: `AlarmSound` played the system default alarm URI, or else the default ringtone URI, with no bundled fallback and no handling if the player failed to prepare or start. Now: every ring is a tone chain ending with the bundled original Kairos tone (APK resource, no provider); a silent, missing, unreadable, slow (1.2 s) or erroring tone switches to it within 2 s; if even that fails, vibration and the visual continue with "Sound failed: alarm still active" (slice E1a). See Notes | `m8/slice-1` | code-fixed |  | 2026-12-10 |
-| DIV-007 | `FEAT-COMMUTE-MODE` §3 (Approved, not Frozen; R22 v1.3.0) | The arm form preselects the remembered commute mode; there is no hidden default before the first choice | `ArmTripSheet` starts every arm form with `TravelMode.RAIL` and remembers nothing | `m8/slice-1` | open |  | |
+| DIV-007 | `FEAT-COMMUTE-MODE` §3 (Approved, not Frozen; R22 v1.3.0) | The arm form preselects the remembered commute mode; there is no hidden default before the first choice | Was: `ArmTripSheet` started every arm form with `TravelMode.RAIL` and remembered nothing. Now: it preselects the remembered `commuteMode`, stays editable (a change is remembered), and with no mode ever chosen selects nothing and requires one before Start (slice M1a). See Notes | `m8/slice-1` | code-fixed |  | 2026-12-10 |
 
 | ID | Spec § | Spec says | Code does | Found in | Status | Due | Resolved |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -140,3 +140,11 @@ hard-coded Rail and preselects `commuteMode`, which sets this row to
 is required by R22 v1.3.0 (DISC-HIDDEN-BUSINESS-RULES, Frozen), which this
 row does not name, so it needs no Frozen FEAT-COMMUTE-MODE to start. The
 spec is High tier, so it freezes before M1b starts (ADR-0005 rule 2).
+
+*Update 2026-12-10 (M1a, EVD-065).* Code-fixed. `commuteMode` is stored in
+BC1 (`CommuteModeStore`, null until first chosen) and read by `app/`
+through `TripCommuteMode`. `ArmTripSheet` takes it as `initialMode`; with
+null it selects no mode and keeps Start disabled until one is chosen. The
+behaviour is covered by `CommuteModeSemanticsTest` (Compose, on the CI
+emulator) and `ModeHintsTest` (JVM). FEAT-COMMUTE-MODE is therefore Frozen
+at v0.1.0 (ADR-0005 rule 4 is met).

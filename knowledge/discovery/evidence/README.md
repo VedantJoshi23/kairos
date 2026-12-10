@@ -3248,6 +3248,53 @@ claims:
 
 ---
 
+## EVD-065
+
+```yaml
+id: EVD-065
+type: repository
+source: Slice M1a on m8/slice-1 (commits d004955, 66415b7); CI run 48503514820 (build, JVM tests, Kover gate, emulator instrumented tests and secret scan green; the specs job fails only on the pre-existing overdue DIV-001/002/003)
+received: 2026-12-10
+summary: >
+  Slice M1a ships commute mode first, offline. Settings commuteMode is
+  stored in BC1 and is null until first chosen. While it is null, the
+  destination sheet opens with an inline "How are you travelling?" row:
+  four 48 dp chips, none preselected, 2 x 2 at font scale 1.5 and above.
+  The app still opens on the map (J1). The top row gains a 48 dp mode
+  button after the skin pill ("Travel mode: <mode>. Double-tap to
+  change.") with an anchored menu of the four modes, and the pill's max
+  width is now screen width - 144 dp. The arm form no longer hard-codes
+  Rail. It preselects commuteMode, stays editable (a change is
+  remembered), and requires a mode when none was ever chosen. It shows
+  three hints built by ModeHints from RadiusPolicy, ArrivalPolicy and
+  TravelMode.maxSpeedMps: the radius reason, the arrival distance, and the
+  location-loss speed (behind an info icon). No hint states a time or ETA.
+  CommuteModeSemanticsTest (8 Compose tests) and CommuteModeStoreTest pass
+  on the API 34 emulator, and ModeHintsTest passes on the JVM. The
+  alarm-path safety tests are still green. Mid-trip mode change (M1b) is
+  not built yet.
+pipeline: repository
+processed: true
+claims:
+  - id: KC-219
+    statement: >
+      DIV-007 is code-fixed. The arm form preselects the remembered commute
+      mode, and before the first choice it has no hidden default (R22
+      v1.3.0). With no open divergence left, FEAT-COMMUTE-MODE is Frozen at
+      v0.1.0 (Oriveda ADR-0005 rule 4), before M1b is built on it.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-065]
+    investigation: hidden-business-rules
+    notes: >
+      Confidence is 95, not 100, because the M1a device screenshot (the
+      mode button and the preselected arm form on the owner's phone) is
+      still pending. The ADB tunnel was listening, but no device was
+      attached during M1a.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

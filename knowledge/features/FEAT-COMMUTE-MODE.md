@@ -2,7 +2,7 @@
 id: FEAT-COMMUTE-MODE
 title: "Kairos — Feature: Commute Mode First, Visible Everywhere"
 version: 0.1.0
-status: Approved
+status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
@@ -45,11 +45,9 @@ complexity: Medium
 ## Feature: Commute Mode First, Visible Everywhere
 
 Authored under Oriveda `OV-007` (Frozen) through `PRM-FEATURE` (Draft).
-Lifecycle: **Approved** v0.1.0 (2026-12-10) by the owner proxy
-(ADR-0001) with edits K1–K6 (KC-217). It is **not yet Frozen**: DIV-007
-is open against it, and a spec cannot be Frozen while it has open
-divergences (Oriveda ADR-0005 rule 4). It freezes when slice M1a
-code-fixes DIV-007. Source: KC-210 to KC-212, read as KC-213 to KC-215.
+Lifecycle: **Frozen** v0.1.0 (2026-12-10). Approved by the owner proxy
+(ADR-0001) with edits K1–K6 (KC-217), then Frozen once slice M1a
+code-fixed DIV-007 (KC-219; Oriveda ADR-0005 rule 4). Source: KC-210 to KC-212, read as KC-213 to KC-215.
 
 **Context.**
 - **Binds (Frozen):** CONST-CORE v1.0.1, STD-* v1.0.0, DOM-LOCATION
@@ -235,3 +233,5 @@ control it explains)**
 - [ ] DOM-TRIP v1.3.0, FEAT-ARRIVAL-ALARM v1.2.0, DISC-HIDDEN-BUSINESS-RULES
   v1.3.0, DISC-DATA-MODEL v1.5.0 and ADR-0014 are Frozen.
 - [ ] The owner's go-ahead covers the slice (ADR-0001 rule 6).
+
+*Revision 0.1.0 (2026-12-10): Frozen, with no content change. DIV-007 was code-fixed in slice M1a: the `commuteMode` setting, the first-planning chooser, the top-row mode button, the arm-form preselect with the hard-coded Rail removed, and the three hint lines, with Compose semantics tests (EVD-065, KC-219). M1b (mid-trip change) and M2+ are still to build against it.*
