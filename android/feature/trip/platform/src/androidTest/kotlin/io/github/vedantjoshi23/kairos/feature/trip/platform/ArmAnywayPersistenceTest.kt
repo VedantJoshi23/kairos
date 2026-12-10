@@ -50,8 +50,13 @@ class ArmAnywayPersistenceTest {
         val modes = io.github.vedantjoshi23.kairos.feature.trip.domain.ArrivalPolicy.triggerModesForArmAnyway(10_000.0, radii)
         assertEquals(listOf(AlarmTriggerMode.PENDING_ARRIVAL, AlarmTriggerMode.RADIUS), modes)
         return TripSession.start(
-            tripId, Destination(at(10.0), "Station"), TravelMode.RAIL, listOf(anyway to radii[0], outer to radii[1]), now,
-            triggerModes = mapOf(anyway to modes[0], outer to modes[1]), clock = clock,
+            tripId,
+            Destination(at(10.0), "Station"),
+            TravelMode.RAIL,
+            listOf(anyway to radii[0], outer to radii[1]),
+            now,
+            triggerModes = mapOf(anyway to modes[0], outer to modes[1]),
+            clock = clock,
         ).first
     }
 
@@ -132,7 +137,12 @@ class ArmAnywayPersistenceTest {
     @Test
     fun theStartIntentCarriesTheTriggerModes() {
         val intent = TripService.startIntent(
-            context, 1.0, 2.0, "Station", TravelMode.RAIL.name, doubleArrayOf(10_000.0, 2_000.0),
+            context,
+            1.0,
+            2.0,
+            "Station",
+            TravelMode.RAIL.name,
+            doubleArrayOf(10_000.0, 2_000.0),
             triggerModes = listOf(AlarmTriggerMode.PENDING_ARRIVAL, AlarmTriggerMode.RADIUS),
         )
         assertEquals(AlarmTriggerMode.PENDING_ARRIVAL, TripService.triggerModeExtra(intent, 0))

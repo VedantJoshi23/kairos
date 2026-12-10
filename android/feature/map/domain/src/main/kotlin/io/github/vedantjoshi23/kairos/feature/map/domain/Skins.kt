@@ -72,9 +72,11 @@ object StyleFlattener {
             put("fill-color", paint["fill-extrusion-color"] ?: JsonPrimitive("#888888"))
             put("fill-opacity", paint["fill-extrusion-opacity"] ?: JsonPrimitive(1.0))
         }
-        return JsonObject(layer.toMutableMap().apply {
-            put("type", JsonPrimitive("fill"))
-            put("paint", JsonObject(newPaint))
-        })
+        return JsonObject(
+            layer.toMutableMap().apply {
+                put("type", JsonPrimitive("fill"))
+                put("paint", JsonObject(newPaint))
+            },
+        )
     }
 }

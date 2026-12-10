@@ -12,13 +12,15 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
-    @Provides @Singleton fun eventBus(): EventBus = EventBus()
+    @Provides @Singleton
+    fun eventBus(): EventBus = EventBus()
 
     /**
      * Built-in endpoints. The API host allowlist holds exact hostnames only
      * (STD-SECURITY rule 4). The API host is a placeholder until the backend ships (slice 3).
      */
-    @Provides @Singleton fun configResolver(): ConfigResolver = ConfigResolver(
+    @Provides @Singleton
+    fun configResolver(): ConfigResolver = ConfigResolver(
         builtIn = BootstrapConfig(
             apiBaseUrl = "https://kairos-api.duckdns.org/",
             // TileJSON, not a dated tile path: OpenFreeMap retires old planet versions.

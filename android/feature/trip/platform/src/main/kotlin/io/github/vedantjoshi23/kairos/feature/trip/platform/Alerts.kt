@@ -9,23 +9,23 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import android.net.Uri
-import android.os.Handler
-import android.os.Looper
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Alert
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertPort
 import io.github.vedantjoshi23.kairos.feature.trip.domain.BundledTone
 import io.github.vedantjoshi23.kairos.feature.trip.domain.RingSpec
-import io.github.vedantjoshi23.kairos.feature.trip.domain.ToneRef
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TonePolicy
+import io.github.vedantjoshi23.kairos.feature.trip.domain.ToneRef
 import io.github.vedantjoshi23.kairos.feature.trip.domain.VibrationPatternId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -181,7 +181,10 @@ class AlarmSound(private val context: Context) {
                 mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
             }
             mp.isLooping = true
-            mp.setOnErrorListener { _, _, _ -> onPlayerError(gen, index, mp); true }
+            mp.setOnErrorListener { _, _, _ ->
+                onPlayerError(gen, index, mp)
+                true
+            }
             mp.prepare()
             mp.start()
             player = mp
@@ -201,7 +204,10 @@ class AlarmSound(private val context: Context) {
             mp.setAudioAttributes(alarmAudio)
             mp.setDataSource(context, Uri.parse(tone.uri))
             mp.isLooping = true
-            mp.setOnErrorListener { _, _, _ -> onPlayerError(gen, index, mp); true }
+            mp.setOnErrorListener { _, _, _ ->
+                onPlayerError(gen, index, mp)
+                true
+            }
             mp.setOnPreparedListener {
                 synchronized(this) {
                     if (gen == generation && player === mp) {
@@ -304,14 +310,15 @@ object ToneCheck {
     /** Pre-flight (R26, R28): can the tone be opened right now? Bundled tones always can. */
     fun canOpen(context: Context, tone: ToneRef): Boolean = when (tone) {
         is ToneRef.Bundled -> true
-        is ToneRef.System -> !isSilent(context, tone) && runCatching {
-            val uri = if (tone.uri == ToneRef.SYSTEM_DEFAULT_ALARM_URI) {
-                RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM) ?: Uri.parse(tone.uri)
-            } else {
-                Uri.parse(tone.uri)
-            }
-            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length != 0L } ?: false
-        }.getOrDefault(false)
+        is ToneRef.System -> !isSilent(context, tone) &&
+            runCatching {
+                val uri = if (tone.uri == ToneRef.SYSTEM_DEFAULT_ALARM_URI) {
+                    RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM) ?: Uri.parse(tone.uri)
+                } else {
+                    Uri.parse(tone.uri)
+                }
+                context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length != 0L } ?: false
+            }.getOrDefault(false)
     }
 }
 
@@ -355,8 +362,12 @@ class PhoneAlertAdapter(
     private fun post(alert: Alert, channel: String, fullScreen: Boolean) {
         val ring = alert.ring
         val open = AlarmActivity.intent(
-            context, alert.kind, alert.alarmId?.value,
-            radiusM = ring?.radiusM, title = ring?.title, description = ring?.description,
+            context,
+            alert.kind,
+            alert.alarmId?.value,
+            radiusM = ring?.radiusM,
+            title = ring?.title,
+            description = ring?.description,
         )
         val pi = PendingIntent.getActivity(context, notificationId(alert), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val builder = NotificationCompat.Builder(context, channel)

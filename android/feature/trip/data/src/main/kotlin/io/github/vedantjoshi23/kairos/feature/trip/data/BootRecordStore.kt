@@ -80,20 +80,24 @@ object BootRecordStore {
     }
 }
 
-internal fun TripBootRecordProto.toDomain(): TripBootRecord? = if (tripId.isEmpty()) null else TripBootRecord(
-    tripId = tripId,
-    armed = armed,
-    destinationLabel = destinationLabel,
-    alarmStates = alarmStates,
-    heartbeat = if (hasHeartbeat) {
-        Heartbeat(heartbeatAtWallMs, heartbeatElapsedMs, heartbeatBootCount.takeIf { it >= 0 })
-    } else {
-        null
-    },
-    armedStopLabels = armedStopLabels,
-    armedStopCount = armedStopCount,
-    alarmTriggerModes = alarmTriggerModes,
-)
+internal fun TripBootRecordProto.toDomain(): TripBootRecord? = if (tripId.isEmpty()) {
+    null
+} else {
+    TripBootRecord(
+        tripId = tripId,
+        armed = armed,
+        destinationLabel = destinationLabel,
+        alarmStates = alarmStates,
+        heartbeat = if (hasHeartbeat) {
+            Heartbeat(heartbeatAtWallMs, heartbeatElapsedMs, heartbeatBootCount.takeIf { it >= 0 })
+        } else {
+            null
+        },
+        armedStopLabels = armedStopLabels,
+        armedStopCount = armedStopCount,
+        alarmTriggerModes = alarmTriggerModes,
+    )
+}
 
 internal fun TripBootRecord.toProto(): TripBootRecordProto = TripBootRecordProto(
     tripId = tripId,

@@ -64,6 +64,7 @@ class TripSession private constructor(
     private val lastDistanceM = HashMap<StopId, Double>()
     private val progressDistanceM = HashMap<StopId, Double>()
     private val arrivalReported = initialStops.filter { it.state == StopState.ARRIVED || it.state == StopState.DONE }.map { it.id }.toHashSet()
+
     /** When each pending R4 alarm was armed, for its 120 s timeout. */
     private val pendingSince = HashMap<AlarmId, Long>().apply {
         initialStops.flatMap { it.alarms }.filter { it.triggerMode == AlarmTriggerMode.PENDING_ARRIVAL }.forEach { put(it.id, startedElapsedMs) }

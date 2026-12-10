@@ -126,8 +126,14 @@ object TriggerPolicy {
 }
 
 enum class PreflightItem {
-    DISCLOSURE, LOCATION_PERMISSION, SYSTEM_LOCATION, FIX_SOURCE, PRECISION,
-    NOTIFICATIONS, ALARM_VOLUME, FULL_SCREEN_INTENT,
+    DISCLOSURE,
+    LOCATION_PERMISSION,
+    SYSTEM_LOCATION,
+    FIX_SOURCE,
+    PRECISION,
+    NOTIFICATIONS,
+    ALARM_VOLUME,
+    FULL_SCREEN_INTENT,
 
     /** R26 extended by R28: a chosen tone can't be opened; the bundled tone will ring instead. */
     ALARM_TONE,

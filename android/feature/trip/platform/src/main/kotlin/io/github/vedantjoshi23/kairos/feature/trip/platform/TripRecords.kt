@@ -85,7 +85,9 @@ internal object TripRecords {
     }
 
     private fun alarm(it: AlarmEntity): Alarm = Alarm(
-        AlarmId(it.id), it.radiusM, AlarmState.valueOf(it.state),
+        AlarmId(it.id),
+        it.radiusM,
+        AlarmState.valueOf(it.state),
         // Tones re-resolve here, at resume after unlock (FEAT-ALARM-CUSTOMISATION §7).
         content = AlarmContent.of(it.name, it.description, ToneRef.parse(it.toneRef), VibrationPatternId.parse(it.vibrationPattern)),
         triggerMode = triggerMode(it.triggerMode),

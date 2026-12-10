@@ -77,7 +77,10 @@ class TonePreview(context: Context) {
             }
             mp.isLooping = true
             mp.setOnPreparedListener { if (player === mp) runCatching { it.start() } }
-            mp.setOnErrorListener { _, _, _ -> if (player === mp) stop(); true }
+            mp.setOnErrorListener { _, _, _ ->
+                if (player === mp) stop()
+                true
+            }
             player = mp
             mp.prepareAsync()
         }.isSuccess

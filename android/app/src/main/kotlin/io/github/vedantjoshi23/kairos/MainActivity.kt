@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,12 +21,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -48,19 +48,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.graphics.luminance
-import android.view.WindowManager
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -89,8 +89,9 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Preflight
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightFinding
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightInput
-import io.github.vedantjoshi23.kairos.feature.trip.domain.RadiusPolicy
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightItem
+import io.github.vedantjoshi23.kairos.feature.trip.domain.RadiusPolicy
+import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmActivity
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripAlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripCommuteMode
@@ -100,7 +101,6 @@ import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmTripSheet
 import io.github.vedantjoshi23.kairos.feature.trip.ui.CommuteModeChooser
 import io.github.vedantjoshi23.kairos.feature.trip.ui.TravelModeButton
 import io.github.vedantjoshi23.kairos.feature.trip.ui.TripModeSection
-import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 import io.github.vedantjoshi23.kairos.settings.CrashReportSheetContent
 import io.github.vedantjoshi23.kairos.settings.SettingsDeps
 import io.github.vedantjoshi23.kairos.settings.SettingsRoutes
@@ -117,8 +117,11 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var location: LocationSource
+
     @Inject lateinit var access: LocationAccessProvider
+
     @Inject lateinit var consent: ConsentApi
+
     @Inject lateinit var simulator: DevMovementSimulator
 
     // Lazy: built inside the style error boundary, never during injection.
@@ -202,7 +205,10 @@ class MainActivity : ComponentActivity() {
                             report?.let { r ->
                                 CrashSheet(
                                     report = r,
-                                    onView = { report = null; nav.navigate(SettingsRoutes.CRASH) },
+                                    onView = {
+                                        report = null
+                                        nav.navigate(SettingsRoutes.CRASH)
+                                    },
                                     onDismiss = { report = null },
                                 )
                             }
@@ -336,7 +342,8 @@ class MainActivity : ComponentActivity() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                CrashGuard.record(ctx, "locateOnce", e); null
+                CrashGuard.record(ctx, "locateOnce", e)
+                null
             } finally {
                 locating = false
             }
@@ -392,7 +399,10 @@ class MainActivity : ComponentActivity() {
         Box(Modifier.fillMaxSize()) {
             if (style != null && mapError == null) {
                 MapScreen(
-                    onMapError = { e -> CrashGuard.record(ctx, "map", e); mapError = e },
+                    onMapError = { e ->
+                        CrashGuard.record(ctx, "map", e)
+                        mapError = e
+                    },
                     styleJson = style,
                     overlays = overlays,
                     camera = camera,
@@ -408,7 +418,10 @@ class MainActivity : ComponentActivity() {
                     locate = locateState,
                     onLocateMe = {
                         when {
-                            tripActive && !following -> { following = true; me?.let { camera = CameraRequest.Center(it.position.lat, it.position.lon, 15.0) } }
+                            tripActive && !following -> {
+                                following = true
+                                me?.let { camera = CameraRequest.Center(it.position.lat, it.position.lon, 15.0) }
+                            }
                             tripActive -> following = false
                             else -> withLocation { locateOnce { camera = CameraRequest.Center(it.position.lat, it.position.lon, 15.0) } }
                         }
@@ -438,7 +451,10 @@ class MainActivity : ComponentActivity() {
                                     distanceM = me?.let { Geo.distanceMeters(it.position, LatLng(t.lat, t.lon)) },
                                     armedRadiiM = t.armedRadiiM,
                                     modeSection = tripModeSection,
-                                    onEnd = { startTripService(Intent(ctx, TripService::class.java).setAction(TripService.ACTION_END)); simulator.stop() },
+                                    onEnd = {
+                                        startTripService(Intent(ctx, TripService::class.java).setAction(TripService.ACTION_END))
+                                        simulator.stop()
+                                    },
                                     developer = if (simulator.available) {
                                         {
                                             DeveloperSimulatorRow(
@@ -451,7 +467,9 @@ class MainActivity : ComponentActivity() {
                                                 onStop = { simulator.stop() },
                                             )
                                         }
-                                    } else null,
+                                    } else {
+                                        null
+                                    },
                                 )
                             }
                             "pin" -> destination?.let { d ->
@@ -465,7 +483,9 @@ class MainActivity : ComponentActivity() {
                                     // The first planning action asks once, inline (J1: never a wall).
                                     modeChooser = if (remembered != null && commuteMode == null) {
                                         { CommuteModeChooser(onSelect = chooseMode) }
-                                    } else null,
+                                    } else {
+                                        null
+                                    },
                                 )
                             }
                             "welcome" -> WelcomeCard { scope.launch { settings.setWelcomeSeen() } }
@@ -477,7 +497,10 @@ class MainActivity : ComponentActivity() {
             } else {
                 MapLoadError(
                     error = mapError ?: styleError,
-                    onRetry = { mapError = null; onRetryStyle() },
+                    onRetry = {
+                        mapError = null
+                        onRetryStyle()
+                    },
                     tripCard = trip?.takeIf { tripActive }?.let { t ->
                         {
                             TripCard(
@@ -492,7 +515,6 @@ class MainActivity : ComponentActivity() {
                     },
                 )
             }
-
         }
 
         val dest = destination
@@ -545,7 +567,9 @@ class MainActivity : ComponentActivity() {
         if (showDisclosure) {
             val decline = {
                 scope.launch { consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = false) }
-                showDisclosure = false; pendingAfterConsent = null; declined = true
+                showDisclosure = false
+                pendingAfterConsent = null
+                declined = true
             }
             Dialog(
                 onDismissRequest = decline,
@@ -609,7 +633,10 @@ class MainActivity : ComponentActivity() {
                 if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 // Dialog windows fit the status bar by default: the window then starts below it while
                 // the content keeps full height, pushing the bottom buttons off-screen (EVD-057).
-                if (Build.VERSION.SDK_INT >= 30) { fitInsetsTypes = 0; fitInsetsSides = 0 }
+                if (Build.VERSION.SDK_INT >= 30) {
+                    fitInsetsTypes = 0
+                    fitInsetsSides = 0
+                }
             }
             @Suppress("DEPRECATION")
             window.statusBarColor = android.graphics.Color.TRANSPARENT

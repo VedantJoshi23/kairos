@@ -128,7 +128,11 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 fun KairosTheme(
     mode: ThemeMode = ThemeMode.SYSTEM,
     reduceMotion: Boolean = false,
-    dark: Boolean = when (mode) { ThemeMode.SYSTEM -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true },
+    dark: Boolean = when (mode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    },
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -165,13 +169,22 @@ fun ChromeSurface(
 ) {
     if (onClick != null) {
         Surface(
-            onClick = onClick, modifier = modifier, shape = shape, color = color,
-            shadowElevation = 3.dp, border = BorderStroke(borderWidth, border), content = content,
+            onClick = onClick,
+            modifier = modifier,
+            shape = shape,
+            color = color,
+            shadowElevation = 3.dp,
+            border = BorderStroke(borderWidth, border),
+            content = content,
         )
     } else {
         Surface(
-            modifier = modifier, shape = shape, color = color,
-            shadowElevation = 3.dp, border = BorderStroke(borderWidth, border), content = content,
+            modifier = modifier,
+            shape = shape,
+            color = color,
+            shadowElevation = 3.dp,
+            border = BorderStroke(borderWidth, border),
+            content = content,
         )
     }
 }

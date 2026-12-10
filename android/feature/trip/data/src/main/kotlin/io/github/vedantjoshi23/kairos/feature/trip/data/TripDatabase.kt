@@ -9,8 +9,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
-import androidx.room.withTransaction
 import androidx.room.migration.Migration
+import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 
@@ -97,12 +97,21 @@ data class AlarmEntity(
 @Dao
 internal interface TripDao {
     @Upsert suspend fun upsertTrip(trip: TripEntity)
+
     @Upsert suspend fun upsertAlarms(alarms: List<AlarmEntity>)
+
     @Upsert suspend fun upsertStops(stops: List<StopEntity>)
+
     @Upsert suspend fun upsertItems(items: List<ChecklistItemEntity>)
-    @Query("SELECT * FROM trip WHERE active = 1 LIMIT 1") suspend fun activeTrip(): TripEntity?
-    @Query("SELECT * FROM alarm WHERE tripId = :tripId") suspend fun alarmsFor(tripId: String): List<AlarmEntity>
-    @Query("SELECT * FROM stop WHERE tripId = :tripId ORDER BY ordinal") suspend fun stopsFor(tripId: String): List<StopEntity>
+
+    @Query("SELECT * FROM trip WHERE active = 1 LIMIT 1")
+    suspend fun activeTrip(): TripEntity?
+
+    @Query("SELECT * FROM alarm WHERE tripId = :tripId")
+    suspend fun alarmsFor(tripId: String): List<AlarmEntity>
+
+    @Query("SELECT * FROM stop WHERE tripId = :tripId ORDER BY ordinal")
+    suspend fun stopsFor(tripId: String): List<StopEntity>
 
     @Query(
         "SELECT * FROM checklist_item WHERE stopId IN (SELECT id FROM stop WHERE tripId = :tripId) ORDER BY stopId, ordinal",
@@ -112,7 +121,8 @@ internal interface TripDao {
     @Query("DELETE FROM checklist_item WHERE stopId IN (SELECT id FROM stop WHERE tripId = :tripId)")
     suspend fun deleteItemsFor(tripId: String)
 
-    @Query("UPDATE trip SET active = 0 WHERE id = :tripId") suspend fun deactivate(tripId: String)
+    @Query("UPDATE trip SET active = 0 WHERE id = :tripId")
+    suspend fun deactivate(tripId: String)
 }
 
 @Database(

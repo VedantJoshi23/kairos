@@ -27,22 +27,22 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmState
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmTriggerMode
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Destination
-import io.github.vedantjoshi23.kairos.feature.trip.domain.ElapsedClock
 import io.github.vedantjoshi23.kairos.feature.trip.domain.DistanceFormat
+import io.github.vedantjoshi23.kairos.feature.trip.domain.ElapsedClock
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Fix
 import io.github.vedantjoshi23.kairos.feature.trip.domain.FixSource
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Heartbeat
+import io.github.vedantjoshi23.kairos.feature.trip.domain.ToneRef
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TripEffect
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TripEvent
-import io.github.vedantjoshi23.kairos.feature.trip.domain.ToneRef
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TripSession
 import io.github.vedantjoshi23.kairos.feature.trip.domain.VibrationPatternId
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -58,6 +58,7 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class TripService : LifecycleService() {
     @Inject lateinit var locationSource: LocationSource
+
     @Inject lateinit var bus: EventBus
 
     private lateinit var alerts: PhoneAlertAdapter
@@ -87,9 +88,10 @@ class TripService : LifecycleService() {
     private fun onSafetyFailure(where: String, e: Throwable) {
         android.util.Log.e(TAG, "trip safety path failed in $where: ${e::class.java.simpleName}", e)
         val s = session
-        val raised = s != null && runCatching {
-            alerts.raise(io.github.vedantjoshi23.kairos.feature.trip.domain.Alert(AlertKind.TRIP_INTERRUPTED, s.tripId))
-        }.isSuccess
+        val raised = s != null &&
+            runCatching {
+                alerts.raise(io.github.vedantjoshi23.kairos.feature.trip.domain.Alert(AlertKind.TRIP_INTERRUPTED, s.tripId))
+            }.isSuccess
         if (!raised) InterruptedNotifier.raise(this, s?.destination?.label ?: "your destination")
     }
 
@@ -127,7 +129,14 @@ class TripService : LifecycleService() {
         val contents = alarms.indices.associate { i -> alarms[i].first to contentExtra(intent, i) }
         val triggers = alarms.indices.associate { i -> alarms[i].first to triggerModeExtra(intent, i) }
         val (s, effects) = TripSession.start(
-            TripId(UUID.randomUUID().toString()), dest, mode, alarms, SystemClock.elapsedRealtime(), contents, triggers, elapsedClock,
+            TripId(UUID.randomUUID().toString()),
+            dest,
+            mode,
+            alarms,
+            SystemClock.elapsedRealtime(),
+            contents,
+            triggers,
+            elapsedClock,
         )
         begin(s, effects)
     }
@@ -140,8 +149,12 @@ class TripService : LifecycleService() {
             if (stops.none { it.isLive && it.hasActiveAlarm }) return@launch stopSelf()
             InterruptedNotifier.clear(this@TripService)
             val (s, effects) = TripSession.restore(
-                TripId(stored.trip.id), TravelMode.valueOf(stored.trip.mode), stops, SystemClock.elapsedRealtime(),
-                r3SpeedCapMps = stored.trip.r3SpeedCapMps, clock = elapsedClock,
+                TripId(stored.trip.id),
+                TravelMode.valueOf(stored.trip.mode),
+                stops,
+                SystemClock.elapsedRealtime(),
+                r3SpeedCapMps = stored.trip.r3SpeedCapMps,
+                clock = elapsedClock,
             )
             begin(s, effects)
         }
@@ -210,12 +223,18 @@ class TripService : LifecycleService() {
     private fun persist(s: TripSession) {
         val stored = TripRecords.toStored(s, System.currentTimeMillis(), SystemClock.elapsedRealtime())
         lifecycleScope.launch(guard) { TripStore.save(this@TripService, stored) }
-        _status.value = if (s.ended) null else Status(
-            s.destination.position.lat, s.destination.position.lon, s.destination.label,
-            armedRadiiM = s.alarms.filter { it.state == AlarmState.ARMED }.map { it.radiusM },
-            allRadiiM = s.alarms.map { it.radiusM },
-            mode = s.mode,
-        )
+        _status.value = if (s.ended) {
+            null
+        } else {
+            Status(
+                s.destination.position.lat,
+                s.destination.position.lon,
+                s.destination.label,
+                armedRadiiM = s.alarms.filter { it.state == AlarmState.ARMED }.map { it.radiusM },
+                allRadiiM = s.alarms.map { it.radiusM },
+                mode = s.mode,
+            )
+        }
         writeHeartbeat()
     }
 

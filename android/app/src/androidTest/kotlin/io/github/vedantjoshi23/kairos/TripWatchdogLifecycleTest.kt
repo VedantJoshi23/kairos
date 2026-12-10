@@ -75,7 +75,8 @@ class TripWatchdogLifecycleTest {
             // A user-started trip from the foreground UI, as the Start trip button does (R5).
             scenario.onActivity {
                 ContextCompat.startForegroundService(
-                    it, TripService.startIntent(it, 51.5007, -0.1246, "E0 test stop", "RAIL", doubleArrayOf(2_000.0)),
+                    it,
+                    TripService.startIntent(it, 51.5007, -0.1246, "E0 test stop", "RAIL", doubleArrayOf(2_000.0)),
                 )
             }
             assertTrue("The trip service did not start", eventually { TripService.active.value })

@@ -91,7 +91,10 @@ fun TravelModeButton(mode: TravelMode?, onSelect: (TravelMode) -> Unit, modifier
                 val chosen = m == mode
                 DropdownMenuItem(
                     text = { Text(ModeHints.label(m)) },
-                    onClick = { open = false; onSelect(m) },
+                    onClick = {
+                        open = false
+                        onSelect(m)
+                    },
                     leadingIcon = { Icon(modeIcon(m), null) },
                     trailingIcon = if (chosen) ChosenMark else null,
                     modifier = Modifier.heightIn(min = 48.dp).semantics { selected = chosen },

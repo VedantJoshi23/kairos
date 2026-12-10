@@ -48,7 +48,9 @@ class ErrandStorageTest {
     private fun session(): TripSession {
         val plan = listOf("A" to 0.0, "B" to 2.0, "C" to 4.0).map { (name, km) ->
             StopPlan(
-                StopId("stop-$name"), "Shop $name", at(km),
+                StopId("stop-$name"),
+                "Shop $name",
+                at(km),
                 listOf(AlarmPlan(AlarmId("alarm-$name"), 300.0, AlarmContent.of("PRIVATE-ALARM-$name", "PRIVATE-DESC-$name", null, VibrationPatternId.HEARTBEAT))),
                 note = "PRIVATE-NOTE-$name",
                 items = listOf(ChecklistItem(ItemId("item-$name-1"), "PRIVATE-ITEM-$name"), ChecklistItem(ItemId("item-$name-2"), "bread")),
@@ -128,8 +130,11 @@ class ErrandStorageTest {
     @Test
     fun aTripWithNoStopRowsResumesAsOneStop() {
         val (s, _) = TripSession.start(
-            tripId, io.github.vedantjoshi23.kairos.feature.trip.domain.Destination(base, "Dropped pin"), TravelMode.RAIL,
-            listOf(AlarmId("w") to 2_000.0), 0,
+            tripId,
+            io.github.vedantjoshi23.kairos.feature.trip.domain.Destination(base, "Dropped pin"),
+            TravelMode.RAIL,
+            listOf(AlarmId("w") to 2_000.0),
+            0,
         )
         val stored = TripRecords.toStored(s, 0, 0)
         val legacy = stored.copy(stops = emptyList(), alarms = stored.alarms.map { it.copy(stopId = null) })

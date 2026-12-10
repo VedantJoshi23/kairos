@@ -31,15 +31,15 @@ import io.github.vedantjoshi23.kairos.feature.location.api.LocationFixDto
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationSource
 import io.github.vedantjoshi23.kairos.feature.location.data.ConsentStore
 import io.github.vedantjoshi23.kairos.feature.location.domain.CollectionPolicy
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flow
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -164,7 +164,10 @@ class FusedLocationSource @Inject constructor(
 @InstallIn(SingletonComponent::class)
 abstract class LocationModule {
     @Binds abstract fun bindSource(impl: FusedLocationSource): LocationSource
+
     @Binds abstract fun bindAccess(impl: AndroidLocationAccess): LocationAccessProvider
+
     @Binds abstract fun bindConsent(impl: ConsentStore): ConsentApi
+
     @Binds abstract fun bindSimulator(impl: DevSimulator): DevMovementSimulator
 }

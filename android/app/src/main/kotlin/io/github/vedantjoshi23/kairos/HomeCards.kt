@@ -210,7 +210,12 @@ fun TripCard(
             onDismissRequest = { confirmEnd = false },
             title = { Text("End this trip?") },
             text = { Text("Your armed alarms will be turned off.") },
-            confirmButton = { TextButton(onClick = { confirmEnd = false; onEnd() }) { Text("End trip") } },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmEnd = false
+                    onEnd()
+                }) { Text("End trip") }
+            },
             dismissButton = { TextButton(onClick = { confirmEnd = false }) { Text("Keep trip") } },
         )
     }

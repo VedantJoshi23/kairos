@@ -27,10 +27,22 @@ class MapSettings(private val context: Context) {
     val welcomeSeen: Flow<Boolean> = context.settings.data.map { it[welcomeSeenKey] ?: false }
     val pinHintDone: Flow<Boolean> = context.settings.data.map { it[pinHintDoneKey] ?: false }
 
-    suspend fun setSkin(id: String) { context.settings.edit { it[skinKey] = id } }
-    suspend fun setFlat(flat: Boolean) { context.settings.edit { it[flatKey] = flat } }
-    suspend fun setTheme(mode: ThemeMode) { context.settings.edit { it[themeKey] = mode.name } }
-    suspend fun setReduceMotion(on: Boolean) { context.settings.edit { it[reduceMotionKey] = on } }
-    suspend fun setWelcomeSeen() { context.settings.edit { it[welcomeSeenKey] = true } }
-    suspend fun setPinHintDone() { context.settings.edit { it[pinHintDoneKey] = true } }
+    suspend fun setSkin(id: String) {
+        context.settings.edit { it[skinKey] = id }
+    }
+    suspend fun setFlat(flat: Boolean) {
+        context.settings.edit { it[flatKey] = flat }
+    }
+    suspend fun setTheme(mode: ThemeMode) {
+        context.settings.edit { it[themeKey] = mode.name }
+    }
+    suspend fun setReduceMotion(on: Boolean) {
+        context.settings.edit { it[reduceMotionKey] = on }
+    }
+    suspend fun setWelcomeSeen() {
+        context.settings.edit { it[welcomeSeenKey] = true }
+    }
+    suspend fun setPinHintDone() {
+        context.settings.edit { it[pinHintDoneKey] = true }
+    }
 }

@@ -44,7 +44,9 @@ object Watchdog {
     fun cancel(context: Context) = context.getSystemService(AlarmManager::class.java).cancel(pending(context))
 
     private fun pending(context: Context): PendingIntent = PendingIntent.getBroadcast(
-        context, REQUEST, Intent(context, WatchdogReceiver::class.java),
+        context,
+        REQUEST,
+        Intent(context, WatchdogReceiver::class.java),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 }
@@ -65,8 +67,12 @@ internal fun evaluateAndAlert(context: Context, afterBoot: Boolean, done: () -> 
                 BootVerdict.DIFFERENT_BOOT
             } else {
                 HeartbeatPolicy.evaluate(
-                    record, System.currentTimeMillis(), SystemClock.elapsedRealtime(), BootCount.read(appContext),
-                    SafetyTiming.STALE_THRESHOLD_MS, SafetyTiming.FUTURE_TOLERANCE_MS,
+                    record,
+                    System.currentTimeMillis(),
+                    SystemClock.elapsedRealtime(),
+                    BootCount.read(appContext),
+                    SafetyTiming.STALE_THRESHOLD_MS,
+                    SafetyTiming.FUTURE_TOLERANCE_MS,
                 )
             }
             if (HeartbeatPolicy.shouldRaiseInterrupted(verdict) && record != null) {

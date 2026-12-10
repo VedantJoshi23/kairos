@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -34,7 +35,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,8 +70,6 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmTriggerMode
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ArrivalPolicy
 import io.github.vedantjoshi23.kairos.feature.trip.domain.BundledTone
-import io.github.vedantjoshi23.kairos.feature.trip.domain.ToneRef
-import io.github.vedantjoshi23.kairos.feature.trip.domain.TonePolicy
 import io.github.vedantjoshi23.kairos.feature.trip.domain.DistanceFormat
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ModeHints
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Preflight
@@ -80,6 +78,8 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightInput
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightItem
 import io.github.vedantjoshi23.kairos.feature.trip.domain.RadiusPolicy
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Severity
+import io.github.vedantjoshi23.kairos.feature.trip.domain.TonePolicy
+import io.github.vedantjoshi23.kairos.feature.trip.domain.ToneRef
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 import java.util.Locale
 import kotlin.math.abs
@@ -213,7 +213,10 @@ fun ArmTripSheet(
             }
 
             Text("How are you travelling?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-            ModePicker(mode = mode, onSelect = { mode = it; onModeChange(it) })
+            ModePicker(mode = mode, onSelect = {
+                mode = it
+                onModeChange(it)
+            })
             val current = mode
             if (current == null) {
                 Text(
@@ -571,11 +574,20 @@ private object LogScale {
     /** Every value the slider can land on, smallest first. */
     val SNAPS: List<Double> = buildList {
         var m = RadiusPolicy.MIN_M
-        while (m < 1_000.0) { add(m); m += 100.0 }
+        while (m < 1_000.0) {
+            add(m)
+            m += 100.0
+        }
         m = 1_000.0
-        while (m <= 10_000.0) { add(m); m += 500.0 }
+        while (m <= 10_000.0) {
+            add(m)
+            m += 500.0
+        }
         m = 11_000.0
-        while (m <= RadiusPolicy.MAX_M) { add(m); m += 1_000.0 }
+        while (m <= RadiusPolicy.MAX_M) {
+            add(m)
+            m += 1_000.0
+        }
     }
 
     fun position(meters: Double): Float =

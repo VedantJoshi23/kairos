@@ -36,13 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
-import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmActivity
-import io.github.vedantjoshi23.kairos.feature.trip.platform.TripAlarmDefaults
-import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
-import io.github.vedantjoshi23.kairos.feature.trip.ui.DefaultToneDialog
-import io.github.vedantjoshi23.kairos.feature.trip.ui.DefaultVibrationDialog
-import io.github.vedantjoshi23.kairos.rememberAlarmToneServices
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import io.github.vedantjoshi23.kairos.CrashGuard
@@ -51,6 +44,13 @@ import io.github.vedantjoshi23.kairos.core.designsystem.ThemeMode
 import io.github.vedantjoshi23.kairos.core.designsystem.systemAnimationsOff
 import io.github.vedantjoshi23.kairos.feature.location.api.ConsentKind
 import io.github.vedantjoshi23.kairos.feature.map.ui.SkinNames
+import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
+import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
+import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmActivity
+import io.github.vedantjoshi23.kairos.feature.trip.platform.TripAlarmDefaults
+import io.github.vedantjoshi23.kairos.feature.trip.ui.DefaultToneDialog
+import io.github.vedantjoshi23.kairos.feature.trip.ui.DefaultVibrationDialog
+import io.github.vedantjoshi23.kairos.rememberAlarmToneServices
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -170,8 +170,12 @@ internal fun SettingsScreen(deps: SettingsDeps, onBack: () -> Unit, onNavigate: 
             headline = "Location consent",
             supporting = if (inForce && tripActive) listOfNotNull(consentText, "End your trip to withdraw").joinToString("\n") else consentText,
             leading = KairosIcons.MyLocation,
-            trailing = if (!inForce) null else slot {
-                TextButton(onClick = { confirmWithdraw = true }, enabled = !tripActive) { Text("Withdraw") }
+            trailing = if (!inForce) {
+                null
+            } else {
+                slot {
+                    TextButton(onClick = { confirmWithdraw = true }, enabled = !tripActive) { Text("Withdraw") }
+                }
             },
         )
         SettingRow(

@@ -69,7 +69,11 @@ internal object SafetyDevice {
     fun defaultAlarmToneMs(): Int? {
         val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: return null
         val player = runCatching { MediaPlayer.create(context, uri) }.getOrNull() ?: return null
-        return try { player.duration.takeIf { it > 0 } } finally { player.release() }
+        return try {
+            player.duration.takeIf { it > 0 }
+        } finally {
+            player.release()
+        }
     }
 
     /** Long enough to pass the end of the alarm tone at least once, capped for CI time. */
@@ -155,17 +159,50 @@ internal class CeRecordingContext(base: Context) : ContextWrapper(base) {
     override fun isDeviceProtectedStorage(): Boolean = false
     override fun createDeviceProtectedStorageContext(): Context = DeviceProtectedView(baseContext.createDeviceProtectedStorageContext(), this)
 
-    override fun getFilesDir(): File { ce("getFilesDir"); return super.getFilesDir() }
-    override fun getCacheDir(): File { ce("getCacheDir"); return super.getCacheDir() }
-    override fun getCodeCacheDir(): File { ce("getCodeCacheDir"); return super.getCodeCacheDir() }
-    override fun getDataDir(): File { ce("getDataDir"); return super.getDataDir() }
-    override fun getNoBackupFilesDir(): File { ce("getNoBackupFilesDir"); return super.getNoBackupFilesDir() }
-    override fun getDatabasePath(name: String?): File { ce("getDatabasePath"); return super.getDatabasePath(name) }
-    override fun getDir(name: String?, mode: Int): File { ce("getDir"); return super.getDir(name, mode) }
-    override fun getFileStreamPath(name: String?): File { ce("getFileStreamPath"); return super.getFileStreamPath(name) }
-    override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences { ce("getSharedPreferences"); return super.getSharedPreferences(name, mode) }
-    override fun openFileInput(name: String?): FileInputStream { ce("openFileInput"); return super.openFileInput(name) }
-    override fun openFileOutput(name: String?, mode: Int): FileOutputStream { ce("openFileOutput"); return super.openFileOutput(name, mode) }
+    override fun getFilesDir(): File {
+        ce("getFilesDir")
+        return super.getFilesDir()
+    }
+    override fun getCacheDir(): File {
+        ce("getCacheDir")
+        return super.getCacheDir()
+    }
+    override fun getCodeCacheDir(): File {
+        ce("getCodeCacheDir")
+        return super.getCodeCacheDir()
+    }
+    override fun getDataDir(): File {
+        ce("getDataDir")
+        return super.getDataDir()
+    }
+    override fun getNoBackupFilesDir(): File {
+        ce("getNoBackupFilesDir")
+        return super.getNoBackupFilesDir()
+    }
+    override fun getDatabasePath(name: String?): File {
+        ce("getDatabasePath")
+        return super.getDatabasePath(name)
+    }
+    override fun getDir(name: String?, mode: Int): File {
+        ce("getDir")
+        return super.getDir(name, mode)
+    }
+    override fun getFileStreamPath(name: String?): File {
+        ce("getFileStreamPath")
+        return super.getFileStreamPath(name)
+    }
+    override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences {
+        ce("getSharedPreferences")
+        return super.getSharedPreferences(name, mode)
+    }
+    override fun openFileInput(name: String?): FileInputStream {
+        ce("openFileInput")
+        return super.openFileInput(name)
+    }
+    override fun openFileOutput(name: String?, mode: Int): FileOutputStream {
+        ce("openFileOutput")
+        return super.openFileOutput(name, mode)
+    }
 }
 
 private class DeviceProtectedView(dp: Context, private val ceOwner: Context) : ContextWrapper(dp) {

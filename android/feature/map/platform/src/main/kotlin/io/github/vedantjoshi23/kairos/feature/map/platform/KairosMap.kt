@@ -139,7 +139,10 @@ fun KairosMap(
             map.uiSettings.isLogoEnabled = false
             map.uiSettings.isCompassEnabled = false
             map.cameraPosition = CameraPosition.Builder().target(LatLng(22.0, 79.0)).zoom(4.0).build()
-            map.addOnMapLongClickListener { p -> currentLongPress.value(p.latitude, p.longitude); true }
+            map.addOnMapLongClickListener { p ->
+                currentLongPress.value(p.latitude, p.longitude)
+                true
+            }
             map.addOnCameraIdleListener { map.style?.let { s -> drawGrid(map, s, currentGrid.value) } }
             map.addOnCameraMoveListener { currentBearing.value(map.cameraPosition.bearing.toFloat()) }
             map.addOnCameraMoveStartedListener { reason ->
@@ -187,9 +190,13 @@ fun KairosMap(
             previousTilted.value = tilted
             val cam = map.cameraPosition
             val target = CameraPosition.Builder(cam)
-            if (tilted && toggled) target.tilt(TILT_3D)
-            else if (!tilted) target.tilt(0.0)
-            else return@getMapAsync
+            if (tilted && toggled) {
+                target.tilt(TILT_3D)
+            } else if (!tilted) {
+                target.tilt(0.0)
+            } else {
+                return@getMapAsync
+            }
             move(map, CameraUpdateFactory.newCameraPosition(target.build()), animate, 500)
         }
     }

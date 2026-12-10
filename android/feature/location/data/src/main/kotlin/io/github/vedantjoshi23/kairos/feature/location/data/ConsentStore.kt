@@ -29,8 +29,10 @@ data class ConsentRecordEntity(
 @Dao
 interface ConsentDao {
     @Insert suspend fun insert(record: ConsentRecordEntity)
+
     @Query("SELECT * FROM consent_record WHERE kind = :kind ORDER BY shownAtMs DESC, id DESC LIMIT 1")
     suspend fun latest(kind: String): ConsentRecordEntity?
+
     @Query("UPDATE consent_record SET withdrawnAtMs = :at WHERE kind = :kind AND withdrawnAtMs IS NULL")
     suspend fun withdraw(kind: String, at: Long)
 }

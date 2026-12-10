@@ -201,8 +201,12 @@ class ArmAnywayTest {
         val radius = oneStop(TravelMode.RAIL, 10_000.0, AlarmTriggerMode.RADIUS)
         assertTrue(radius.bootRecord(null).alarmTriggerModes.isEmpty())
         val (s, _) = TripSession.start(
-            trip, Destination(at(10.0), "Station"), TravelMode.RAIL,
-            listOf(a to 10_000.0, AlarmId("b") to 2_000.0), 0, triggerModes = mapOf(a to AlarmTriggerMode.ARRIVAL),
+            trip,
+            Destination(at(10.0), "Station"),
+            TravelMode.RAIL,
+            listOf(a to 10_000.0, AlarmId("b") to 2_000.0),
+            0,
+            triggerModes = mapOf(a to AlarmTriggerMode.ARRIVAL),
         )
         val record = s.bootRecord(null)
         assertEquals(listOf("ARMED", "ARMED"), record.alarmStates)
@@ -240,8 +244,10 @@ class ArmAnywayTest {
     @Test
     fun alarmsAddedMidTripCarryTheirTriggerMode() {
         val s = TripSession.start(
-            trip, TravelMode.RAIL,
-            listOf(StopPlan(StopId("A"), "A", at(10.0), listOf(AlarmPlan(AlarmId("A0"), 1_000.0)))), 0,
+            trip,
+            TravelMode.RAIL,
+            listOf(StopPlan(StopId("A"), "A", at(10.0), listOf(AlarmPlan(AlarmId("A0"), 1_000.0)))),
+            0,
         ).first
         s.addAlarm(AlarmId("first"), 10_000.0, triggerMode = AlarmTriggerMode.ARRIVAL)
         s.addAlarm(StopId("A"), AlarmId("perStop"), 8_000.0, AlarmContent(), 10, AlarmTriggerMode.ARRIVAL)

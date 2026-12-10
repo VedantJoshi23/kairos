@@ -240,7 +240,11 @@ class AlarmContentTest {
     @Test fun theBootRecordNeverHoldsAlarmText() {
         val wake = AlarmId("wake")
         val (s, _) = TripSession.start(
-            trip, dest, TravelMode.WALK, listOf(wake to 2_000.0), 0,
+            trip,
+            dest,
+            TravelMode.WALK,
+            listOf(wake to 2_000.0),
+            0,
             mapOf(wake to AlarmContent.of("Secret name", "Secret note", null, VibrationPatternId.DEFAULT)),
         )
         val record = s.bootRecord(null).toString()

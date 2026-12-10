@@ -186,7 +186,10 @@ class TripSessionTest {
         val s = startTwoAlarms(TravelMode.WALK)
         s.onFix(fix(30.0, 0))
         var t = 0L
-        while (t < TripSession.STALE_AFTER_MS) { t += 60_000; s.onFix(fix(30.0, t)) } // not moving closer
+        while (t < TripSession.STALE_AFTER_MS) {
+            t += 60_000
+            s.onFix(fix(30.0, t))
+        } // not moving closer
         val effects = s.onTick(t)
         assertTrue(Alert(AlertKind.STALE_TRIP_PROMPT, trip) in effects.raised())
         assertFalse(s.ended)

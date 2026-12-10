@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -98,8 +97,12 @@ internal fun CreditsScreen(onBack: () -> Unit) {
             SettingRow(
                 headline = credit.text,
                 trailing = if (url == null) null else slot { Icon(KairosIcons.OpenInNew, contentDescription = null) },
-                modifier = if (url == null) Modifier else Modifier.clickable(onClickLabel = "Open link") {
-                    if (!openUrl(context, url)) scope.launch { snackbar.showSnackbar("No app can open this link") }
+                modifier = if (url == null) {
+                    Modifier
+                } else {
+                    Modifier.clickable(onClickLabel = "Open link") {
+                        if (!openUrl(context, url)) scope.launch { snackbar.showSnackbar("No app can open this link") }
+                    }
                 },
             )
         }

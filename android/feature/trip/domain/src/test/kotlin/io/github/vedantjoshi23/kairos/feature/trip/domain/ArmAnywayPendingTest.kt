@@ -41,8 +41,13 @@ class ArmAnywayPendingTest {
 
     private fun armAnyway(radiusM: Double, mode: TravelMode = TravelMode.RAIL, withClock: Boolean = true) =
         TripSession.start(
-            trip, Destination(at(stopKm), "Station"), mode, listOf(a to radiusM), now,
-            triggerModes = mapOf(a to AlarmTriggerMode.PENDING_ARRIVAL), clock = if (withClock) clock else null,
+            trip,
+            Destination(at(stopKm), "Station"),
+            mode,
+            listOf(a to radiusM),
+            now,
+            triggerModes = mapOf(a to AlarmTriggerMode.PENDING_ARRIVAL),
+            clock = if (withClock) clock else null,
         ).first
 
     private fun TripSession.mode() = alarms.single().triggerMode
@@ -219,7 +224,11 @@ class ArmAnywayPendingTest {
     @Test
     fun alarmsArmedAnywayMidTripTimeOutFromTheirOwnArming() {
         val s = TripSession.start(
-            trip, TravelMode.RAIL, listOf(StopPlan(StopId("A"), "A", at(stopKm), listOf(AlarmPlan(AlarmId("A0"), 1_000.0)))), 0, clock,
+            trip,
+            TravelMode.RAIL,
+            listOf(StopPlan(StopId("A"), "A", at(stopKm), listOf(AlarmPlan(AlarmId("A0"), 1_000.0)))),
+            0,
+            clock,
         ).first
         now = 50_000
         s.addStop(StopPlan(StopId("B"), "B", at(1.0), listOf(AlarmPlan(AlarmId("B0"), 5_000.0, triggerMode = AlarmTriggerMode.PENDING_ARRIVAL))), now)

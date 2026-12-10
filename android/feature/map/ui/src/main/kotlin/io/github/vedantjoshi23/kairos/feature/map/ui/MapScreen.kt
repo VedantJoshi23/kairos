@@ -198,23 +198,23 @@ fun MapScreen(
                 Spacer(Modifier.weight(1f))
                 // Hidden while the picker is open, so locate-me never leaves the thumb zone (P1-6).
                 AnimatedVisibility(visible = !pickerOpen, enter = fadeIn(tween(motionMs(150))), exit = fadeOut(tween(motionMs(150)))) {
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (selected?.is3D == true) {
-                        ChromeSurface(
-                            onClick = {
-                                onFlatChange(!flat)
-                                if (flat) onCameraRequest(CameraRequest.ZoomAtLeast(ZOOM_3D))
-                            },
-                            modifier = Modifier.size(48.dp).semantics { contentDescription = if (flat) "Switch to 3D view" else "Switch to flat 2D view" },
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Icon(if (flat) KairosIcons.Map else KairosIcons.ViewInAr, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
-                                Text(if (flat) "2D" else "3D", fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (selected?.is3D == true) {
+                            ChromeSurface(
+                                onClick = {
+                                    onFlatChange(!flat)
+                                    if (flat) onCameraRequest(CameraRequest.ZoomAtLeast(ZOOM_3D))
+                                },
+                                modifier = Modifier.size(48.dp).semantics { contentDescription = if (flat) "Switch to 3D view" else "Switch to flat 2D view" },
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                    Icon(if (flat) KairosIcons.Map else KairosIcons.ViewInAr, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface)
+                                    Text(if (flat) "2D" else "3D", fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                                }
                             }
                         }
+                        LocateFab(locate, onLocateMe)
                     }
-                    LocateFab(locate, onLocateMe)
-                }
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -263,15 +263,25 @@ private fun SkinPill(skins: List<SkinMeta>, selected: SkinMeta?, onOpen: () -> U
                 Orientation.Horizontal,
                 onDragStarted = { drag = 0f },
                 onDragStopped = { velocity ->
-                    if (drag < -threshold || velocity < -600f) step(1) else if (drag > threshold || velocity > 600f) step(-1)
+                    if (drag < -threshold || velocity < -600f) {
+                        step(1)
+                    } else if (drag > threshold || velocity > 600f) {
+                        step(-1)
+                    }
                     drag = 0f
                 },
             )
             .semantics {
                 contentDescription = "Map style: $name. Double-tap to open map styles."
                 customActions = listOf(
-                    CustomAccessibilityAction("Next map style") { step(1); true },
-                    CustomAccessibilityAction("Previous map style") { step(-1); true },
+                    CustomAccessibilityAction("Next map style") {
+                        step(1)
+                        true
+                    },
+                    CustomAccessibilityAction("Previous map style") {
+                        step(-1)
+                        true
+                    },
                 )
             },
     ) {

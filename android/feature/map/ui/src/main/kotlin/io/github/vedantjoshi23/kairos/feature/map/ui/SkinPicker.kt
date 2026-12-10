@@ -124,7 +124,10 @@ private fun DrawScope.drawSwatch(skin: SkinMeta) {
             drawOval(hex("#1F3A4D"), topLeft = Offset(-0.15f * w, 0.55f * h), size = Size(0.5f * w, 0.6f * h))
             val road = hex("#7A5C3A")
             listOf(2f to 0.25f, 1.5f to 0.5f, 1f to 0.75f).forEach { (width, y) ->
-                val p = Path().apply { moveTo(0f, y * h); cubicTo(0.3f * w, (y - 0.2f) * h, 0.6f * w, (y + 0.15f) * h, w, (y - 0.1f) * h) }
+                val p = Path().apply {
+                    moveTo(0f, y * h)
+                    cubicTo(0.3f * w, (y - 0.2f) * h, 0.6f * w, (y + 0.15f) * h, w, (y - 0.1f) * h)
+                }
                 drawPath(p, road, style = Stroke(width.dp.toPx()))
             }
         }
@@ -134,7 +137,10 @@ private fun DrawScope.drawSwatch(skin: SkinMeta) {
             listOf(0.12f to 0.55f, 0.32f to 0.35f, 0.5f to 0.5f, 0.66f to 0.25f, 0.8f to 0.45f).forEach { (x, top) ->
                 isoBox(x * w, top * h, 0.12f * w, (0.85f - top) * h, cyan, null)
             }
-            val road = Path().apply { moveTo(0f, 0.9f * h); lineTo(w, 0.7f * h) }
+            val road = Path().apply {
+                moveTo(0f, 0.9f * h)
+                lineTo(w, 0.7f * h)
+            }
             drawPath(road, hex("#FF3EA5"), style = Stroke(2.dp.toPx()))
         }
         "cube-3d" -> {
@@ -149,10 +155,19 @@ private fun DrawScope.drawSwatch(skin: SkinMeta) {
             val line = hex("#3B3B30").copy(alpha = 0.2f)
             val step = 12.dp.toPx()
             var x = step
-            while (x < w) { drawLine(line, Offset(x, 0f), Offset(x, h), 1f); x += step }
+            while (x < w) {
+                drawLine(line, Offset(x, 0f), Offset(x, h), 1f)
+                x += step
+            }
             var y = step
-            while (y < h) { drawLine(line, Offset(0f, y), Offset(w, y), 1f); y += step }
-            val road = Path().apply { moveTo(0f, 0.7f * h); cubicTo(0.35f * w, 0.4f * h, 0.65f * w, 0.8f * h, w, 0.35f * h) }
+            while (y < h) {
+                drawLine(line, Offset(0f, y), Offset(w, y), 1f)
+                y += step
+            }
+            val road = Path().apply {
+                moveTo(0f, 0.7f * h)
+                cubicTo(0.35f * w, 0.4f * h, 0.65f * w, 0.8f * h, w, 0.35f * h)
+            }
             drawPath(road, hex("#C2A23A"), style = Stroke(2.dp.toPx()))
         }
         else -> drawRect(hex(skin.land))
@@ -162,9 +177,27 @@ private fun DrawScope.drawSwatch(skin: SkinMeta) {
 /** An isometric box: outlined only when [top] is null, otherwise filled with a lighter top face. */
 private fun DrawScope.isoBox(x: Float, y: Float, width: Float, height: Float, side: Color, top: Color?) {
     val d = width * 0.35f
-    val front = Path().apply { moveTo(x, y + d); lineTo(x + width, y + d); lineTo(x + width, y + d + height); lineTo(x, y + d + height); close() }
-    val lid = Path().apply { moveTo(x, y + d); lineTo(x + d, y); lineTo(x + width + d, y); lineTo(x + width, y + d); close() }
-    val right = Path().apply { moveTo(x + width, y + d); lineTo(x + width + d, y); lineTo(x + width + d, y + height); lineTo(x + width, y + d + height); close() }
+    val front = Path().apply {
+        moveTo(x, y + d)
+        lineTo(x + width, y + d)
+        lineTo(x + width, y + d + height)
+        lineTo(x, y + d + height)
+        close()
+    }
+    val lid = Path().apply {
+        moveTo(x, y + d)
+        lineTo(x + d, y)
+        lineTo(x + width + d, y)
+        lineTo(x + width, y + d)
+        close()
+    }
+    val right = Path().apply {
+        moveTo(x + width, y + d)
+        lineTo(x + width + d, y)
+        lineTo(x + width + d, y + height)
+        lineTo(x + width, y + d + height)
+        close()
+    }
     if (top == null) {
         listOf(front, lid, right).forEach { drawPath(it, side, style = Stroke(1.dp.toPx())) }
     } else {

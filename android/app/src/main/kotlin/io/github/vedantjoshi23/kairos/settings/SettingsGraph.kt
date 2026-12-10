@@ -219,11 +219,15 @@ internal fun SettingRow(
         supportingContent = supportingSlot,
         leadingContent = leadingSlot,
         trailingContent = trailing,
-        colors = if (enabled) ListItemDefaults.colors() else ListItemDefaults.colors(
-            headlineColor = disabled,
-            supportingColor = disabled,
-            leadingIconColor = disabled,
-        ),
+        colors = if (enabled) {
+            ListItemDefaults.colors()
+        } else {
+            ListItemDefaults.colors(
+                headlineColor = disabled,
+                supportingColor = disabled,
+                leadingIconColor = disabled,
+            )
+        },
         modifier = modifier.heightIn(min = 56.dp),
     )
 }

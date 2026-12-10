@@ -15,7 +15,12 @@ enum class TravelMode(val arrivalDefaultM: Double, val maxSpeedMps: Double) {
 data class Destination(val position: LatLng, val label: String)
 
 /** A snoozed or fired-but-undismissed alarm is still active (DOM-TRIP Invariant 12). */
-enum class AlarmState { ARMED, SNOOZED, FIRED, DISMISSED;
+enum class AlarmState {
+    ARMED,
+    SNOOZED,
+    FIRED,
+    DISMISSED,
+    ;
 
     val isActive: Boolean get() = this != DISMISSED
 }
@@ -82,9 +87,15 @@ data class Alert(val kind: AlertKind, val tripId: TripId, val alarmId: AlarmId? 
     var stopId: StopId? = null
         private set
 
-    fun withRing(ring: AlarmRing?): Alert = copy().also { it.ring = ring; it.stopId = stopId }
+    fun withRing(ring: AlarmRing?): Alert = copy().also {
+        it.ring = ring
+        it.stopId = stopId
+    }
 
-    fun atStop(stopId: StopId?): Alert = copy().also { it.ring = ring; it.stopId = stopId }
+    fun atStop(stopId: StopId?): Alert = copy().also {
+        it.ring = ring
+        it.stopId = stopId
+    }
 }
 
 /**

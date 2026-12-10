@@ -117,7 +117,10 @@ class AlarmActivity : ComponentActivity() {
                     onDismiss = { send(TripService.ACTION_DISMISS, current.alarmId) },
                     onSnooze = { send(TripService.ACTION_SNOOZE, current.alarmId) },
                     onAck = { ack(current.kind) },
-                    onResume = { InterruptedNotifier.clear(this@AlarmActivity); openApp() },
+                    onResume = {
+                        InterruptedNotifier.clear(this@AlarmActivity)
+                        openApp()
+                    },
                     onEndTrip = { endTrip(current.kind) },
                 )
             }
@@ -317,31 +320,61 @@ private fun AlarmScreen(
                         when (kind) {
                             AlertKind.ARRIVAL -> {
                                 AlarmButton(
-                                    text = "Dismiss", icon = KairosIcons.AlarmOff, description = "Dismiss arrival alarm",
-                                    container = Brand.Amber, content = Brand.Ink, minHeight = 64.dp, onClick = guarded(onDismiss),
+                                    text = "Dismiss",
+                                    icon = KairosIcons.AlarmOff,
+                                    description = "Dismiss arrival alarm",
+                                    container = Brand.Amber,
+                                    content = Brand.Ink,
+                                    minHeight = 64.dp,
+                                    onClick = guarded(onDismiss),
                                 )
                                 AlarmButton(
-                                    text = "Snooze 2 min", icon = KairosIcons.Snooze, description = "Snooze arrival alarm for 2 minutes",
-                                    container = Brand.AlarmTonal, content = Brand.AlarmOn, minHeight = 72.dp, onClick = guarded(onSnooze),
+                                    text = "Snooze 2 min",
+                                    icon = KairosIcons.Snooze,
+                                    description = "Snooze arrival alarm for 2 minutes",
+                                    container = Brand.AlarmTonal,
+                                    content = Brand.AlarmOn,
+                                    minHeight = 72.dp,
+                                    onClick = guarded(onSnooze),
                                 )
                             }
                             AlertKind.LOCATION_LOST -> AlarmButton(
-                                text = "I'm awake", icon = null, description = null,
-                                container = Brand.Coral, content = Brand.OnCoral, minHeight = 72.dp, onClick = guarded(onAck),
+                                text = "I'm awake",
+                                icon = null,
+                                description = null,
+                                container = Brand.Coral,
+                                content = Brand.OnCoral,
+                                minHeight = 72.dp,
+                                onClick = guarded(onAck),
                             )
                             AlertKind.TRIP_INTERRUPTED -> AlarmButton(
-                                text = if (unlocked) "Open Kairos to resume" else "Unlock to resume", icon = null, description = null,
-                                container = Brand.Coral, content = Brand.OnCoral, minHeight = 72.dp, onClick = guarded(onResume),
+                                text = if (unlocked) "Open Kairos to resume" else "Unlock to resume",
+                                icon = null,
+                                description = null,
+                                container = Brand.Coral,
+                                content = Brand.OnCoral,
+                                minHeight = 72.dp,
+                                onClick = guarded(onResume),
                             )
                             AlertKind.STALE_TRIP_PROMPT -> {
                                 AlarmButton(
-                                    text = "End trip", icon = null, description = null,
-                                    container = Color.Transparent, content = Brand.AlarmOn, minHeight = 64.dp,
-                                    outlined = true, onClick = guarded(onEndTrip),
+                                    text = "End trip",
+                                    icon = null,
+                                    description = null,
+                                    container = Color.Transparent,
+                                    content = Brand.AlarmOn,
+                                    minHeight = 64.dp,
+                                    outlined = true,
+                                    onClick = guarded(onEndTrip),
                                 )
                                 AlarmButton(
-                                    text = "Keep trip", icon = null, description = null,
-                                    container = Brand.TealLight, content = Brand.Ink, minHeight = 72.dp, onClick = guarded(onAck),
+                                    text = "Keep trip",
+                                    icon = null,
+                                    description = null,
+                                    container = Brand.TealLight,
+                                    content = Brand.Ink,
+                                    minHeight = 72.dp,
+                                    onClick = guarded(onAck),
                                 )
                             }
                         }

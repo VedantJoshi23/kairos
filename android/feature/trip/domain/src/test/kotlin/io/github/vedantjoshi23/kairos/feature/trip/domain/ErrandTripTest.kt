@@ -49,8 +49,12 @@ class ErrandTripTest {
     /** A stand-in AlertPort: what is ringing right now, by identity, as the phone adapter keys it. */
     private class RingingPort : AlertPort {
         val ringing = LinkedHashSet<Alert>()
-        override fun raise(alert: Alert) { ringing += alert }
-        override fun clear(alert: Alert) { ringing -= alert }
+        override fun raise(alert: Alert) {
+            ringing += alert
+        }
+        override fun clear(alert: Alert) {
+            ringing -= alert
+        }
         fun play(effects: List<TripEffect>) = effects.forEach {
             when (it) {
                 is TripEffect.Raise -> raise(it.alert)
@@ -498,7 +502,9 @@ class ErrandTripTest {
     fun theBootRecordNamesArmedStopsButHoldsNoNotesItemsOrAlarmNames() {
         val plan = (1..7).map { i ->
             StopPlan(
-                StopId("S$i"), "Shop $i", at(i * 3.0),
+                StopId("S$i"),
+                "Shop $i",
+                at(i * 3.0),
                 listOf(AlarmPlan(AlarmId("a$i"), 300.0, AlarmContent.of("SECRET-ALARM-$i", "SECRET-DESC-$i", null, VibrationPatternId.DEFAULT))),
                 note = "SECRET-NOTE-$i",
                 items = listOf(ChecklistItem(ItemId("i$i"), "SECRET-ITEM-$i")),
@@ -532,9 +538,14 @@ class ErrandTripTest {
     fun restoreBringsBackStopsTicksAndSnoozesAsFired() {
         val stops = listOf(
             Stop(
-                StopId("A"), "A", at(0.0),
+                StopId("A"),
+                "A",
+                at(0.0),
                 listOf(Alarm(AlarmId("A0"), 300.0, AlarmState.SNOOZED, snoozeUntilElapsedMs = 9)),
-                note = "n", items = listOf(ChecklistItem(ItemId("x"), "x", checked = true)), state = StopState.ARRIVED, arrivedAtElapsedMs = -5,
+                note = "n",
+                items = listOf(ChecklistItem(ItemId("x"), "x", checked = true)),
+                state = StopState.ARRIVED,
+                arrivedAtElapsedMs = -5,
             ),
             Stop(StopId("B"), "B", at(2.0), listOf(Alarm(AlarmId("B0"), 300.0))),
             Stop(StopId("C"), "C", at(4.0), listOf(Alarm(AlarmId("C0"), 300.0, AlarmState.DISMISSED)), state = StopState.REMOVED),
@@ -572,8 +583,12 @@ class ErrandTripTest {
     @Test
     fun stopTextIsNormalised() {
         val plan = StopPlan(
-            StopId("A"), "  " + "n".repeat(70) + "  ", at(0.0), listOf(AlarmPlan(AlarmId("a"), 300.0)),
-            note = " " + "x".repeat(600), items = listOf(ChecklistItem(ItemId("i"), "y".repeat(90))),
+            StopId("A"),
+            "  " + "n".repeat(70) + "  ",
+            at(0.0),
+            listOf(AlarmPlan(AlarmId("a"), 300.0)),
+            note = " " + "x".repeat(600),
+            items = listOf(ChecklistItem(ItemId("i"), "y".repeat(90))),
         )
         val unnamed = StopPlan(StopId("B"), null, at(1.0), listOf(AlarmPlan(AlarmId("b"), 300.0)), note = "   ")
         val s = TripSession.start(trip, TravelMode.WALK, listOf(plan, unnamed), 0).first
