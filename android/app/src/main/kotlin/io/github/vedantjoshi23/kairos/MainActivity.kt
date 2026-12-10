@@ -514,10 +514,10 @@ class MainActivity : ComponentActivity() {
                     ),
                     initialMode = commuteMode,
                     onModeChange = chooseMode,
-                    onStart = { mode, radii, contents ->
+                    onStart = { mode, radii, contents, triggerModes ->
                         withLocation {
                             val failure = startTripService(
-                                TripService.startIntent(ctx, dest.lat, dest.lon, PIN_LABEL, mode.name, radii.toDoubleArray(), contents),
+                                TripService.startIntent(ctx, dest.lat, dest.lon, PIN_LABEL, mode.name, radii.toDoubleArray(), contents, triggerModes),
                             )
                             if (failure == null) {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)

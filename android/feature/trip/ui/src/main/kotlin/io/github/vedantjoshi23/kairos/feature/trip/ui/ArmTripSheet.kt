@@ -67,6 +67,7 @@ import io.github.vedantjoshi23.kairos.core.designsystem.LocalReducedMotion
 import io.github.vedantjoshi23.kairos.core.designsystem.tabular
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmContent
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
+import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmTriggerMode
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ArrivalPolicy
 import io.github.vedantjoshi23.kairos.feature.trip.domain.BundledTone
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ToneRef
@@ -101,15 +102,17 @@ data class ArmContext(
 /** One alarm being set up; the id keeps each card's state stable when another is removed. */
 private data class AlarmDraft(val id: Int, val meters: Double, val content: AlarmContentDraft = AlarmContentDraft())
 
-/** R4: the radii already inside, and the largest of them for the dialog title. */
-private data class InsideAsk(val radiiM: List<Double>, val withinM: Double, val mode: TravelMode)
+/** R4: the radii already inside, the largest of them for the dialog title, and the distance it was asked at. */
+private data class InsideAsk(val radiiM: List<Double>, val withinM: Double, val mode: TravelMode, val distanceM: Double)
 
 /**
  * J3 steps 1-6: the radius is required (0.2-50 km) with a trip-scaled suggestion; the
  * travel mode is chosen (R22): preselected with the remembered [initialMode], still editable,
  * and required when nothing was ever chosen (no hidden default); a change goes to
  * [onModeChange], which remembers it (FEAT-COMMUTE-MODE §3). Pre-flight runs on every start (R26); arming inside a
- * radius asks first (R4). Looks per UX-BRIEF §3.5; the behaviour above is unchanged.
+ * radius asks first (R4): "Arm anyway" arms each alarm already inside as an ARRIVAL alarm, which
+ * rings at the arrival distance the dialog shows (DIV-009); every other alarm is a RADIUS alarm.
+ * [onStart]'s trigger modes line up with its radii. Looks per UX-BRIEF §3.5.
  *
  * Meant to fill an expanded bottom sheet: the body scrolls and the Start bar stays put.
  * [onBack] is the header back button; when null it falls back to [onCancel].
@@ -121,7 +124,7 @@ fun ArmTripSheet(
     context: ArmContext,
     initialMode: TravelMode?,
     onModeChange: (TravelMode) -> Unit,
-    onStart: (mode: TravelMode, radiiM: List<Double>, contents: List<AlarmContent>) -> Unit,
+    onStart: (mode: TravelMode, radiiM: List<Double>, contents: List<AlarmContent>, triggerModes: List<AlarmTriggerMode>) -> Unit,
     onFix: (PreflightItem) -> Unit,
     onCancel: () -> Unit,
     onBack: (() -> Unit)? = null,
@@ -144,10 +147,10 @@ fun ArmTripSheet(
 
     // Haptics per §1.8: Confirm on a successful start, Reject on a blocked pre-flight.
     // Compose 1.7 has neither type, so both use LongPress.
-    fun start(radii: List<Double>) {
+    fun start(radii: List<Double>, triggerModes: List<AlarmTriggerMode> = radii.map { AlarmTriggerMode.RADIUS }) {
         val chosen = mode ?: return // R22: never armed without a chosen mode
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        onStart(chosen, radii, alarms.map { it.content.toContent(context.alarmDefaults.vibration) })
+        onStart(chosen, radii, alarms.map { it.content.toContent(context.alarmDefaults.vibration) }, triggerModes)
     }
 
     /** R26 with R28: names of alarms whose resolved tone can't be opened now (a warning, never a block). */
@@ -177,8 +180,9 @@ fun ArmTripSheet(
             return
         }
         findings = result
-        val inside = context.tripDistanceM?.let { ArrivalPolicy.radiiAlreadyInside(it, radii) }.orEmpty()
-        if (inside.isNotEmpty()) insideAsk = InsideAsk(radii, inside.max(), chosen) else start(radii)
+        val distance = context.tripDistanceM
+        val inside = distance?.let { ArrivalPolicy.radiiAlreadyInside(it, radii) }.orEmpty()
+        if (distance != null && inside.isNotEmpty()) insideAsk = InsideAsk(radii, inside.max(), chosen, distance) else start(radii)
     }
 
     LaunchedEffect(findings) {
@@ -382,7 +386,13 @@ fun ArmTripSheet(
                         "${DistanceFormat.radius(ArrivalPolicy.forRadii(ask.mode, ask.radiiM))} away.",
                 )
             },
-            confirmButton = { TextButton(onClick = { insideAsk = null; start(ask.radiiM) }) { Text("Arm anyway") } },
+            confirmButton = {
+                TextButton(onClick = {
+                    insideAsk = null
+                    // R4: the alarms already inside ring at the arrival distance shown above (DIV-009).
+                    start(ask.radiiM, ArrivalPolicy.triggerModesForArmAnyway(ask.distanceM, ask.radiiM))
+                }) { Text("Arm anyway") }
+            },
             dismissButton = { TextButton(onClick = { insideAsk = null }) { Text("Change distance") } },
         )
     }

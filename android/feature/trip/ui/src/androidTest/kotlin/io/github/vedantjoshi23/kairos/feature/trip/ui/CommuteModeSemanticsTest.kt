@@ -148,7 +148,7 @@ class CommuteModeSemanticsTest {
     @Test
     fun armFormPreselectsTheRememberedModeAndShowsItsHints() {
         val changes = mutableListOf<TravelMode>()
-        show { ArmTripSheet("Dropped pin", armContext(), initialMode = TravelMode.ROAD, onModeChange = { changes += it }, onStart = { _, _, _ -> }, onFix = {}, onCancel = {}) }
+        show { ArmTripSheet("Dropped pin", armContext(), initialMode = TravelMode.ROAD, onModeChange = { changes += it }, onStart = { _, _, _, _ -> }, onFix = {}, onCancel = {}) }
         rule.onNode(hasText("Road") and isSelectable()).assertIsSelected()
         rule.onNode(hasText("Rail") and isSelectable()).assertIsNotSelected()
         rule.onNodeWithText("Counts as arrived within 500 m on rail and road, because stops are rarely at the exact pin.").assertExists()
@@ -171,7 +171,7 @@ class CommuteModeSemanticsTest {
     fun armFormHasNoHiddenDefaultBeforeTheFirstChoice() {
         var started: TravelMode? = null
         val changes = mutableListOf<TravelMode>()
-        show { ArmTripSheet("Dropped pin", armContext(), initialMode = null, onModeChange = { changes += it }, onStart = { m, _, _ -> started = m }, onFix = {}, onCancel = {}) }
+        show { ArmTripSheet("Dropped pin", armContext(), initialMode = null, onModeChange = { changes += it }, onStart = { m, _, _, _ -> started = m }, onFix = {}, onCancel = {}) }
         labels.forEach { rule.onNode(hasText(it) and isSelectable()).assertIsNotSelected() }
         rule.onAllNodesWithText("Counts as arrived", substring = true).assertCountEquals(0)
         rule.onNodeWithText("Start trip").assertIsNotEnabled()
@@ -186,7 +186,7 @@ class CommuteModeSemanticsTest {
     fun armFormAtDoubleFontStillOffersEveryModeAt48dp() {
         show(fontScale = 2f) {
             var m by remember { mutableStateOf<TravelMode?>(TravelMode.CYCLE) }
-            ArmTripSheet("Dropped pin", armContext(tripDistanceM = null), initialMode = m, onModeChange = { m = it }, onStart = { _, _, _ -> }, onFix = {}, onCancel = {})
+            ArmTripSheet("Dropped pin", armContext(tripDistanceM = null), initialMode = m, onModeChange = { m = it }, onStart = { _, _, _, _ -> }, onFix = {}, onCancel = {})
         }
         labels.forEach { rule.onNode(hasText(it) and isSelectable()).assertHeightIsAtLeast(48.dp) }
         rule.onNode(hasText("Cycle") and isSelectable()).assertIsSelected()
