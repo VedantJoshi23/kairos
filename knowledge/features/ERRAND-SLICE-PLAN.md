@@ -79,6 +79,12 @@ v3. Stop.arrivalDefaultM and Trip.r3SpeedCapMps are not in v3; M1b adds
 them in the next migration (v3→v4). E3 code-fixes DIV-008 (the arm form
 allows more than 3 alarms).
 
+M1b was built on 2026-12-10 (EVD-068, KC-222): `changeTripMode` with
+Invariant 18 and the K1 behaviours, trip.db v4 (Trip.r3SpeedCapMps,
+Stop.arrivalDefaultM), the trip card's mode change and "Switch to walking".
+DIV-009 (an 'Arm anyway' alarm rings at once, not at the arrival distance)
+was found there and is open for the owner proxy.
+
 **Build order:** E1 → M1a → E2 → M1b → E3 → E4 → E5 (DIV-001 closed
 before E5) → slice 3 (DIV-003 closed first) → M2 → M3 → R1 with M4 →
 S1 → N1 → N2 with M4. M0 runs in parallel and must finish before M2.

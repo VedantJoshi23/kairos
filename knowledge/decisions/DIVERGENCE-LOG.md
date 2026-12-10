@@ -68,6 +68,7 @@ rule 1).
 | DIV-006 | `FEAT-ALARM-CUSTOMISATION` §3 (Approved, not Frozen; R28) | An unplayable or missing tone falls back to a bundled tone within 2 s; there is never a silent path | Was: `AlarmSound` played the system default alarm URI, or else the default ringtone URI, with no bundled fallback and no handling if the player failed to prepare or start. Now: every ring is a tone chain ending with the bundled original Kairos tone (APK resource, no provider); a silent, missing, unreadable, slow (1.2 s) or erroring tone switches to it within 2 s; if even that fails, vibration and the visual continue with "Sound failed: alarm still active" (slice E1a). See Notes | `m8/slice-1` | code-fixed |  | 2026-12-10 |
 | DIV-007 | `FEAT-COMMUTE-MODE` §3 (Approved, not Frozen; R22 v1.3.0) | The arm form preselects the remembered commute mode; there is no hidden default before the first choice | Was: `ArmTripSheet` started every arm form with `TravelMode.RAIL` and remembered nothing. Now: it preselects the remembered `commuteMode`, stays editable (a change is remembered), and with no mode ever chosen selects nothing and requires one before Start (slice M1a). See Notes | `m8/slice-1` | code-fixed |  | 2026-12-10 |
 | DIV-008 | `FEAT-ARRIVAL-ALARM` §3 (v1.2.0); `FEAT-ERRAND-TRIP` §3 (Stop fields) | A stop has 1–3 alarms | `ArmTripSheet` ("Add another alarm") has no upper limit, so a single-destination trip can be armed with more than three alarms. The E2 engine enforces 1–3 on `arm(plan)` and per-stop `addAlarm`, but keeps the one-stop shorthand unbounded so today's arm form never fails to start (Law 1). See Notes | `m8/slice-1` | open | 2026-12-17 | |
+| DIV-009 | `FEAT-ARRIVAL-ALARM` §3 (R4); `FEAT-COMMUTE-MODE` §7 (K1) | 'Arm anyway' (R4) fires at the arrival distance (R17), which the dialog shows; a mid-trip mode change that raises that distance makes it fire on the next fix | The engine has no R4-armed state: an alarm armed inside its radius fires on the first fix, as the arm form's dialog does not say ("It will then ring when you're about X away"). This is earlier, never later, so Laws 1 and 2 hold and K1's next-fix case holds trivially; the user-facing promise does not. Found while building M1b. See Notes | `m8/slice-1` | open | 2026-12-24 | |
 
 | ID | Spec § | Spec says | Code does | Found in | Status | Due | Resolved |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -180,3 +181,19 @@ in the engine would turn a form that the UI allows into a failed start, which
 the service reports as "Trip alarm interrupted". The fix belongs in the
 form: E3 replaces the arm form's alarm list with the stop editor
 (FEAT-ERRAND-TRIP §3, 1–3 alarms), which code-fixes this row.
+
+#### DIV-009
+
+Found in M1b (EVD-068). FEAT-ARRIVAL-ALARM §3 and R4 say an 'Arm anyway'
+alarm fires at the arrival distance (R17), and the arm form's dialog
+promises "It will then ring when you're about X away". The engine arms the
+alarm with its radius unchanged, so it fires on the first fix while the user
+is still inside it, which is at once rather than at X. The direction is
+safe (earlier, never later; Laws 1 and 2), so M1b did not change it: doing
+so means giving the engine an R4-armed state (an alarm that waits for R17
+instead of its radius), which is alarm-path behaviour outside M1b's scope.
+FEAT-COMMUTE-MODE §7's K1 case (a raised arrival distance makes an 'Arm
+anyway' alarm fire on the next fix) holds today and is tested in
+`ModeChangeTest`; it must keep holding when this row is fixed. The owner
+proxy should choose between a code fix (the R4-armed state) and a spec
+update (the dialog and §3 say "rings straight away").
