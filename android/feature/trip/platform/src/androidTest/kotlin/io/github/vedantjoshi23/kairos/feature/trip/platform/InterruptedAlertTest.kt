@@ -48,7 +48,8 @@ class InterruptedAlertTest {
         assertEquals(AudioAttributes.USAGE_ALARM, channel.audioAttributes.usage)
         assertTrue(channel.shouldVibrate())
         assertArrayEquals(Vibration.PATTERN, channel.vibrationPattern)
-        assertEquals(Notification.VISIBILITY_PUBLIC, channel.lockscreenVisibility)
+        // Channel lock-screen visibility is user-owned (apps cannot set it at creation); the
+        // notification itself is VISIBILITY_PUBLIC, checked in noServiceAlertIsInsistentAndLoopsUntilCleared.
     }
 
     @Test
@@ -62,6 +63,7 @@ class InterruptedAlertTest {
         assertTrue("FLAG_INSISTENT missing", n.flags and Notification.FLAG_INSISTENT != 0)
         assertEquals(Channels.INTERRUPTED, n.channelId)
         assertEquals(Notification.CATEGORY_ALARM, n.category)
+        assertEquals(Notification.VISIBILITY_PUBLIC, n.visibility)
         assertNotNull("No full-screen intent", n.fullScreenIntent)
         assertTrue(n.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("E0 test stop"))
 

@@ -58,7 +58,7 @@ class WatchdogTest {
     @Test
     fun scheduleRegistersAnAlarmAndCancelRemovesIt() {
         Watchdog.schedule(context)
-        assertTrue("Watchdog.schedule left no pending alarm", eventually { SafetyDevice.watchdogPending() })
+        assertTrue("Watchdog.schedule left no pending alarm:\n" + SafetyDevice.alarmDiagnostics(), eventually { SafetyDevice.watchdogPending() })
         Watchdog.cancel(context)
         assertTrue("Watchdog.cancel left the alarm pending", eventually { !SafetyDevice.watchdogPending() })
     }

@@ -92,6 +92,14 @@ internal object SafetyDevice {
 
     fun watchdogPending(): Boolean = pendingAlarmLines().isNotEmpty()
 
+    /** For failure messages: section headings of `dumpsys alarm` and every line naming this package. */
+    fun alarmDiagnostics(): String {
+        val dump = shell("dumpsys alarm")
+        val headings = dump.lines().filter { it.isNotBlank() && !it.startsWith("    ") }.take(60)
+        val ours = dump.lines().filter { it.contains(pkg) }.take(30)
+        return "headings:\n" + headings.joinToString("\n") + "\nlines naming $pkg:\n" + ours.joinToString("\n")
+    }
+
     /** The `CurrentVibration` part of `dumpsys vibrator_manager`. */
     fun currentVibration(): String {
         val dump = shell("dumpsys vibrator_manager")

@@ -82,7 +82,10 @@ class TripWatchdogLifecycleTest {
                 )
             }
             assertTrue("The trip service did not start", eventually { TripService.active.value })
-            assertTrue("Starting a trip scheduled no watchdog:\n" + pendingAlarmLines(), eventually { watchdogPending() })
+            assertTrue(
+                "Starting a trip scheduled no watchdog:\n" + shell("dumpsys alarm").lines().filter { it.contains(pkg) }.take(30).joinToString("\n"),
+                eventually { watchdogPending() },
+            )
             assertTrue(
                 "Starting a trip wrote no armed boot record with a heartbeat",
                 eventually { runBlocking { BootRecordStore.read(context) }?.let { it.armed && it.heartbeat != null } == true },
