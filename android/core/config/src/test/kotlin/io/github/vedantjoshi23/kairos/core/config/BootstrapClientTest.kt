@@ -19,8 +19,8 @@ class BootstrapClientTest {
         glyphUrl = null,
         demUrl = "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png",
     )
-    private val successor = builtIn.copy(apiBaseUrl = "https://kairos-api2.duckdns.org/", tileUrl = "https://tiles.example.org/planet")
-    private val resolver = ConfigResolver(builtIn, setOf("kairos-api.duckdns.org", "kairos-api2.duckdns.org"))
+    private val successor = builtIn.copy(apiBaseUrl = "https://kairos-next.duckdns.org/", tileUrl = "https://tiles.example.org/planet")
+    private val resolver = ConfigResolver(builtIn, setOf("kairos-next.duckdns.org", "kairos-api.duckdns.org"))
 
     private class MemoryStore(var value: BootstrapConfig? = null, val failRead: Boolean = false) : LastKnownGoodStore {
         var writes = 0
