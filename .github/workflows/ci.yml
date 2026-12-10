@@ -37,7 +37,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests
         working-directory: android
-        run: ./gradlew -PjvmOnly=true test --console=plain
+        run: ./gradlew -PjvmOnly=true test --console=plain || ./gradlew --refresh-dependencies -PjvmOnly=true test --console=plain
       # STD-TESTING rule 7: branch coverage >= 90% for feature/trip/domain, >= 70% for the
       # other domain modules. koverVerify fails the build below the bound.
       - name: Coverage gate (Kover, branch coverage)
@@ -58,7 +58,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Assemble debug APK and run all unit tests
         working-directory: android
-        run: ./gradlew assembleDebug testDebugUnitTest --console=plain --continue
+        run: ./gradlew assembleDebug testDebugUnitTest --console=plain --continue || ./gradlew --refresh-dependencies assembleDebug testDebugUnitTest --console=plain --continue
       - name: Law 3 check (no background location in the merged manifest)
         working-directory: android
         run: |

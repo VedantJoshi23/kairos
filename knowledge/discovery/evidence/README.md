@@ -3397,6 +3397,41 @@ claims:
 
 ---
 
+## EVD-068
+
+```yaml
+id: EVD-068
+type: repository
+source: Slice M1b commits a623727, 0c0afb0, ef64e98 on m8/slice-1; CI run 48516712851 (build, JVM and Kover, emulator safety tests, secret scan green; specs job red only on overdue DIV-001/003)
+received: 2026-12-10
+summary: >
+  M1b (mid-trip commute-mode change) is built: changeTripMode with DOM-TRIP
+  Invariant 18 and the K1 behaviours, trip.db v3 to v4 (Trip.r3SpeedCapMps,
+  Stop.arrivalDefaultM), a service action so the mode button changes the
+  running trip's mode, and "Switch to walking" on Rail trips. Building it
+  exposed DIV-009: an R4 "Arm anyway" alarm rings at once instead of at the
+  arrival distance the dialog promises (safe direction, open for the owner
+  proxy). Later CI runs failed only on a KSP Gradle-plugin resolution kept in
+  the restored Gradle cache; CI now retries once with --refresh-dependencies.
+pipeline: repository
+processed: true
+claims:
+  - id: KC-222
+    statement: >
+      A mid-trip mode change only ever makes behaviour earlier: each armed stop
+      keeps the larger of its old and new arrival defaults, location loss uses
+      the highest speed cap of any mode used in the trip, radius alarms are
+      untouched, and mid-trip pre-flight is advisory (never disarms, pauses or
+      ends a trip). Covered by ModeChangeTest and the v3 to v4 migration test,
+      with the E2 shuffle and equivalence tests still green.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-068]
+    investigation: hidden-business-rules
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |
