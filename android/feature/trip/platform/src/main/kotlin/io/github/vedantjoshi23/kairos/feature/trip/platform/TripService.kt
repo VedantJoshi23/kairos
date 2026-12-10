@@ -40,6 +40,9 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.ToneRef
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TripSession
 import io.github.vedantjoshi23.kairos.feature.trip.domain.VibrationPatternId
 import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -225,7 +228,10 @@ class TripService : LifecycleService() {
         alerts.clearAll()
         jobs.forEach { it.cancel() }
         jobs.clear()
-        lifecycleScope.launch { BootRecordStore.clear(this@TripService) }
+        // Off lifecycleScope: stopSelf() below cancels it, and a cancelled clear would leave the
+        // record armed, so the watchdog or a reboot would raise a false R25 alert.
+        val app = applicationContext
+        CoroutineScope(Dispatchers.IO + NonCancellable).launch { runCatching { BootRecordStore.clear(app) } }
         session = null
         _active.value = false
         _status.value = null
