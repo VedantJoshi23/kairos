@@ -61,11 +61,12 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import dagger.hilt.android.AndroidEntryPoint
-import io.github.vedantjoshi23.kairos.core.config.ConfigResolver
+import io.github.vedantjoshi23.kairos.core.config.BootstrapClient
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosTheme
 import io.github.vedantjoshi23.kairos.core.designsystem.ThemeMode
 import io.github.vedantjoshi23.kairos.core.designsystem.systemAnimationsOff
@@ -107,6 +108,7 @@ import io.github.vedantjoshi23.kairos.settings.SettingsRoutes
 import io.github.vedantjoshi23.kairos.settings.settingsGraph
 import io.github.vedantjoshi23.kairos.settings.shareText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -124,8 +126,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var simulator: DevMovementSimulator
 
-    // Lazy: built inside the style error boundary, never during injection.
-    @Inject lateinit var config: dagger.Lazy<ConfigResolver>
+    // Lazy: built inside the style error boundary, never during injection; its last-known-good
+    // store is in CE storage (STD-CODE rule 3).
+    @Inject lateinit var bootstrap: dagger.Lazy<BootstrapClient>
 
     private val settings by lazy { MapSettings(applicationContext) }
 
@@ -151,6 +154,14 @@ class MainActivity : ComponentActivity() {
             // Resume after an interruption is always a foreground user action (R25, R5).
             startTripService(Intent(this, TripService::class.java).setAction(TripService.ACTION_RESUME))
         }
+        // FEAT-SKINNED-MAP §3: refresh the source endpoints in the background with a timeout (Law 9).
+        // The map starts on the endpoints known now and restyles only if they change.
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { bootstrap.get().refresh() }.onFailure {
+                if (it is CancellationException) throw it
+                CrashGuard.record(this@MainActivity, "bootstrap", it)
+            }
+        }
         val crash = CrashGuard.lastCrash(this)
         val catalog = runCatching { SkinAssets.catalog(this) }.onFailure { CrashGuard.record(this, "skinCatalog", it) }.getOrDefault(emptyList())
         val defaultFlat = DeviceClass.prefers2D(this)
@@ -163,7 +174,9 @@ class MainActivity : ComponentActivity() {
                     val flat by settings.flat(defaultFlat).collectAsState(initial = defaultFlat)
                     var styleAttempt by remember { mutableStateOf(0) }
                     val skin = catalog.firstOrNull { it.id == skinId } ?: catalog.firstOrNull { it.id == DEFAULT_SKIN }
-                    val style = remember(skin, flat, styleAttempt) { loadStyle(skin, flat).also { styleReady = true } }
+                    val endpoints = remember { runCatching { bootstrap.get().resolution }.onFailure { CrashGuard.record(this@MainActivity, "bootstrap", it) }.getOrNull() }
+                    val tileUrl = endpoints?.collectAsState()?.value?.config?.tileUrl
+                    val style = remember(skin, flat, styleAttempt, tileUrl) { loadStyle(skin, flat, tileUrl).also { styleReady = true } }
                     val nav = rememberNavController()
                     val reduced = reduceMotion || systemAnimationsOff(this@MainActivity)
                     // Keyed on the catalogue only: rebuilding deps would rebuild the graph and could reset the
@@ -221,9 +234,10 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Error boundary: a bad style or asset shows an error state, never a crash. */
-    private fun loadStyle(skin: SkinMeta?, flat: Boolean): Result<String> = runCatching {
+    private fun loadStyle(skin: SkinMeta?, flat: Boolean, tileUrl: String?): Result<String> = runCatching {
         requireNotNull(skin) { "no skin" }
-        SkinAssets.load(this, skin, config.get().resolve(null, null).config.tileUrl, flatten = flat)
+        requireNotNull(tileUrl) { "no source endpoints" }
+        SkinAssets.load(this, skin, tileUrl, flatten = flat)
     }.onFailure { CrashGuard.record(this, "loadStyle", it) }
 
     /** Error boundary for starting the trip service (e.g. a background-start restriction). */
