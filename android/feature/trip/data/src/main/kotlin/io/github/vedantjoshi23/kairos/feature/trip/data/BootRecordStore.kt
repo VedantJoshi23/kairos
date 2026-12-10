@@ -18,8 +18,9 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /**
- * TripBootRecord in device-protected storage (DISC-DATA-MODEL v1.3.0; STD-DATABASE
- * rule 2). Proto field numbers are fixed and never reused. No coordinates.
+ * TripBootRecord in device-protected storage (DISC-DATA-MODEL v1.4.0; STD-DATABASE
+ * rule 2). Proto field numbers are fixed and never reused. No coordinates, and no stop
+ * notes, checklist items or alarm names (DOM-TRIP Invariant 17): stop labels only.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -32,6 +33,9 @@ data class TripBootRecordProto(
     @ProtoNumber(6) val heartbeatAtWallMs: Long = 0,
     @ProtoNumber(7) val heartbeatElapsedMs: Long = 0,
     @ProtoNumber(8) val heartbeatBootCount: Int = -1,
+    // v1.4.0 (DISC-DATA-MODEL; FEAT-ERRAND-TRIP §6): new numbers, labels only, never notes or items.
+    @ProtoNumber(9) val armedStopLabels: List<String> = emptyList(),
+    @ProtoNumber(10) val armedStopCount: Int = 0,
 )
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -83,6 +87,8 @@ internal fun TripBootRecordProto.toDomain(): TripBootRecord? = if (tripId.isEmpt
     } else {
         null
     },
+    armedStopLabels = armedStopLabels,
+    armedStopCount = armedStopCount,
 )
 
 internal fun TripBootRecord.toProto(): TripBootRecordProto = TripBootRecordProto(
@@ -94,4 +100,6 @@ internal fun TripBootRecord.toProto(): TripBootRecordProto = TripBootRecordProto
     heartbeatAtWallMs = heartbeat?.atWallMs ?: 0,
     heartbeatElapsedMs = heartbeat?.elapsedMs ?: 0,
     heartbeatBootCount = heartbeat?.bootCount ?: -1,
+    armedStopLabels = armedStopLabels.take(TripBootRecord.MAX_STOP_LABELS),
+    armedStopCount = armedStopCount,
 )

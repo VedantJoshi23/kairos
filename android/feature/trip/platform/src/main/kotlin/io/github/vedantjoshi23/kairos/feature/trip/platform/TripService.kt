@@ -19,11 +19,8 @@ import io.github.vedantjoshi23.kairos.core.kernel.TripId
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationSource
 import io.github.vedantjoshi23.kairos.feature.trip.api.TripLifecycle
 import io.github.vedantjoshi23.kairos.feature.trip.data.AlarmDefaultsStore
-import io.github.vedantjoshi23.kairos.feature.trip.data.AlarmEntity
 import io.github.vedantjoshi23.kairos.feature.trip.data.BootRecordStore
 import io.github.vedantjoshi23.kairos.feature.trip.data.TripStore
-import io.github.vedantjoshi23.kairos.feature.trip.data.TripEntity
-import io.github.vedantjoshi23.kairos.feature.trip.domain.Alarm
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmContent
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmState
@@ -107,7 +104,7 @@ class TripService : LifecycleService() {
         when (intent?.action) {
             ACTION_START -> start(intent)
             ACTION_RESUME -> resume()
-            ACTION_DISMISS -> intent.getStringExtra(EXTRA_ALARM)?.let { applyEffects(session?.dismiss(AlarmId(it)).orEmpty()) }
+            ACTION_DISMISS -> intent.getStringExtra(EXTRA_ALARM)?.let { applyEffects(session?.dismiss(AlarmId(it), SystemClock.elapsedRealtime()).orEmpty()) }
             ACTION_SNOOZE -> intent.getStringExtra(EXTRA_ALARM)?.let { applyEffects(session?.snooze(AlarmId(it), SystemClock.elapsedRealtime()).orEmpty()) }
             ACTION_ACK -> intent.getStringExtra(EXTRA_KIND)?.let { applyEffects(session?.acknowledge(AlertKind.valueOf(it)).orEmpty()) }
             ACTION_END -> applyEffects(session?.end().orEmpty())
@@ -129,18 +126,12 @@ class TripService : LifecycleService() {
     private fun resume() {
         if (session != null) return
         lifecycleScope.launch(guard) {
-            val (trip, stored) = TripStore.activeTrip(this@TripService) ?: return@launch stopSelf()
-            val alarms = stored.map {
-                Alarm(
-                    AlarmId(it.id), it.radiusM, AlarmState.valueOf(it.state),
-                    // Tones re-resolve here, at resume after unlock (FEAT-ALARM-CUSTOMISATION §7).
-                    content = AlarmContent.of(it.name, it.description, ToneRef.parse(it.toneRef), VibrationPatternId.parse(it.vibrationPattern)),
-                )
-            }
-            if (alarms.none { it.state.isActive }) return@launch stopSelf()
+            val stored = TripStore.activeTrip(this@TripService) ?: return@launch stopSelf()
+            val stops = TripRecords.toStops(stored, System.currentTimeMillis(), SystemClock.elapsedRealtime())
+            if (stops.none { it.isLive && it.hasActiveAlarm }) return@launch stopSelf()
             InterruptedNotifier.clear(this@TripService)
             val (s, effects) = TripSession.restore(
-                TripId(trip.id), Destination(LatLng(trip.lat, trip.lon), trip.label), TravelMode.valueOf(trip.mode), alarms, SystemClock.elapsedRealtime(),
+                TripId(stored.trip.id), TravelMode.valueOf(stored.trip.mode), stops, SystemClock.elapsedRealtime(),
             )
             begin(s, effects)
         }
@@ -196,19 +187,8 @@ class TripService : LifecycleService() {
     }
 
     private fun persist(s: TripSession) {
-        lifecycleScope.launch(guard) {
-            TripStore.save(
-                this@TripService,
-                TripEntity(s.tripId.value, s.destination.position.lat, s.destination.position.lon, s.destination.label, s.mode.name, active = !s.ended),
-                s.alarms.map {
-                    AlarmEntity(
-                        it.id.value, s.tripId.value, it.radiusM, it.state.name,
-                        name = it.content.name, description = it.content.description,
-                        toneRef = it.content.tone?.encoded, vibrationPattern = it.content.vibration.name,
-                    )
-                },
-            )
-        }
+        val stored = TripRecords.toStored(s, System.currentTimeMillis(), SystemClock.elapsedRealtime())
+        lifecycleScope.launch(guard) { TripStore.save(this@TripService, stored) }
         _status.value = if (s.ended) null else Status(
             s.destination.position.lat, s.destination.position.lon, s.destination.label,
             armedRadiiM = s.alarms.filter { it.state == AlarmState.ARMED }.map { it.radiusM },

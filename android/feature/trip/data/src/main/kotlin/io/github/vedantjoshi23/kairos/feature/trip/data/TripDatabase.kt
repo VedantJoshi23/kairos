@@ -9,10 +9,15 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.withTransaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-/** Trip and Alarm in credential-encrypted storage (DISC-DATA-MODEL; one database per context). */
+/**
+ * Trip, Stop, ChecklistItem and Alarm in credential-encrypted storage (DISC-DATA-MODEL v1.4.0;
+ * one database per context). Since v3 the trip row's position and label are a summary (the
+ * next stop); the stops are the truth.
+ */
 @Entity(tableName = "trip")
 data class TripEntity(
     @PrimaryKey val id: String,
@@ -21,7 +26,42 @@ data class TripEntity(
     val label: String,
     val mode: String,
     val active: Boolean,
-)
+) {
+    override fun toString(): String = "TripEntity(id=$id, mode=$mode, active=$active)"
+}
+
+/**
+ * v3 (FEAT-ERRAND-TRIP §6): one stop of a trip, in the user's order ([ordinal]). Device-only:
+ * the name and note are user text and never logged (Law 5). [arrivedAt] and [doneAt] are
+ * wall-clock epoch milliseconds.
+ */
+@Entity(tableName = "stop")
+data class StopEntity(
+    @PrimaryKey val id: String,
+    val tripId: String,
+    val ordinal: Int,
+    val name: String,
+    val lat: Double,
+    val lon: Double,
+    val note: String?,
+    val state: String,
+    val arrivedAt: Long?,
+    val doneAt: Long?,
+) {
+    override fun toString(): String = "StopEntity(id=$id, tripId=$tripId, ordinal=$ordinal, state=$state)"
+}
+
+/** v3 (FEAT-ERRAND-TRIP §6): one checklist item of a stop, in user order. Device-only, CE only. */
+@Entity(tableName = "checklist_item")
+data class ChecklistItemEntity(
+    @PrimaryKey val id: String,
+    val stopId: String,
+    val ordinal: Int,
+    val text: String,
+    val checked: Boolean,
+) {
+    override fun toString(): String = "ChecklistItemEntity(id=$id, stopId=$stopId, ordinal=$ordinal, checked=$checked)"
+}
 
 @Entity(tableName = "alarm")
 data class AlarmEntity(
@@ -35,20 +75,38 @@ data class AlarmEntity(
     /** `system:<uri>`, `bundled:<id>` or null. */
     val toneRef: String? = null,
     val vibrationPattern: String? = null,
+    /** v3: the alarm's own stop (FEAT-ERRAND-TRIP §6). Null only in a row no migration has touched. */
+    val stopId: String? = null,
 ) {
-    override fun toString(): String = "AlarmEntity(id=$id, tripId=$tripId, radiusM=$radiusM, state=$state)"
+    override fun toString(): String = "AlarmEntity(id=$id, tripId=$tripId, stopId=$stopId, radiusM=$radiusM, state=$state)"
 }
 
 @Dao
 internal interface TripDao {
     @Upsert suspend fun upsertTrip(trip: TripEntity)
     @Upsert suspend fun upsertAlarms(alarms: List<AlarmEntity>)
+    @Upsert suspend fun upsertStops(stops: List<StopEntity>)
+    @Upsert suspend fun upsertItems(items: List<ChecklistItemEntity>)
     @Query("SELECT * FROM trip WHERE active = 1 LIMIT 1") suspend fun activeTrip(): TripEntity?
     @Query("SELECT * FROM alarm WHERE tripId = :tripId") suspend fun alarmsFor(tripId: String): List<AlarmEntity>
+    @Query("SELECT * FROM stop WHERE tripId = :tripId ORDER BY ordinal") suspend fun stopsFor(tripId: String): List<StopEntity>
+
+    @Query(
+        "SELECT * FROM checklist_item WHERE stopId IN (SELECT id FROM stop WHERE tripId = :tripId) ORDER BY stopId, ordinal",
+    )
+    suspend fun itemsFor(tripId: String): List<ChecklistItemEntity>
+
+    @Query("DELETE FROM checklist_item WHERE stopId IN (SELECT id FROM stop WHERE tripId = :tripId)")
+    suspend fun deleteItemsFor(tripId: String)
+
     @Query("UPDATE trip SET active = 0 WHERE id = :tripId") suspend fun deactivate(tripId: String)
 }
 
-@Database(entities = [TripEntity::class, AlarmEntity::class], version = 2, exportSchema = false)
+@Database(
+    entities = [TripEntity::class, StopEntity::class, ChecklistItemEntity::class, AlarmEntity::class],
+    version = 3,
+    exportSchema = false,
+)
 internal abstract class TripDatabase : RoomDatabase() {
     abstract fun dao(): TripDao
 
@@ -68,9 +126,41 @@ internal abstract class TripDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v2 -> v3: stops and checklists (FEAT-ERRAND-TRIP §6; STD-DATABASE rules 1 and 3).
+         * Additive, with no destructive fallback. Every existing trip becomes one stop with
+         * the trip's position and label, with the id TripSession.singleStopId gives it, and
+         * each of its alarms points at that stop, unchanged, so it still rings (Law 1). A
+         * trip with an alarm that has already fired is marked arrived.
+         */
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `stop` (`id` TEXT NOT NULL, `tripId` TEXT NOT NULL, `ordinal` INTEGER NOT NULL, " +
+                        "`name` TEXT NOT NULL, `lat` REAL NOT NULL, `lon` REAL NOT NULL, `note` TEXT, `state` TEXT NOT NULL, " +
+                        "`arrivedAt` INTEGER, `doneAt` INTEGER, PRIMARY KEY(`id`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `checklist_item` (`id` TEXT NOT NULL, `stopId` TEXT NOT NULL, " +
+                        "`ordinal` INTEGER NOT NULL, `text` TEXT NOT NULL, `checked` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+                db.execSQL("ALTER TABLE `alarm` ADD COLUMN `stopId` TEXT")
+                db.execSQL(
+                    "INSERT INTO `stop` (`id`, `tripId`, `ordinal`, `name`, `lat`, `lon`, `note`, `state`, `arrivedAt`, `doneAt`) " +
+                        "SELECT '$SINGLE_STOP_PREFIX' || t.`id`, t.`id`, 0, t.`label`, t.`lat`, t.`lon`, NULL, " +
+                        "CASE WHEN EXISTS (SELECT 1 FROM `alarm` a WHERE a.`tripId` = t.`id` AND a.`state` <> 'ARMED') " +
+                        "THEN 'ARRIVED' ELSE 'PENDING' END, NULL, NULL FROM `trip` t",
+                )
+                db.execSQL("UPDATE `alarm` SET `stopId` = '$SINGLE_STOP_PREFIX' || `tripId`")
+            }
+        }
+
+        /** Must match TripSession.singleStopId. */
+        internal const val SINGLE_STOP_PREFIX = "stop-"
+
         fun build(context: Context, name: String): TripDatabase =
             Room.databaseBuilder(context.applicationContext, TripDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
 
         /** CE storage: only call after the user has unlocked the device. */
@@ -80,17 +170,35 @@ internal abstract class TripDatabase : RoomDatabase() {
     }
 }
 
+/** A stored trip with its stops (in order), their checklist items and every alarm. */
+data class StoredTrip(
+    val trip: TripEntity,
+    val stops: List<StopEntity>,
+    val items: List<ChecklistItemEntity>,
+    val alarms: List<AlarmEntity>,
+)
+
 /** The data module's public surface: Room stays internal to the module (CE storage, after unlock). */
 object TripStore {
-    suspend fun activeTrip(context: Context): Pair<TripEntity, List<AlarmEntity>>? {
-        val dao = TripDatabase.get(context).dao()
+    suspend fun activeTrip(context: Context): StoredTrip? = load(TripDatabase.get(context))
+
+    suspend fun save(context: Context, stored: StoredTrip) = write(TripDatabase.get(context), stored)
+
+    internal suspend fun load(db: TripDatabase): StoredTrip? {
+        val dao = db.dao()
         val trip = dao.activeTrip() ?: return null
-        return trip to dao.alarmsFor(trip.id)
+        return StoredTrip(trip, dao.stopsFor(trip.id), dao.itemsFor(trip.id), dao.alarmsFor(trip.id))
     }
 
-    suspend fun save(context: Context, trip: TripEntity, alarms: List<AlarmEntity>) {
-        val dao = TripDatabase.get(context).dao()
-        dao.upsertTrip(trip)
-        dao.upsertAlarms(alarms)
+    /** One transaction, so a checklist edit is never half written. Items are rewritten whole. */
+    internal suspend fun write(db: TripDatabase, stored: StoredTrip) {
+        val dao = db.dao()
+        db.withTransaction {
+            dao.upsertTrip(stored.trip)
+            dao.upsertStops(stored.stops)
+            dao.deleteItemsFor(stored.trip.id)
+            dao.upsertItems(stored.items)
+            dao.upsertAlarms(stored.alarms)
+        }
     }
 }
