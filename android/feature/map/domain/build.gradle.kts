@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kover)
     alias(libs.plugins.kotlin.serialization)
 }
 
@@ -13,4 +14,20 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     testImplementation(kotlin("test"))
     testImplementation(libs.junit)
+}
+
+// STD-TESTING rule 7: branch coverage of at least 70% for the other domain modules. CI runs koverVerify.
+kover {
+    reports {
+        total {
+            log {
+                coverageUnits.set(kotlinx.kover.gradle.plugin.dsl.CoverageUnit.BRANCH)
+            }
+        }
+        verify {
+            rule {
+                minBound(70, kotlinx.kover.gradle.plugin.dsl.CoverageUnit.BRANCH)
+            }
+        }
+    }
 }

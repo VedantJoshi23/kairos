@@ -38,6 +38,11 @@ jobs:
       - name: Unit tests
         working-directory: android
         run: ./gradlew -PjvmOnly=true test --console=plain
+      # STD-TESTING rule 7: branch coverage >= 90% for feature/trip/domain, >= 70% for the
+      # other domain modules. koverVerify fails the build below the bound.
+      - name: Coverage gate (Kover, branch coverage)
+        working-directory: android
+        run: ./gradlew -PjvmOnly=true koverLog koverVerify --console=plain
 
   android:
     name: Android build
