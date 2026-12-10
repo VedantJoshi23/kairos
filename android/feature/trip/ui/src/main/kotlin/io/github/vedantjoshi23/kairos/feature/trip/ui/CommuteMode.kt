@@ -17,6 +17,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import io.github.vedantjoshi23.kairos.core.designsystem.ChromeSurface
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ModeHints
+import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightFinding
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 
 /** The mode's icon (FEAT-COMMUTE-MODE §3); before the first choice, a neutral compass. */
@@ -148,6 +150,32 @@ private fun ModeChip(mode: TravelMode, selected: Boolean, onClick: () -> Unit, m
             Icon(modeIcon(mode), null, Modifier.size(18.dp))
             Spacer(Modifier.width(4.dp))
             Text(ModeHints.label(mode), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/**
+ * The trip card's mode part during a trip (FEAT-COMMUTE-MODE §3; R29; DOM-TRIP Invariant 18).
+ * [warnings] are the advisory pre-flight findings of the last mid-trip mode change: shown,
+ * never acted on, because the change only makes alarms earlier and nothing found mid-trip
+ * ends the trip (K1). On Rail it offers "Switch to walking" (FEAT-TURN-BY-TURN), which only
+ * changes the trip's mode to Walk; guidance comes later.
+ */
+@Composable
+fun TripModeSection(mode: TravelMode, warnings: List<PreflightFinding>, onChangeMode: (TravelMode) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        warnings.forEach { f ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(KairosIcons.WarningFilled, contentDescription = "Warning", tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp))
+                Text(PreflightText.finding(f), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        if (mode == TravelMode.RAIL) {
+            OutlinedButton(onClick = { onChangeMode(TravelMode.WALK) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Icon(modeIcon(TravelMode.WALK), null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Switch to walking")
+            }
         }
     }
 }

@@ -161,6 +161,8 @@ fun TripCard(
     armedRadiiM: List<Double>,
     onEnd: () -> Unit,
     developer: (@Composable () -> Unit)?,
+    /** The trip's mode controls: advisory pre-flight warnings and, on Rail, "Switch to walking" (FEAT-COMMUTE-MODE). */
+    modeSection: (@Composable () -> Unit)? = null,
 ) {
     var confirmEnd by remember { mutableStateOf(false) }
     ChromeSurface(shape = cardShape, border = Brand.Amber, borderWidth = 1.5.dp, modifier = Modifier.fillMaxWidth()) {
@@ -188,6 +190,7 @@ fun TripCard(
                 else -> "Next alarm at ${formatRadius(next)}"
             }
             Text(line, style = MaterialTheme.typography.bodyMedium.tabular)
+            modeSection?.invoke()
             Spacer(Modifier.height(4.dp))
             OutlinedButton(
                 onClick = { confirmEnd = true },

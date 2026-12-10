@@ -86,7 +86,10 @@ import io.github.vedantjoshi23.kairos.feature.map.platform.SkinAssets
 import io.github.vedantjoshi23.kairos.feature.map.ui.LocateState
 import io.github.vedantjoshi23.kairos.feature.map.ui.MapScreen
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
+import io.github.vedantjoshi23.kairos.feature.trip.domain.Preflight
+import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightFinding
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightInput
+import io.github.vedantjoshi23.kairos.feature.trip.domain.RadiusPolicy
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightItem
 import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmActivity
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripAlarmDefaults
@@ -96,6 +99,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmContext
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmTripSheet
 import io.github.vedantjoshi23.kairos.feature.trip.ui.CommuteModeChooser
 import io.github.vedantjoshi23.kairos.feature.trip.ui.TravelModeButton
+import io.github.vedantjoshi23.kairos.feature.trip.ui.TripModeSection
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 import io.github.vedantjoshi23.kairos.settings.CrashReportSheetContent
 import io.github.vedantjoshi23.kairos.settings.SettingsDeps
@@ -284,6 +288,21 @@ class MainActivity : ComponentActivity() {
         val remembered by commuteFlow.collectAsState(initial = null)
         val commuteMode = remembered?.mode
         val chooseMode: (TravelMode) -> Unit = { m -> scope.launch { TripCommuteMode.set(applicationContext, m) } }
+        // FEAT-COMMUTE-MODE §3 (slice M1b; R29): during a trip the mode button and "Switch to
+        // walking" change the running trip's mode. Pre-flight reruns as advice only (K1): its
+        // findings show on the trip card and never stop, pause or end the trip.
+        var modeWarnings by remember { mutableStateOf<List<PreflightFinding>>(emptyList()) }
+        LaunchedEffect(tripActive) { if (!tripActive) modeWarnings = emptyList() }
+        val changeTripMode: (TravelMode) -> Unit = { m ->
+            val smallest = trip?.let { it.armedRadiiM.minOrNull() ?: it.allRadiiM.minOrNull() } ?: RadiusPolicy.MIN_M
+            runCatching { ctx.startService(TripService.changeModeIntent(ctx, m)) }.onFailure { CrashGuard.record(ctx, "changeTripMode", it) }
+            modeWarnings = runCatching { Preflight.midTrip(Preflight.check(preflightInput(ctx, smallest, disclosed))) }
+                .onFailure { CrashGuard.record(ctx, "midTripPreflight", it) }
+                .getOrDefault(emptyList())
+        }
+        val tripModeSection: (@Composable () -> Unit)? = trip?.takeIf { tripActive }?.let { t ->
+            { TripModeSection(mode = t.mode, warnings = modeWarnings, onChangeMode = changeTripMode) }
+        }
 
         val lightMap = skin?.isLight ?: true
         // Re-asserted on every composition: sheets and dialogs can reset the bar appearance (EVD-057).
@@ -400,7 +419,10 @@ class MainActivity : ComponentActivity() {
                     flat = flat,
                     onFlatChange = { f -> scope.launch { settings.setFlat(f) } },
                     showGrid = skin?.grid == true,
-                    modeButton = { TravelModeButton(mode = commuteMode, onSelect = chooseMode) },
+                    modeButton = {
+                        val running = trip?.takeIf { tripActive }
+                        TravelModeButton(mode = running?.mode ?: commuteMode, onSelect = if (running != null) changeTripMode else chooseMode)
+                    },
                     onOpenSettings = onOpenSettings,
                     onShowCredits = { showCredits = true },
                     slotKey = slotKey,
@@ -415,6 +437,7 @@ class MainActivity : ComponentActivity() {
                                     label = t.label,
                                     distanceM = me?.let { Geo.distanceMeters(it.position, LatLng(t.lat, t.lon)) },
                                     armedRadiiM = t.armedRadiiM,
+                                    modeSection = tripModeSection,
                                     onEnd = { startTripService(Intent(ctx, TripService::class.java).setAction(TripService.ACTION_END)); simulator.stop() },
                                     developer = if (simulator.available) {
                                         {
@@ -461,6 +484,7 @@ class MainActivity : ComponentActivity() {
                                 label = t.label,
                                 distanceM = me?.let { Geo.distanceMeters(it.position, LatLng(t.lat, t.lon)) },
                                 armedRadiiM = t.armedRadiiM,
+                                modeSection = tripModeSection,
                                 onEnd = { startTripService(Intent(ctx, TripService::class.java).setAction(TripService.ACTION_END)) },
                                 developer = null,
                             )

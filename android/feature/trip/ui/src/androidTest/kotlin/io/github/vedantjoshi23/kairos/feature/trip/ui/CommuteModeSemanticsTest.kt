@@ -20,6 +20,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -29,7 +30,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosTheme
+import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightFinding
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightInput
+import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightItem
+import io.github.vedantjoshi23.kairos.feature.trip.domain.Severity
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -108,6 +112,31 @@ class CommuteModeSemanticsTest {
         assertEquals(TravelMode.WALK, mode)
         rule.onNodeWithContentDescription("Travel mode: Walk. Double-tap to change.").assertExists()
         rule.onAllNodesWithText("Cycle").assertCountEquals(0) // the menu closed after one tap
+    }
+
+    /** Slice M1b: on a Rail trip the card offers "Switch to walking", which changes the trip's mode to Walk. */
+    @Test
+    fun aRailTripCardOffersSwitchToWalking() {
+        var mode by mutableStateOf(TravelMode.RAIL)
+        show { TripModeSection(mode = mode, warnings = emptyList(), onChangeMode = { mode = it }) }
+        rule.onNodeWithText("Switch to walking").assertHeightIsAtLeast(48.dp).performClick()
+        rule.waitForIdle()
+        assertEquals(TravelMode.WALK, mode)
+        rule.onAllNodesWithText("Switch to walking").assertCountEquals(0) // not offered off Rail
+    }
+
+    /** K1: the mid-trip pre-flight findings show as warnings on the card, never as a block. */
+    @Test
+    fun midTripPreflightFindingsShowAsWarnings() {
+        val findings = listOf(
+            PreflightFinding(PreflightItem.NOTIFICATIONS, Severity.WARN),
+            PreflightFinding(PreflightItem.ALARM_VOLUME, Severity.WARN),
+        )
+        show { TripModeSection(mode = TravelMode.WALK, warnings = findings, onChangeMode = {}) }
+        rule.onNodeWithText("Allow notifications so the alarm can ring.").assertExists()
+        rule.onNodeWithText("Alarm volume is 0; vibration and the screen will still wake you.").assertExists()
+        rule.onAllNodesWithContentDescription("Warning").assertCountEquals(2)
+        rule.onAllNodesWithText("Switch to walking").assertCountEquals(0)
     }
 
     @Test
