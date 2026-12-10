@@ -13,6 +13,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isSelectable
@@ -124,7 +126,8 @@ class CommuteModeSemanticsTest {
         rule.onNodeWithText("Suggested 8 km for road: buses and cars cover ground fast.").assertExists()
         // R3 sits behind the info icon.
         rule.onAllNodesWithText("If GPS drops", substring = true).assertCountEquals(0)
-        rule.onNodeWithContentDescription("What happens if GPS drops").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        // An M3 IconButton draws 40 dp; its touch target is the 48 dp that Law 14 asks for.
+        rule.onNodeWithContentDescription("What happens if GPS drops").performScrollTo().assertTouchHeightIsEqualTo(48.dp).assertTouchWidthIsEqualTo(48.dp).performClick()
         rule.onNodeWithText("If GPS drops (tunnels), Kairos assumes you could be moving up to 130 km/h by road and warns you early.").assertExists()
         // Still editable; a change is remembered and the hints follow it.
         rule.onNode(hasText("Walk") and isSelectable()).performScrollTo().performClick()
