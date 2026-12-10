@@ -38,6 +38,11 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
 import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmActivity
+import io.github.vedantjoshi23.kairos.feature.trip.platform.TripAlarmDefaults
+import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
+import io.github.vedantjoshi23.kairos.feature.trip.ui.DefaultToneDialog
+import io.github.vedantjoshi23.kairos.feature.trip.ui.DefaultVibrationDialog
+import io.github.vedantjoshi23.kairos.rememberAlarmToneServices
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import io.github.vedantjoshi23.kairos.CrashGuard
@@ -79,6 +84,11 @@ internal fun SettingsScreen(deps: SettingsDeps, onBack: () -> Unit, onNavigate: 
         consentAt = deps.consent.recordedAtMillis(ConsentKind.LOCATION_DISCLOSURE)
     }
     var confirmWithdraw by remember { mutableStateOf(false) }
+    val alarmTones = rememberAlarmToneServices()
+    val alarmDefaultsFlow = remember { TripAlarmDefaults.flow(context) }
+    val alarmDefaults by alarmDefaultsFlow.collectAsState(initial = AlarmDefaults())
+    var editTone by remember { mutableStateOf(false) }
+    var editVibration by remember { mutableStateOf(false) }
 
     SettingsScaffold(title = "Settings", onBack = onBack, snackbar = snackbar) {
         // 1. Map
@@ -130,8 +140,22 @@ internal fun SettingsScreen(deps: SettingsDeps, onBack: () -> Unit, onNavigate: 
             onChange = { on -> scope.launch { deps.settings.setReduceMotion(on) } },
         )
 
-        // 3. Alarms (alarm readiness rows are UX-20, P2)
+        // 3. Alarms (alarm readiness rows are UX-20, P2). Defaults for new alarms (FEAT-ALARM-CUSTOMISATION §3).
         SectionHeader("Alarms")
+        SettingRow(
+            headline = "Default alarm sound",
+            supporting = alarmTones.label(alarmDefaults.tone),
+            leading = KairosIcons.Alarm,
+            trailing = chevron,
+            modifier = Modifier.clickable(onClickLabel = "Change the default alarm sound") { editTone = true },
+        )
+        SettingRow(
+            headline = "Default vibration",
+            supporting = alarmDefaults.vibration.label + "\nAlways on, so you can feel the alarm",
+            leading = KairosIcons.AlarmOn,
+            trailing = chevron,
+            modifier = Modifier.clickable(onClickLabel = "Change the default vibration") { editVibration = true },
+        )
         SettingRow(headline = "Snooze", supporting = "2 minutes", leading = KairosIcons.Snooze)
 
         // 4. Privacy
@@ -233,6 +257,29 @@ internal fun SettingsScreen(deps: SettingsDeps, onBack: () -> Unit, onNavigate: 
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+
+    if (editTone) {
+        DefaultToneDialog(
+            current = alarmDefaults.tone,
+            services = alarmTones,
+            onDismiss = { editTone = false },
+            onSelect = { tone ->
+                editTone = false
+                scope.launch { TripAlarmDefaults.setAlarmDefaults(context, tone, alarmDefaults.vibration) }
+            },
+        )
+    }
+    if (editVibration) {
+        DefaultVibrationDialog(
+            current = alarmDefaults.vibration,
+            services = alarmTones,
+            onDismiss = { editVibration = false },
+            onSelect = { pattern ->
+                editVibration = false
+                scope.launch { TripAlarmDefaults.setAlarmDefaults(context, alarmDefaults.tone, pattern) }
+            },
+        )
     }
 
     if (confirmWithdraw) {

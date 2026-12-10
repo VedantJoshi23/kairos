@@ -143,6 +143,7 @@ class AlarmSound(private val context: Context) {
         spec = ring
         fellBack = false
         _soundFailed.value = false
+        _ringing.value = true
         val gen = ++generation
         if (!wasRinging || vibrationChanged) Vibration.start(context, ring.vibration)
         tryTone(gen, 0)
@@ -155,6 +156,7 @@ class AlarmSound(private val context: Context) {
         spec = null
         fellBack = false
         _soundFailed.value = false
+        _ringing.value = false
         Vibration.stop(context)
     }
 
@@ -278,6 +280,10 @@ class AlarmSound(private val context: Context) {
         internal const val WATCH_MS = 600L
 
         private val _soundFailed = MutableStateFlow(false)
+        private val _ringing = MutableStateFlow(false)
+
+        /** True while an alarm rings; previews stay silent then. */
+        val ringing: StateFlow<Boolean> = _ringing
 
         /** True while an alarm rings with no playable tone at all ("Sound failed: alarm still active"). */
         val soundFailed: StateFlow<Boolean> = _soundFailed

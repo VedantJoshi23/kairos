@@ -85,9 +85,11 @@ import io.github.vedantjoshi23.kairos.feature.map.platform.Overlay
 import io.github.vedantjoshi23.kairos.feature.map.platform.SkinAssets
 import io.github.vedantjoshi23.kairos.feature.map.ui.LocateState
 import io.github.vedantjoshi23.kairos.feature.map.ui.MapScreen
+import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightInput
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightItem
 import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmActivity
+import io.github.vedantjoshi23.kairos.feature.trip.platform.TripAlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmContext
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmTripSheet
@@ -268,6 +270,9 @@ class MainActivity : ComponentActivity() {
         val simulating by simulator.active.collectAsState()
         val welcomeSeen by settings.welcomeSeen.collectAsState(initial = true)
         val pinHintDone by settings.pinHintDone.collectAsState(initial = true)
+        val alarmTones = rememberAlarmToneServices()
+        val alarmDefaultsFlow = remember { TripAlarmDefaults.flow(applicationContext) }
+        val alarmDefaults by alarmDefaultsFlow.collectAsState(initial = AlarmDefaults())
 
         val lightMap = skin?.isLight ?: true
         // Re-asserted on every composition: sheets and dialogs can reset the bar appearance (EVD-057).
@@ -464,10 +469,14 @@ class MainActivity : ComponentActivity() {
                     context = ArmContext(
                         tripDistanceM = me?.let { Geo.distanceMeters(it.position, dest) },
                         preflight = { smallest -> preflightInput(ctx, smallest, disclosed) },
+                        tones = alarmTones,
+                        alarmDefaults = alarmDefaults,
                     ),
-                    onStart = { mode, radii ->
+                    onStart = { mode, radii, contents ->
                         withLocation {
-                            val failure = startTripService(TripService.startIntent(ctx, dest.lat, dest.lon, PIN_LABEL, mode.name, radii.toDoubleArray()))
+                            val failure = startTripService(
+                                TripService.startIntent(ctx, dest.lat, dest.lon, PIN_LABEL, mode.name, radii.toDoubleArray(), contents),
+                            )
                             if (failure == null) {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 arming = false
@@ -624,6 +633,7 @@ class MainActivity : ComponentActivity() {
             PreflightItem.NOTIFICATIONS -> ctx.startActivity(
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName),
             )
+            PreflightItem.ALARM_TONE -> Unit // nothing to open: the bundled tone rings instead (R28)
             else -> requestLocation()
         }
     }

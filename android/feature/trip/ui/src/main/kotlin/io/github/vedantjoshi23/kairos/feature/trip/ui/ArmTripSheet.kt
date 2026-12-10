@@ -2,6 +2,7 @@ package io.github.vedantjoshi23.kairos.feature.trip.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +55,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -65,7 +67,12 @@ import androidx.compose.ui.unit.dp
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
 import io.github.vedantjoshi23.kairos.core.designsystem.LocalReducedMotion
 import io.github.vedantjoshi23.kairos.core.designsystem.tabular
+import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmContent
+import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ArrivalPolicy
+import io.github.vedantjoshi23.kairos.feature.trip.domain.BundledTone
+import io.github.vedantjoshi23.kairos.feature.trip.domain.ToneRef
+import io.github.vedantjoshi23.kairos.feature.trip.domain.TonePolicy
 import io.github.vedantjoshi23.kairos.feature.trip.domain.DistanceFormat
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Preflight
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightFinding
@@ -80,11 +87,20 @@ import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** What the sheet needs from outside BC1, supplied by app/ (composition root). */
-data class ArmContext(val tripDistanceM: Double?, val preflight: (smallestRadiusM: Double) -> PreflightInput)
+/**
+ * What the sheet needs from outside BC1, supplied by app/ (composition root). [tones] and
+ * [alarmDefaults] serve the alarm customisation (FEAT-ALARM-CUSTOMISATION); without [tones]
+ * the bundled sounds and patterns are still offered.
+ */
+data class ArmContext(
+    val tripDistanceM: Double?,
+    val preflight: (smallestRadiusM: Double) -> PreflightInput,
+    val tones: AlarmToneServices? = null,
+    val alarmDefaults: AlarmDefaults = AlarmDefaults(),
+)
 
 /** One alarm being set up; the id keeps each card's state stable when another is removed. */
-private data class AlarmDraft(val id: Int, val meters: Double)
+private data class AlarmDraft(val id: Int, val meters: Double, val content: AlarmContentDraft = AlarmContentDraft())
 
 /** R4: the radii already inside, and the largest of them for the dialog title. */
 private data class InsideAsk(val radiiM: List<Double>, val withinM: Double)
@@ -102,7 +118,7 @@ private data class InsideAsk(val radiiM: List<Double>, val withinM: Double)
 fun ArmTripSheet(
     destinationLabel: String,
     context: ArmContext,
-    onStart: (mode: TravelMode, radiiM: List<Double>) -> Unit,
+    onStart: (mode: TravelMode, radiiM: List<Double>, contents: List<AlarmContent>) -> Unit,
     onFix: (PreflightItem) -> Unit,
     onCancel: () -> Unit,
     onBack: (() -> Unit)? = null,
@@ -115,6 +131,7 @@ fun ArmTripSheet(
     var startAnyway by remember { mutableStateOf(false) }
     var insideAsk by remember { mutableStateOf<InsideAsk?>(null) }
     var editing by remember { mutableStateOf<Int?>(null) } // index of the alarm being typed
+    var customising by remember { mutableStateOf<Int?>(null) } // index of the alarm whose details are open
 
     val haptics = LocalHapticFeedback.current
     val reducedMotion = LocalReducedMotion.current
@@ -125,12 +142,22 @@ fun ArmTripSheet(
     // Compose 1.7 has neither type, so both use LongPress.
     fun start(radii: List<Double>) {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        onStart(mode, radii)
+        onStart(mode, radii, alarms.map { it.content.toContent(context.alarmDefaults.vibration) })
+    }
+
+    /** R26 with R28: names of alarms whose resolved tone can't be opened now (a warning, never a block). */
+    fun unplayableTones(): List<String> {
+        val tones = context.tones ?: return emptyList()
+        return alarms.filter { d ->
+            val tone = TonePolicy.resolve(d.content.tone, null, context.alarmDefaults.tone)
+            tone !is ToneRef.Bundled && !tones.canPlay(tone)
+        }.map { it.content.displayName(it.meters) }
     }
 
     fun pressStart() {
         val radii = alarms.map { it.meters }
-        val result = Preflight.check(context.preflight(radii.min())) // R26: every press reruns every check
+        // R26: every press reruns every check.
+        val result = Preflight.check(context.preflight(radii.min()).copy(unplayableToneAlarms = unplayableTones()))
         if (!Preflight.canStart(result)) {
             findings = result
             startAnyway = false
@@ -192,9 +219,14 @@ fun ArmTripSheet(
                     AlarmCard(
                         index = i,
                         meters = draft.meters,
+                        content = draft.content,
+                        toneLabel = context.tones?.label(draft.content.tone ?: context.alarmDefaults.tone)
+                            ?: (draft.content.tone as? ToneRef.Bundled)?.tone?.label ?: BundledTone.FALLBACK.label,
+                        vibrationLabel = (draft.content.vibration ?: context.alarmDefaults.vibration).label,
                         removable = alarms.size >= 2,
                         onChange = { m -> alarms[i] = draft.copy(meters = m) },
                         onEdit = { editing = i },
+                        onCustomise = { customising = i },
                         onRemove = { alarms.removeAt(i) },
                     )
                     if (i == 0 && suggestion != null && abs(draft.meters - suggestion) > 1.0) {
@@ -268,6 +300,29 @@ fun ArmTripSheet(
                 onConfirm = { m ->
                     if (i < alarms.size) alarms[i] = alarms[i].copy(meters = m)
                     editing = null
+                },
+            )
+        }
+    }
+
+    customising?.let { i ->
+        val current = alarms.getOrNull(i)
+        if (current == null) {
+            customising = null
+        } else {
+            AlarmDetailsDialog(
+                alarmNumber = i + 1,
+                radiusM = current.meters,
+                initial = current.content,
+                defaultTone = context.alarmDefaults.tone,
+                defaultVibration = context.alarmDefaults.vibration,
+                services = context.tones,
+                onDismiss = { customising = null },
+                onConfirm = { content ->
+                    if (i < alarms.size) alarms[i] = alarms[i].copy(content = content)
+                    customising = null
+                    // A changed tone may have cleared or caused a tone warning: re-check on the next Start.
+                    if (findings.any { it.item == PreflightItem.ALARM_TONE }) startAnyway = false
                 },
             )
         }
@@ -347,9 +402,13 @@ private fun ModePicker(mode: TravelMode, onSelect: (TravelMode) -> Unit) {
 private fun AlarmCard(
     index: Int,
     meters: Double,
+    content: AlarmContentDraft,
+    toneLabel: String,
+    vibrationLabel: String,
     removable: Boolean,
     onChange: (Double) -> Unit,
     onEdit: () -> Unit,
+    onCustomise: () -> Unit,
     onRemove: () -> Unit,
 ) {
     val invalid = !RadiusPolicy.isValid(meters)
@@ -397,6 +456,44 @@ private fun AlarmCard(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+            AlarmDetailsRow(
+                name = content.displayName(meters),
+                description = content.description.trim().ifBlank { null },
+                sound = "$toneLabel · $vibrationLabel vibration",
+                alarmNumber = n,
+                onClick = onCustomise,
+            )
+        }
+    }
+}
+
+/**
+ * The alarm's name, description, sound and vibration at a glance; tapping opens the editor
+ * (FEAT-ALARM-CUSTOMISATION §3). One TalkBack node with a click label; ≥48 dp; wraps at 200%.
+ */
+@Composable
+private fun AlarmDetailsRow(name: String, description: String?, sound: String, alarmNumber: Int, onClick: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(onClickLabel = "Edit name, sound and vibration for alarm $alarmNumber", role = Role.Button, onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(name, style = MaterialTheme.typography.titleSmall)
+                if (description != null) {
+                    Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(sound, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(KairosIcons.ChevronRight, contentDescription = null)
         }
     }
 }
