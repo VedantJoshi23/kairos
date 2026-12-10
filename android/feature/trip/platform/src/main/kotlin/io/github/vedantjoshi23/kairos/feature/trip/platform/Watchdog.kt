@@ -51,8 +51,12 @@ object Watchdog {
 
 private val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-/** Reads only the DP TripBootRecord, never CE storage, the bus or the network (direct-boot constraint). */
-private fun evaluateAndAlert(context: Context, afterBoot: Boolean, done: () -> Unit) {
+/**
+ * Reads only the DP TripBootRecord, never CE storage, the bus or the network (direct-boot constraint).
+ * Internal (not private) only so the direct-boot instrumented test can call it with a context
+ * that records CE access (STD-TESTING rule 2(i)).
+ */
+internal fun evaluateAndAlert(context: Context, afterBoot: Boolean, done: () -> Unit) {
     val appContext = context.applicationContext ?: context
     receiverScope.launch {
         try {

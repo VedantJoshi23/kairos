@@ -77,7 +77,9 @@ object Vibration {
 
 /** Looping sound on the alarm stream, until dismissed (ADR-0005). */
 class AlarmSound(private val context: Context) {
-    private var player: MediaPlayer? = null
+    /** Internal (not private) only so the safety-path instrumented tests can inspect it. */
+    internal var player: MediaPlayer? = null
+        private set
 
     fun start() {
         if (player != null) return

@@ -48,11 +48,18 @@ import javax.inject.Singleton
 class AndroidLocationAccess @Inject constructor(@ApplicationContext private val context: Context) : LocationAccessProvider {
     @Volatile var disclosureRecorded: Boolean = false
 
+    /**
+     * The Play services check, as a `ConnectionResult` code. A var only so the R26 instrumented
+     * test can simulate missing or outdated Play services (STD-TESTING rule 2(h)); production
+     * never reassigns it.
+     */
+    internal var playServicesStatus: () -> Int = { GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) }
+
     override fun current(): LocationAccess {
         val fine = granted(Manifest.permission.ACCESS_FINE_LOCATION)
         val coarse = granted(Manifest.permission.ACCESS_COARSE_LOCATION)
         val lm = context.getSystemService(LocationManager::class.java)
-        val gms = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
+        val gms = playServicesStatus() == ConnectionResult.SUCCESS
         return LocationAccess(
             disclosureRecorded = disclosureRecorded,
             permissionGranted = fine || coarse,
