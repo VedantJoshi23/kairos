@@ -154,6 +154,7 @@ class TripDatabaseMigrationTest {
         val db = TripDatabase.build(context, name)
         try {
             runBlocking {
+                db.dao().deactivate("t1") // the migrated trip; e1 is the one active trip below
                 val trip = TripEntity("e1", 1.0, 2.0, "Grocer A", "WALK", active = true)
                 val stops = listOf(
                     StopEntity("s2", "e1", 1, "Pharmacy", 1.1, 2.1, null, "PENDING", null, null),
