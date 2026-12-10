@@ -9,6 +9,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.data.TripStore
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmState
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmTriggerMode
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Destination
+import io.github.vedantjoshi23.kairos.feature.trip.domain.ElapsedClock
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Fix
 import io.github.vedantjoshi23.kairos.feature.trip.domain.FixSource
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Heartbeat
@@ -26,9 +27,11 @@ import org.junit.runner.RunWith
 
 /**
  * R4 "Arm anyway" survives a restart (FEAT-ARRIVAL-ALARM §3; DIV-009 criterion 4;
- * DISC-DATA-MODEL v1.5.1). An alarm armed inside its radius is stored in trip.db with its
+ * DISC-DATA-MODEL v1.5.2). An alarm armed inside its radius is pending until a fresh,
+ * accurate fix inside confirms it as ARRIVAL. A confirmed alarm is stored in trip.db with its
  * trigger mode and listed in TripBootRecord; after the process dies and the trip is resumed
- * (R25), it still waits for the arrival distance instead of ringing at once.
+ * (R25), it still waits for the arrival distance instead of ringing at once. A pending alarm
+ * resumes as RADIUS. The clock is a fake elapsed realtime ([now]).
  */
 @RunWith(AndroidJUnit4::class)
 class ArmAnywayPersistenceTest {
@@ -36,6 +39,8 @@ class ArmAnywayPersistenceTest {
     private val tripId = TripId("arm-anyway-persistence-test")
     private val anyway = AlarmId("anyway")
     private val outer = AlarmId("outer")
+    private var now = 0L
+    private val clock = ElapsedClock { now }
 
     private fun at(kmNorth: Double) = LatLng(base.lat + kmNorth / 111.195, base.lon)
 
@@ -43,10 +48,10 @@ class ArmAnywayPersistenceTest {
     private fun armed(): TripSession {
         val radii = listOf(10_000.0, 2_000.0)
         val modes = io.github.vedantjoshi23.kairos.feature.trip.domain.ArrivalPolicy.triggerModesForArmAnyway(10_000.0, radii)
-        assertEquals(listOf(AlarmTriggerMode.ARRIVAL, AlarmTriggerMode.RADIUS), modes)
+        assertEquals(listOf(AlarmTriggerMode.PENDING_ARRIVAL, AlarmTriggerMode.RADIUS), modes)
         return TripSession.start(
-            tripId, Destination(at(10.0), "Station"), TravelMode.RAIL, listOf(anyway to radii[0], outer to radii[1]), 0,
-            triggerModes = mapOf(anyway to modes[0], outer to modes[1]),
+            tripId, Destination(at(10.0), "Station"), TravelMode.RAIL, listOf(anyway to radii[0], outer to radii[1]), now,
+            triggerModes = mapOf(anyway to modes[0], outer to modes[1]), clock = clock,
         ).first
     }
 
@@ -64,7 +69,9 @@ class ArmAnywayPersistenceTest {
     @Test
     fun armAnyway_killAndResume_stillWaitsForTheArrivalDistance() = runBlocking {
         val s = armed()
+        now = 1_000
         assertTrue("inside the radius at 5 km: no ring", s.onFix(Fix(at(5.0), 10.0, 1_000, FixSource.GPS)).fired().isEmpty())
+        assertEquals("a fresh, accurate fix confirms it", AlarmTriggerMode.ARRIVAL, s.alarms.first { it.id == anyway }.triggerMode)
         val wallNow = System.currentTimeMillis()
         TripStore.save(context, TripRecords.toStored(s, wallNow, 2_000))
         BootRecordStore.write(context, s.bootRecord(Heartbeat(wallNow, 2_000, 1)))
@@ -92,14 +99,33 @@ class ArmAnywayPersistenceTest {
     }
 
     @Test
+    fun aRestartWhilePendingResumesAsRadius() = runBlocking {
+        val s = armed()
+        now = 40_000
+        s.onFix(Fix(at(5.0), 10.0, 0, FixSource.GPS)) // 40 s old: does not confirm
+        assertEquals(AlarmTriggerMode.PENDING_ARRIVAL, s.alarms.first { it.id == anyway }.triggerMode)
+        val wallNow = System.currentTimeMillis()
+        TripStore.save(context, TripRecords.toStored(s, wallNow, 41_000))
+        BootRecordStore.write(context, s.bootRecord(Heartbeat(wallNow, 41_000, 1)))
+        assertEquals(listOf("PENDING_ARRIVAL", "RADIUS"), BootRecordStore.read(context)!!.alarmTriggerModes)
+
+        val stored = TripStore.activeTrip(context)!!
+        assertEquals("PENDING_ARRIVAL", stored.alarms.first { it.id == "anyway" }.triggerMode)
+        now = 500_000
+        val (resumed, _) = TripSession.restore(tripId, TravelMode.RAIL, TripRecords.toStops(stored, wallNow, now), now, clock = clock)
+        assertEquals(AlarmTriggerMode.RADIUS, resumed.alarms.first { it.id == anyway }.triggerMode)
+        assertEquals("rings at the radius", listOf(anyway), resumed.onFix(Fix(at(5.0), 10.0, now, FixSource.GPS)).fired())
+    }
+
+    @Test
     fun aRevertedAlarmIsStoredAsARadiusAlarm() = runBlocking {
         val s = armed()
-        s.onFix(Fix(at(-1.5), 10.0, 1_000, FixSource.GPS)) // 11.5 km out: past 10 km + 1 km
+        s.onFix(Fix(at(-1.5), 10.0, 1_000, FixSource.GPS)) // 11.5 km out: outside the 10 km radius, so RADIUS at once
         val wallNow = System.currentTimeMillis()
         TripStore.save(context, TripRecords.toStored(s, wallNow, 2_000))
         val stored = TripStore.activeTrip(context)!!
         assertEquals("RADIUS", stored.alarms.first { it.id == "anyway" }.triggerMode)
-        val (resumed, _) = TripSession.restore(tripId, TravelMode.RAIL, TripRecords.toStops(stored, wallNow, 9_000), 9_000)
+        val (resumed, _) = TripSession.restore(tripId, TravelMode.RAIL, TripRecords.toStops(stored, wallNow, 9_000), 9_000, clock = clock)
         assertEquals(listOf(anyway), resumed.onFix(Fix(at(0.5), 10.0, 10_000, FixSource.GPS)).fired())
     }
 
@@ -107,9 +133,9 @@ class ArmAnywayPersistenceTest {
     fun theStartIntentCarriesTheTriggerModes() {
         val intent = TripService.startIntent(
             context, 1.0, 2.0, "Station", TravelMode.RAIL.name, doubleArrayOf(10_000.0, 2_000.0),
-            triggerModes = listOf(AlarmTriggerMode.ARRIVAL, AlarmTriggerMode.RADIUS),
+            triggerModes = listOf(AlarmTriggerMode.PENDING_ARRIVAL, AlarmTriggerMode.RADIUS),
         )
-        assertEquals(AlarmTriggerMode.ARRIVAL, TripService.triggerModeExtra(intent, 0))
+        assertEquals(AlarmTriggerMode.PENDING_ARRIVAL, TripService.triggerModeExtra(intent, 0))
         assertEquals(AlarmTriggerMode.RADIUS, TripService.triggerModeExtra(intent, 1))
         assertEquals("a missing entry is RADIUS", AlarmTriggerMode.RADIUS, TripService.triggerModeExtra(intent, 2))
         val old = TripService.startIntent(context, 1.0, 2.0, "Station", TravelMode.RAIL.name, doubleArrayOf(10_000.0))

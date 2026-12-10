@@ -27,6 +27,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmState
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmTriggerMode
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Destination
+import io.github.vedantjoshi23.kairos.feature.trip.domain.ElapsedClock
 import io.github.vedantjoshi23.kairos.feature.trip.domain.DistanceFormat
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Fix
 import io.github.vedantjoshi23.kairos.feature.trip.domain.FixSource
@@ -62,6 +63,9 @@ class TripService : LifecycleService() {
     private lateinit var alerts: PhoneAlertAdapter
     private var session: TripSession? = null
     private var jobs = mutableListOf<Job>()
+
+    /** Elapsed realtime, the clock of every fix: a pending R4 alarm's confirming fix is at most 30 s old on it. */
+    private val elapsedClock = ElapsedClock { SystemClock.elapsedRealtime() }
 
     /** The app's alarm defaults, kept current for fire time (FEAT-ALARM-CUSTOMISATION; R28). */
     @Volatile private var alarmDefaults = AlarmDefaults()
@@ -123,7 +127,7 @@ class TripService : LifecycleService() {
         val contents = alarms.indices.associate { i -> alarms[i].first to contentExtra(intent, i) }
         val triggers = alarms.indices.associate { i -> alarms[i].first to triggerModeExtra(intent, i) }
         val (s, effects) = TripSession.start(
-            TripId(UUID.randomUUID().toString()), dest, mode, alarms, SystemClock.elapsedRealtime(), contents, triggers,
+            TripId(UUID.randomUUID().toString()), dest, mode, alarms, SystemClock.elapsedRealtime(), contents, triggers, elapsedClock,
         )
         begin(s, effects)
     }
@@ -137,7 +141,7 @@ class TripService : LifecycleService() {
             InterruptedNotifier.clear(this@TripService)
             val (s, effects) = TripSession.restore(
                 TripId(stored.trip.id), TravelMode.valueOf(stored.trip.mode), stops, SystemClock.elapsedRealtime(),
-                r3SpeedCapMps = stored.trip.r3SpeedCapMps,
+                r3SpeedCapMps = stored.trip.r3SpeedCapMps, clock = elapsedClock,
             )
             begin(s, effects)
         }
@@ -312,7 +316,7 @@ class TripService : LifecycleService() {
 
         /**
          * [contents] and [triggerModes] line up with [radiiM]; a missing entry gets the defaults.
-         * [triggerModes] holds ARRIVAL only for alarms armed through R4's "Arm anyway" (DIV-009).
+         * [triggerModes] holds PENDING_ARRIVAL only for alarms armed through R4's "Arm anyway" (DIV-009).
          */
         fun startIntent(
             context: Context,

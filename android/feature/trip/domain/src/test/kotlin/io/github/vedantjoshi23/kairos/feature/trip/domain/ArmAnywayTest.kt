@@ -14,6 +14,8 @@ import kotlin.test.assertTrue
  * on every fix (so K1's raise applies on the next fix), and becomes a RADIUS alarm for good once
  * a fix puts the user more than max(10% of the radius, 200 m) outside it. R3 uses the arrival
  * distance for it. Stops lie on a north-south line through [base]; the user moves along it.
+ * These tests start from an alarm already confirmed as ARRIVAL; how "Arm anyway" gets there
+ * from PENDING_ARRIVAL is [ArmAnywayPendingTest].
  */
 class ArmAnywayTest {
     private val base = LatLng(19.0760, 72.8777)
@@ -255,7 +257,7 @@ class ArmAnywayTest {
     @Test
     fun armAnywayMarksOnlyTheAlarmsAlreadyInside() {
         assertEquals(
-            listOf(AlarmTriggerMode.ARRIVAL, AlarmTriggerMode.RADIUS, AlarmTriggerMode.ARRIVAL),
+            listOf(AlarmTriggerMode.PENDING_ARRIVAL, AlarmTriggerMode.RADIUS, AlarmTriggerMode.PENDING_ARRIVAL),
             ArrivalPolicy.triggerModesForArmAnyway(3_000.0, listOf(10_000.0, 2_000.0, 3_000.0)),
         )
         assertEquals(listOf(AlarmTriggerMode.RADIUS), ArrivalPolicy.triggerModesForArmAnyway(null, listOf(10_000.0)))

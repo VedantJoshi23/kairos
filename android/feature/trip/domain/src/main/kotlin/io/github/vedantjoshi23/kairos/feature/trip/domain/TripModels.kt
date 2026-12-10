@@ -21,13 +21,25 @@ enum class AlarmState { ARMED, SNOOZED, FIRED, DISMISSED;
 }
 
 /**
- * What makes an armed alarm fire (FEAT-ARRIVAL-ALARM §3, R4; DIV-009, DISC-DATA-MODEL v1.5.1).
- * [RADIUS]: the first fix within its radius. [ARRIVAL]: armed through the R4 dialog's
- * "Arm anyway" while already inside the radius; it fires at its stop's current R17 arrival
- * distance instead, and becomes [RADIUS] for good once a fix puts the user clearly outside the
- * radius ([TriggerPolicy.revertsToRadius]). The change is one-way: only ever earlier (Law 2).
+ * What makes an armed alarm fire (FEAT-ARRIVAL-ALARM §3, R4; DIV-009; DISC-DATA-MODEL v1.5.2).
+ * - [RADIUS]: the first fix within its radius.
+ * - [PENDING_ARRIVAL]: armed through the R4 dialog's "Arm anyway". It never fires while
+ *   pending. A qualifying fix inside the radius ([TriggerPolicy.confirms]) makes it [ARRIVAL];
+ *   any fix outside the radius, the 120 s timeout, or a restart makes it [RADIUS] for good.
+ * - [ARRIVAL]: confirmed inside its radius; it fires at its stop's current R17 arrival distance,
+ *   and becomes [RADIUS] for good once a fix puts the user clearly outside the radius
+ *   ([TriggerPolicy.revertsToRadius]).
+ * Every change to [RADIUS] is one-way and only ever earlier (Law 2).
  */
-enum class AlarmTriggerMode { RADIUS, ARRIVAL }
+enum class AlarmTriggerMode { RADIUS, ARRIVAL, PENDING_ARRIVAL }
+
+/**
+ * The host's monotonic clock (elapsed realtime, ms), injected so the R4 confirmation's fix-age
+ * bound can be tested with a fake. Without one, no fix can confirm a pending R4 alarm.
+ */
+fun interface ElapsedClock {
+    fun nowMs(): Long
+}
 
 data class Alarm(
     val id: AlarmId,
@@ -37,7 +49,7 @@ data class Alarm(
     val snoozeUntilElapsedMs: Long? = null,
     /** Name, description, tone and vibration (FEAT-ALARM-CUSTOMISATION); device-only. */
     val content: AlarmContent = AlarmContent(),
-    /** R4: [AlarmTriggerMode.ARRIVAL] only for an alarm armed through "Arm anyway". */
+    /** R4: [AlarmTriggerMode.PENDING_ARRIVAL] when armed through "Arm anyway"; see [AlarmTriggerMode]. */
     val triggerMode: AlarmTriggerMode = AlarmTriggerMode.RADIUS,
 )
 

@@ -21,10 +21,13 @@ import io.github.vedantjoshi23.kairos.core.kernel.TripId
  * safety behaviour earlier: each stop keeps its own R17 default, only ever raised, and R3
  * uses [r3SpeedCapMps], the highest speed cap of any mode used in the trip.
  *
- * An alarm armed through R4's "Arm anyway" ([AlarmTriggerMode.ARRIVAL]) fires at its stop's
- * current R17 arrival distance, recomputed on every fix, so a raise by a mode change applies on
- * the next fix (K1). A fix clearly outside its radius makes it a radius alarm for good, which
- * can only make it earlier ([TriggerPolicy]; DIV-009 option (a)).
+ * An alarm armed through R4's "Arm anyway" starts [AlarmTriggerMode.PENDING_ARRIVAL] and never
+ * fires while pending. A qualifying fix inside its radius confirms it as ARRIVAL; any fix outside
+ * the radius, 120 s without either, or a restart makes it RADIUS for good. A confirmed ARRIVAL
+ * alarm fires at its stop's current R17 arrival distance, recomputed on every fix, so a raise by
+ * a mode change applies on the next fix (K1), and a fix clearly outside its radius makes it a
+ * radius alarm for good ([TriggerPolicy]; DIV-009 option (a) and the stale-fix ruling).
+ * [clock] is the host's elapsed realtime, for the confirming fix's age.
  */
 class TripSession private constructor(
     val tripId: TripId,
@@ -32,6 +35,7 @@ class TripSession private constructor(
     initialStops: List<Stop>,
     startedElapsedMs: Long,
     storedR3SpeedCapMps: Double?,
+    private val clock: ElapsedClock?,
 ) {
     /** The trip's current mode (R22); [changeTripMode] changes it. TripState carries it, so no event does. */
     var mode: TravelMode = initialMode
@@ -60,6 +64,10 @@ class TripSession private constructor(
     private val lastDistanceM = HashMap<StopId, Double>()
     private val progressDistanceM = HashMap<StopId, Double>()
     private val arrivalReported = initialStops.filter { it.state == StopState.ARRIVED || it.state == StopState.DONE }.map { it.id }.toHashSet()
+    /** When each pending R4 alarm was armed, for its 120 s timeout. */
+    private val pendingSince = HashMap<AlarmId, Long>().apply {
+        initialStops.flatMap { it.alarms }.filter { it.triggerMode == AlarmTriggerMode.PENDING_ARRIVAL }.forEach { put(it.id, startedElapsedMs) }
+    }
     private var locationLostAlerted = false
     private var staleAlerted = false
 
@@ -118,6 +126,7 @@ class TripSession private constructor(
             nowElapsedMs: Long,
             contents: Map<AlarmId, AlarmContent> = emptyMap(),
             triggerModes: Map<AlarmId, AlarmTriggerMode> = emptyMap(),
+            clock: ElapsedClock? = null,
         ): Pair<TripSession, List<TripEffect>> {
             require(alarms.isNotEmpty()) { "a trip needs at least one alarm" }
             require(alarms.all { RadiusPolicy.isValid(it.second) }) { "radius out of range" }
@@ -126,7 +135,7 @@ class TripSession private constructor(
                 Alarm(id, radius, content = contents[id] ?: AlarmContent(), triggerMode = triggerModes[id] ?: AlarmTriggerMode.RADIUS)
             }
             val stop = Stop(singleStopId(tripId), destination.label, destination.position, armed)
-            val session = TripSession(tripId, mode, listOf(stop), nowElapsedMs, null)
+            val session = TripSession(tripId, mode, listOf(stop), nowElapsedMs, null, clock)
             return session to listOf(TripEffect.Publish(TripEvent.TripStarted(tripId)))
         }
 
@@ -135,13 +144,19 @@ class TripSession private constructor(
          * Every alarm of every stop is armed at once (ADR-0011 point 2). The caller has run
          * pre-flight and the R4 dialog per alarm.
          */
-        fun start(tripId: TripId, mode: TravelMode, plan: List<StopPlan>, nowElapsedMs: Long): Pair<TripSession, List<TripEffect>> {
+        fun start(
+            tripId: TripId,
+            mode: TravelMode,
+            plan: List<StopPlan>,
+            nowElapsedMs: Long,
+            clock: ElapsedClock? = null,
+        ): Pair<TripSession, List<TripEffect>> {
             require(plan.size in 1..StopRules.MAX_STOPS) { "a trip holds 1 to ${StopRules.MAX_STOPS} stops" }
             require(plan.map { it.id }.toSet().size == plan.size) { "duplicate stop id" }
             val stops = plan.mapIndexed { i, p -> armStop(p, i + 1) }
             val ids = stops.flatMap { s -> s.alarms.map { it.id } }
             require(ids.toSet().size == ids.size) { "duplicate alarm id" }
-            val session = TripSession(tripId, mode, stops, nowElapsedMs, null)
+            val session = TripSession(tripId, mode, stops, nowElapsedMs, null, clock)
             return session to listOf(TripEffect.Publish(TripEvent.TripStarted(tripId)))
         }
 
@@ -165,8 +180,9 @@ class TripSession private constructor(
             mode: TravelMode,
             alarms: List<Alarm>,
             nowElapsedMs: Long,
+            clock: ElapsedClock? = null,
         ): Pair<TripSession, List<TripEffect>> =
-            restore(tripId, mode, listOf(Stop(singleStopId(tripId), destination.label, destination.position, alarms)), nowElapsedMs)
+            restore(tripId, mode, listOf(Stop(singleStopId(tripId), destination.label, destination.position, alarms)), nowElapsedMs, clock = clock)
 
         /**
          * Resumes a persisted trip after an interruption (R25). Only a foreground user
@@ -174,7 +190,9 @@ class TripSession private constructor(
          * fired, because elapsed time from an earlier boot is meaningless. [stops] are in
          * the user's order of visit; their items and ticks come back as they were, with
          * their arrival defaults. [r3SpeedCapMps] is the stored cap (R29); it is never
-         * lower than [mode]'s.
+         * lower than [mode]'s. A pending R4 alarm comes back as RADIUS: its arming fix is from
+         * before the interruption, so it can no longer be confirmed. A confirmed ARRIVAL alarm
+         * stays ARRIVAL.
          */
         fun restore(
             tripId: TripId,
@@ -182,16 +200,18 @@ class TripSession private constructor(
             stops: List<Stop>,
             nowElapsedMs: Long,
             r3SpeedCapMps: Double? = null,
+            clock: ElapsedClock? = null,
         ): Pair<TripSession, List<TripEffect>> {
             require(stops.any { it.isLive && it.hasActiveAlarm }) { "nothing to resume" }
             val normalised = stops.map { stop ->
                 stop.copy(
                     alarms = stop.alarms.map {
-                        if (it.state == AlarmState.SNOOZED) it.copy(state = AlarmState.FIRED, snoozeUntilElapsedMs = null) else it
+                        val alarm = if (it.triggerMode == AlarmTriggerMode.PENDING_ARRIVAL) it.copy(triggerMode = AlarmTriggerMode.RADIUS) else it
+                        if (alarm.state == AlarmState.SNOOZED) alarm.copy(state = AlarmState.FIRED, snoozeUntilElapsedMs = null) else alarm
                     },
                 )
             }
-            val session = TripSession(tripId, mode, normalised, nowElapsedMs, r3SpeedCapMps)
+            val session = TripSession(tripId, mode, normalised, nowElapsedMs, r3SpeedCapMps, clock)
             val reRing = normalised.flatMap { stop ->
                 stop.alarms.filter { it.state == AlarmState.FIRED }.map { TripEffect.Raise(session.arrivalAlert(stop, it)) }
             }
@@ -208,6 +228,7 @@ class TripSession private constructor(
         locationLostAlerted = false
         var progressed = false
         var stateChanged = false
+        val nowElapsedMs = clock?.nowMs()
         for (stop in byId.values.toList()) {
             if (!stop.isLive) continue
             val distance = Geo.distanceMeters(fix.position, stop.position)
@@ -224,13 +245,14 @@ class TripSession private constructor(
             // R17 at this fix, from the stop's current default: firing changes no alarm's activeness.
             val arrivalM = ArrivalPolicy.arrivalDistanceM(defaultOf(stop), stop.alarms)
             val alarms = stop.alarms.map { alarm ->
-                // R4: clearly outside the radius, an 'Arm anyway' alarm becomes a radius alarm for good.
-                val current = if (alarm.state == AlarmState.ARMED && TriggerPolicy.revertsToRadius(alarm, distance)) {
-                    alarm.copy(triggerMode = AlarmTriggerMode.RADIUS)
-                } else {
-                    alarm
-                }
-                if (current.state == AlarmState.ARMED && distance <= TriggerPolicy.triggerDistanceM(current, arrivalM)) {
+                // R4: a pending alarm is confirmed, reverted or left pending, and its new mode
+                // applies from this fix; then, clearly outside the radius, an ARRIVAL alarm
+                // becomes a radius alarm for good.
+                val current = if (alarm.state == AlarmState.ARMED) settle(alarm, fix, distance, nowElapsedMs) else alarm
+                if (current.state == AlarmState.ARMED &&
+                    current.triggerMode != AlarmTriggerMode.PENDING_ARRIVAL &&
+                    distance <= TriggerPolicy.triggerDistanceM(current, arrivalM)
+                ) {
                     effects += TripEffect.Publish(TripEvent.AlarmFired(tripId, current.id).at(stop.id))
                     effects += TripEffect.Raise(arrivalAlert(stop, current))
                     fired = true
@@ -259,13 +281,44 @@ class TripSession private constructor(
         return effects
     }
 
+    /** The R4 trigger-mode transitions of an armed alarm at one fix. */
+    private fun settle(alarm: Alarm, fix: Fix, distance: Double, nowElapsedMs: Long?): Alarm {
+        var mode = alarm.triggerMode
+        if (mode == AlarmTriggerMode.PENDING_ARRIVAL) {
+            mode = TriggerPolicy.resolvePending(alarm, fix, distance, nowElapsedMs, pendingSinceOf(alarm.id))
+            if (mode != AlarmTriggerMode.PENDING_ARRIVAL) pendingSince.remove(alarm.id)
+        }
+        if (mode == AlarmTriggerMode.ARRIVAL && TriggerPolicy.revertsToRadius(alarm.copy(triggerMode = mode), distance)) {
+            mode = AlarmTriggerMode.RADIUS
+        }
+        return if (mode == alarm.triggerMode) alarm else alarm.copy(triggerMode = mode)
+    }
+
+    private fun pendingSinceOf(alarmId: AlarmId): Long = pendingSince[alarmId] ?: startedElapsedMs
+
+    /** Records when a newly armed alarm became pending, for its 120 s timeout. */
+    private fun notePending(alarm: Alarm, nowElapsedMs: Long?) {
+        if (alarm.triggerMode == AlarmTriggerMode.PENDING_ARRIVAL) {
+            pendingSince[alarm.id] = nowElapsedMs ?: clock?.nowMs() ?: lastFix?.elapsedMs ?: startedElapsedMs
+        }
+    }
+
     /** Called periodically by the trip service: snooze expiry, location loss (R3), stale trip (R24). */
     fun onTick(nowElapsedMs: Long): List<TripEffect> {
         if (ended) return emptyList()
         val effects = mutableListOf<TripEffect>()
 
         for (stop in byId.values.toList()) {
-            val alarms = stop.alarms.map { alarm ->
+            val alarms = stop.alarms.map { pending ->
+                // R4: unconfirmed for 120 s, a pending alarm becomes RADIUS and rings on the next fix inside.
+                val alarm = if (pending.triggerMode == AlarmTriggerMode.PENDING_ARRIVAL &&
+                    TriggerPolicy.timedOut(pendingSinceOf(pending.id), nowElapsedMs)
+                ) {
+                    pendingSince.remove(pending.id)
+                    pending.copy(triggerMode = AlarmTriggerMode.RADIUS)
+                } else {
+                    pending
+                }
                 val until = alarm.snoozeUntilElapsedMs
                 if (alarm.state == AlarmState.SNOOZED && until != null && nowElapsedMs >= until) {
                     // Re-ring the same alert regardless of distance (Invariant 12).
@@ -377,7 +430,9 @@ class TripSession private constructor(
         require(alarms.none { it.id == alarmId }) { "duplicate alarm id" }
         if (ended) return emptyList()
         val stop = byId.values.first()
-        byId[stop.id] = stop.copy(alarms = stop.alarms + Alarm(alarmId, radiusM, content = content, triggerMode = triggerMode))
+        val alarm = Alarm(alarmId, radiusM, content = content, triggerMode = triggerMode)
+        notePending(alarm, null)
+        byId[stop.id] = stop.copy(alarms = stop.alarms + alarm)
         return emptyList()
     }
 
@@ -398,7 +453,9 @@ class TripSession private constructor(
         if (ended) return emptyList()
         val stop = requireNotNull(liveStop(stopId)) { "no such stop" }
         require(stop.alarms.size < StopRules.MAX_ALARMS) { "a stop has at most ${StopRules.MAX_ALARMS} alarms" }
-        byId[stopId] = stop.copy(alarms = stop.alarms + Alarm(alarmId, radiusM, content = content, triggerMode = triggerMode))
+        val alarm = Alarm(alarmId, radiusM, content = content, triggerMode = triggerMode)
+        notePending(alarm, nowElapsedMs)
+        byId[stopId] = stop.copy(alarms = stop.alarms + alarm)
         touch(nowElapsedMs)
         return emptyList()
     }
@@ -417,6 +474,7 @@ class TripSession private constructor(
         if (ended) return emptyList()
         require(byId.values.count { it.isLive } < StopRules.MAX_STOPS) { "up to ${StopRules.MAX_STOPS} stops per trip" }
         byId[stop.id] = stop
+        stop.alarms.forEach { notePending(it, nowElapsedMs) }
         order = order.filter { byId.getValue(it).isLive } + stop.id + order.filter { !byId.getValue(it).isLive }
         touch(nowElapsedMs)
         return listOf(TripEffect.Publish(TripEvent.StopAdded(tripId, stop.id)))

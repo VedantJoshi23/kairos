@@ -57,7 +57,7 @@ data class AlarmPlan(
     val id: AlarmId,
     val radiusM: Double,
     val content: AlarmContent = AlarmContent(),
-    /** [AlarmTriggerMode.ARRIVAL] only when the user chose "Arm anyway" in the R4 dialog for this alarm. */
+    /** [AlarmTriggerMode.PENDING_ARRIVAL] only when the user chose "Arm anyway" in the R4 dialog for this alarm. */
     val triggerMode: AlarmTriggerMode = AlarmTriggerMode.RADIUS,
 )
 

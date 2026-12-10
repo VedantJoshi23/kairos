@@ -49,16 +49,39 @@ object ArrivalPolicy {
         radiiM.filter { currentDistanceM <= it }
 
     /**
-     * R4 "Arm anyway": each alarm the user is already inside is armed [AlarmTriggerMode.ARRIVAL];
-     * every other alarm stays [AlarmTriggerMode.RADIUS], so none fires later than its radius (Law 2).
+     * R4 "Arm anyway": each alarm the user is already inside is armed [AlarmTriggerMode.PENDING_ARRIVAL],
+     * to be confirmed by a qualifying fix; every other alarm stays [AlarmTriggerMode.RADIUS], so
+     * none fires later than its radius (Law 2).
      * With no known distance nothing is inside, and every alarm is a radius alarm.
      */
     fun triggerModesForArmAnyway(currentDistanceM: Double?, radiiM: List<Double>): List<AlarmTriggerMode> =
-        radiiM.map { if (currentDistanceM != null && currentDistanceM <= it) AlarmTriggerMode.ARRIVAL else AlarmTriggerMode.RADIUS }
+        radiiM.map { if (currentDistanceM != null && currentDistanceM <= it) AlarmTriggerMode.PENDING_ARRIVAL else AlarmTriggerMode.RADIUS }
 }
 
 /** How an armed alarm's trigger is evaluated per fix (R4, R17; DIV-009 option (a)). */
 object TriggerPolicy {
+    /** A confirming fix is at most this old, on elapsed realtime. */
+    const val CONFIRM_MAX_AGE_MS = 30_000L
+
+    /** The accuracy bound's floor. */
+    const val CONFIRM_MIN_ACCURACY_M = 100.0
+
+    /** A pending R4 alarm no fix has confirmed or reverted within this long of arming becomes RADIUS. */
+    const val PENDING_TIMEOUT_MS = 120_000L
+
+    /** The worst accuracy a confirming fix may have: max(100 m, 10% of the radius). */
+    fun confirmAccuracyM(radiusM: Double): Double = max(CONFIRM_MIN_ACCURACY_M, REVERT_RADIUS_SHARE * radiusM)
+
+    /**
+     * Whether [fix], at [distanceM] from the stop, confirms a pending R4 alarm of [radiusM]: it is at
+     * most 30 s old at [nowElapsedMs], its accuracy is within [confirmAccuracyM], and the whole
+     * accuracy circle lies inside the radius (distance + accuracy <= radius).
+     */
+    fun confirms(fix: Fix, distanceM: Double, radiusM: Double, nowElapsedMs: Long): Boolean =
+        nowElapsedMs - fix.elapsedMs in 0..CONFIRM_MAX_AGE_MS &&
+            fix.accuracyM <= confirmAccuracyM(radiusM) &&
+            distanceM + fix.accuracyM <= radiusM
+
     /** The revert margin's floor: GPS jitter at the radius's edge must not revert an R4 alarm. */
     const val REVERT_MIN_MARGIN_M = 200.0
 
@@ -67,6 +90,24 @@ object TriggerPolicy {
 
     /** The distance beyond the radius at which an ARRIVAL alarm becomes a RADIUS alarm for good. */
     fun revertMarginM(radiusM: Double): Double = max(REVERT_RADIUS_SHARE * radiusM, REVERT_MIN_MARGIN_M)
+
+    /**
+     * The mode a pending R4 alarm takes at [fix] (the owner-proxy ruling on DIV-009's stale-fix
+     * edge): RADIUS once [PENDING_TIMEOUT_MS] have passed since [pendingSinceMs], or for a fix
+     * outside the radius by any amount (no margin); ARRIVAL for a confirming fix ([confirms]);
+     * otherwise still pending. With no [nowElapsedMs] (no clock) nothing confirms, and the
+     * timeout is measured to the fix's own time.
+     */
+    fun resolvePending(alarm: Alarm, fix: Fix, distanceM: Double, nowElapsedMs: Long?, pendingSinceMs: Long): AlarmTriggerMode = when {
+        alarm.triggerMode != AlarmTriggerMode.PENDING_ARRIVAL -> alarm.triggerMode
+        timedOut(pendingSinceMs, nowElapsedMs ?: fix.elapsedMs) -> AlarmTriggerMode.RADIUS
+        distanceM > alarm.radiusM -> AlarmTriggerMode.RADIUS
+        nowElapsedMs != null && confirms(fix, distanceM, alarm.radiusM, nowElapsedMs) -> AlarmTriggerMode.ARRIVAL
+        else -> AlarmTriggerMode.PENDING_ARRIVAL
+    }
+
+    /** Whether a pending R4 alarm armed at [pendingSinceMs] has reached its 120 s timeout at [nowElapsedMs]. */
+    fun timedOut(pendingSinceMs: Long, nowElapsedMs: Long): Boolean = nowElapsedMs - pendingSinceMs >= PENDING_TIMEOUT_MS
 
     /** A fix this far out puts the user clearly outside [alarm]'s radius: it reverts to RADIUS. */
     fun revertsToRadius(alarm: Alarm, distanceM: Double): Boolean =
@@ -78,7 +119,8 @@ object TriggerPolicy {
      * the smallest active radius at the stop, so an ARRIVAL alarm never fires outside its radius.
      */
     fun triggerDistanceM(alarm: Alarm, stopArrivalM: Double): Double = when (alarm.triggerMode) {
-        AlarmTriggerMode.RADIUS -> alarm.radiusM
+        // A pending alarm never fires (see [TripSession.onFix]); R3 treats it as a radius alarm.
+        AlarmTriggerMode.RADIUS, AlarmTriggerMode.PENDING_ARRIVAL -> alarm.radiusM
         AlarmTriggerMode.ARRIVAL -> stopArrivalM
     }
 }

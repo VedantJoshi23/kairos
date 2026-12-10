@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 
 /**
- * Trip, Stop, ChecklistItem and Alarm in credential-encrypted storage (DISC-DATA-MODEL v1.5.1;
+ * Trip, Stop, ChecklistItem and Alarm in credential-encrypted storage (DISC-DATA-MODEL v1.5.2;
  * one database per context). Since v3 the trip row's position and label are a summary (the
  * next stop); the stops are the truth. [mode] is the trip's current mode.
  */
@@ -83,8 +83,10 @@ data class AlarmEntity(
     /** v3: the alarm's own stop (FEAT-ERRAND-TRIP §6). Null only in a row no migration has touched. */
     val stopId: String? = null,
     /**
-     * v5 (DISC-DATA-MODEL v1.5.1; DIV-009): `RADIUS` or `ARRIVAL` (an R4 "Arm anyway" alarm).
-     * Null, or anything unknown, reads as `RADIUS`, which never fires later than the radius.
+     * v5 (DISC-DATA-MODEL v1.5.1; DIV-009): `RADIUS`, `ARRIVAL` (a confirmed R4 "Arm anyway"
+     * alarm) or, since v1.5.2, `PENDING_ARRIVAL` (an unconfirmed one), which is text in the same
+     * column, so no schema change. Null, or anything unknown, reads as `RADIUS`, which never fires
+     * later than the radius.
      */
     val triggerMode: String? = null,
 ) {

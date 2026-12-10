@@ -37,6 +37,7 @@ data class TripBootRecordProto(
     @ProtoNumber(9) val armedStopLabels: List<String> = emptyList(),
     @ProtoNumber(10) val armedStopCount: Int = 0,
     // v1.5.1 (DISC-DATA-MODEL; DIV-009): each alarm's trigger mode, in alarmStates order; empty means all RADIUS.
+    // v1.5.2 adds the value PENDING_ARRIVAL; unknown values read as RADIUS.
     @ProtoNumber(11) val alarmTriggerModes: List<String> = emptyList(),
 )
 
