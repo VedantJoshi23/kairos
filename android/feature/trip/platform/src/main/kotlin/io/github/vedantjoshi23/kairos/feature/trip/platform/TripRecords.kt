@@ -11,6 +11,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.data.TripEntity
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Alarm
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmContent
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmState
+import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmTriggerMode
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ChecklistItem
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ItemId
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Stop
@@ -45,7 +46,7 @@ internal object TripRecords {
                         it.id.value, trip, it.radiusM, it.state.name,
                         name = it.content.name, description = it.content.description,
                         toneRef = it.content.tone?.encoded, vibrationPattern = it.content.vibration.name,
-                        stopId = st.id.value,
+                        stopId = st.id.value, triggerMode = it.triggerMode.name,
                     )
                 }
             },
@@ -87,5 +88,10 @@ internal object TripRecords {
         AlarmId(it.id), it.radiusM, AlarmState.valueOf(it.state),
         // Tones re-resolve here, at resume after unlock (FEAT-ALARM-CUSTOMISATION §7).
         content = AlarmContent.of(it.name, it.description, ToneRef.parse(it.toneRef), VibrationPatternId.parse(it.vibrationPattern)),
+        triggerMode = triggerMode(it.triggerMode),
     )
+
+    /** A stored trigger mode (DISC-DATA-MODEL v1.5.1): null or unknown reads as RADIUS, never later than the radius (Law 2). */
+    fun triggerMode(stored: String?): AlarmTriggerMode =
+        AlarmTriggerMode.entries.firstOrNull { it.name == stored } ?: AlarmTriggerMode.RADIUS
 }

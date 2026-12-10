@@ -25,7 +25,8 @@ import org.junit.runner.RunWith
  * still rings (Law 1). v2 -> v3 (FEAT-ERRAND-TRIP §6): a single-destination trip becomes one
  * stop and its alarms point at it, unchanged. v3 -> v4 (FEAT-COMMUTE-MODE §6; R29): each trip
  * gets its mode's R3 speed cap and each stop its trip mode's arrival default, so nothing
- * rings differently. Old tables are created exactly as Room 2.6
+ * rings differently. v4 -> v5 (DISC-DATA-MODEL v1.5.1; DIV-009): every existing alarm is a
+ * RADIUS alarm, as every alarm was before. Old tables are created exactly as Room 2.6
  * generated them; opening the database through [TripDatabase.build] runs the migrations and
  * Room's schema validation.
  */
@@ -271,6 +272,76 @@ class TripDatabaseMigrationTest {
                 assertEquals("WALK", loaded.trip.mode)
                 assertEquals(50.0, loaded.trip.r3SpeedCapMps!!, 0.0)
                 assertEquals(500.0, loaded.stops.single().arrivalDefaultM!!, 0.0)
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    /** v4 as M1b shipped it: v3 plus Trip.r3SpeedCapMps and Stop.arrivalDefaultM, filled from each trip's mode. */
+    private fun createV4() {
+        createV3()
+        SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.execSQL("ALTER TABLE `trip` ADD COLUMN `r3SpeedCapMps` REAL")
+            db.execSQL("ALTER TABLE `stop` ADD COLUMN `arrivalDefaultM` REAL")
+            db.execSQL("UPDATE trip SET r3SpeedCapMps = CASE mode WHEN 'RAIL' THEN 50.0 WHEN 'WALK' THEN 2.5 ELSE NULL END")
+            db.execSQL("UPDATE stop SET arrivalDefaultM = (SELECT CASE t.mode WHEN 'RAIL' THEN 500.0 WHEN 'WALK' THEN 100.0 ELSE NULL END FROM trip t WHERE t.id = stop.tripId)")
+            // A Rail trip changed to Walk mid-trip (M1b), ended.
+            db.execSQL("INSERT INTO trip VALUES ('m1', 1.0, 2.0, 'Station', 'WALK', 0, 50.0)")
+            db.execSQL("INSERT INTO stop VALUES ('m1s', 'm1', 0, 'Station', 1.0, 2.0, NULL, 'PENDING', NULL, NULL, 500.0)")
+            db.execSQL("INSERT INTO alarm (id, tripId, radiusM, state, stopId) VALUES ('m1a', 'm1', 2000.0, 'ARMED', 'm1s')")
+            db.version = 4
+        }
+    }
+
+    @Test
+    fun v4AlarmsBecomeRadiusAlarmsWithEverythingElseUnchanged() {
+        createV4()
+        val db = TripDatabase.build(context, name)
+        try {
+            runBlocking {
+                val stored = TripStore.load(db)!!
+                assertEquals("t1", stored.trip.id)
+                assertEquals(50.0, stored.trip.r3SpeedCapMps!!, 0.0)
+                assertEquals(500.0, stored.stops.single().arrivalDefaultM!!, 0.0)
+                val alarms = stored.alarms.sortedBy { it.id }
+                assertEquals(listOf("a1" to "ARMED", "a2" to "FIRED"), alarms.map { it.id to it.state })
+                assertEquals(listOf(10_000.0, 2_000.0), alarms.map { it.radiusM })
+                assertEquals(listOf("stop-t1", "stop-t1"), alarms.map { it.stopId })
+                assertEquals("Wake up", alarms[0].name)
+                assertEquals(listOf("RADIUS", "RADIUS"), alarms.map { it.triggerMode })
+                // Every alarm of every trip, ended ones included.
+                for (trip in listOf("t0", "e1", "m1")) {
+                    val rows = db.dao().alarmsFor(trip)
+                    assertTrue(trip, rows.isNotEmpty())
+                    assertTrue(trip, rows.all { it.triggerMode == "RADIUS" })
+                }
+                assertEquals(500.0, db.dao().stopsFor("m1").single().arrivalDefaultM!!, 0.0)
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun anArmAnywayAlarmsTriggerModeRoundTrips() {
+        createV4()
+        val db = TripDatabase.build(context, name)
+        try {
+            runBlocking {
+                db.dao().deactivate("t1")
+                val trip = TripEntity("r4", 1.0, 2.0, "Station", "RAIL", active = true, r3SpeedCapMps = 50.0)
+                val stops = listOf(StopEntity("r4s", "r4", 0, "Station", 1.0, 2.0, null, "PENDING", null, null, arrivalDefaultM = 500.0))
+                val alarms = listOf(
+                    AlarmEntity("r4a", "r4", 10_000.0, "ARMED", stopId = "r4s", triggerMode = "ARRIVAL"),
+                    AlarmEntity("r4b", "r4", 2_000.0, "ARMED", stopId = "r4s", triggerMode = "RADIUS"),
+                )
+                TripStore.write(db, StoredTrip(trip, stops, emptyList(), alarms))
+                val loaded = TripStore.load(db)!!
+                assertEquals(mapOf("r4a" to "ARRIVAL", "r4b" to "RADIUS"), loaded.alarms.associate { it.id to it.triggerMode })
+                // Reverting to RADIUS is written back.
+                TripStore.write(db, StoredTrip(trip, stops, emptyList(), alarms.map { it.copy(triggerMode = "RADIUS") }))
+                assertTrue(TripStore.load(db)!!.alarms.all { it.triggerMode == "RADIUS" })
             }
         } finally {
             db.close()

@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 
 /**
- * Trip, Stop, ChecklistItem and Alarm in credential-encrypted storage (DISC-DATA-MODEL v1.5.0;
+ * Trip, Stop, ChecklistItem and Alarm in credential-encrypted storage (DISC-DATA-MODEL v1.5.1;
  * one database per context). Since v3 the trip row's position and label are a summary (the
  * next stop); the stops are the truth. [mode] is the trip's current mode.
  */
@@ -82,8 +82,14 @@ data class AlarmEntity(
     val vibrationPattern: String? = null,
     /** v3: the alarm's own stop (FEAT-ERRAND-TRIP §6). Null only in a row no migration has touched. */
     val stopId: String? = null,
+    /**
+     * v5 (DISC-DATA-MODEL v1.5.1; DIV-009): `RADIUS` or `ARRIVAL` (an R4 "Arm anyway" alarm).
+     * Null, or anything unknown, reads as `RADIUS`, which never fires later than the radius.
+     */
+    val triggerMode: String? = null,
 ) {
-    override fun toString(): String = "AlarmEntity(id=$id, tripId=$tripId, stopId=$stopId, radiusM=$radiusM, state=$state)"
+    override fun toString(): String =
+        "AlarmEntity(id=$id, tripId=$tripId, stopId=$stopId, radiusM=$radiusM, state=$state, triggerMode=$triggerMode)"
 }
 
 @Dao
@@ -109,7 +115,7 @@ internal interface TripDao {
 
 @Database(
     entities = [TripEntity::class, StopEntity::class, ChecklistItemEntity::class, AlarmEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 internal abstract class TripDatabase : RoomDatabase() {
@@ -179,6 +185,18 @@ internal abstract class TripDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v4 -> v5: Alarm.triggerMode (DISC-DATA-MODEL v1.5.1; DIV-009; STD-DATABASE rules 1 and
+         * 3). One additive nullable column, set to RADIUS for every existing alarm: before v5 every
+         * alarm fired at its radius, so each fires exactly as it did (Law 1).
+         */
+        val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `alarm` ADD COLUMN `triggerMode` TEXT")
+                db.execSQL("UPDATE `alarm` SET `triggerMode` = 'RADIUS'")
+            }
+        }
+
         /** A SQL CASE over a mode column; an unknown mode stays NULL and reads as its mode's value. */
         private fun byMode(column: String, value: (TravelMode) -> Double): String =
             TravelMode.entries.joinToString(" ", prefix = "CASE $column ", postfix = " ELSE NULL END") { "WHEN '${it.name}' THEN ${value(it)}" }
@@ -188,7 +206,7 @@ internal abstract class TripDatabase : RoomDatabase() {
 
         fun build(context: Context, name: String): TripDatabase =
             Room.databaseBuilder(context.applicationContext, TripDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
 
         /** CE storage: only call after the user has unlocked the device. */

@@ -18,7 +18,7 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /**
- * TripBootRecord in device-protected storage (DISC-DATA-MODEL v1.4.0; STD-DATABASE
+ * TripBootRecord in device-protected storage (DISC-DATA-MODEL v1.5.1; STD-DATABASE
  * rule 2). Proto field numbers are fixed and never reused. No coordinates, and no stop
  * notes, checklist items or alarm names (DOM-TRIP Invariant 17): stop labels only.
  */
@@ -36,6 +36,8 @@ data class TripBootRecordProto(
     // v1.4.0 (DISC-DATA-MODEL; FEAT-ERRAND-TRIP §6): new numbers, labels only, never notes or items.
     @ProtoNumber(9) val armedStopLabels: List<String> = emptyList(),
     @ProtoNumber(10) val armedStopCount: Int = 0,
+    // v1.5.1 (DISC-DATA-MODEL; DIV-009): each alarm's trigger mode, in alarmStates order; empty means all RADIUS.
+    @ProtoNumber(11) val alarmTriggerModes: List<String> = emptyList(),
 )
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -89,6 +91,7 @@ internal fun TripBootRecordProto.toDomain(): TripBootRecord? = if (tripId.isEmpt
     },
     armedStopLabels = armedStopLabels,
     armedStopCount = armedStopCount,
+    alarmTriggerModes = alarmTriggerModes,
 )
 
 internal fun TripBootRecord.toProto(): TripBootRecordProto = TripBootRecordProto(
@@ -102,4 +105,5 @@ internal fun TripBootRecord.toProto(): TripBootRecordProto = TripBootRecordProto
     heartbeatBootCount = heartbeat?.bootCount ?: -1,
     armedStopLabels = armedStopLabels.take(TripBootRecord.MAX_STOP_LABELS),
     armedStopCount = armedStopCount,
+    alarmTriggerModes = alarmTriggerModes,
 )

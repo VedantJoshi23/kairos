@@ -24,6 +24,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.data.TripStore
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmContent
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmState
+import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmTriggerMode
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Destination
 import io.github.vedantjoshi23.kairos.feature.trip.domain.DistanceFormat
@@ -120,7 +121,10 @@ class TripService : LifecycleService() {
         if (radii.isEmpty()) return
         val alarms = radii.map { AlarmId(UUID.randomUUID().toString()) to it }
         val contents = alarms.indices.associate { i -> alarms[i].first to contentExtra(intent, i) }
-        val (s, effects) = TripSession.start(TripId(UUID.randomUUID().toString()), dest, mode, alarms, SystemClock.elapsedRealtime(), contents)
+        val triggers = alarms.indices.associate { i -> alarms[i].first to triggerModeExtra(intent, i) }
+        val (s, effects) = TripSession.start(
+            TripId(UUID.randomUUID().toString()), dest, mode, alarms, SystemClock.elapsedRealtime(), contents, triggers,
+        )
         begin(s, effects)
     }
 
@@ -286,6 +290,7 @@ class TripService : LifecycleService() {
         const val EXTRA_DESCRIPTIONS = "descriptions"
         const val EXTRA_TONES = "tones"
         const val EXTRA_VIBRATIONS = "vibrations"
+        const val EXTRA_TRIGGER_MODES = "triggerModes"
         private const val FOREGROUND_ID = 0x4B52
         private const val TAG = "KairosTrip"
 
@@ -305,7 +310,10 @@ class TripService : LifecycleService() {
         private val _active = MutableStateFlow(false)
         val active: StateFlow<Boolean> = _active
 
-        /** [contents] lines up with [radiiM]; a missing entry gets the defaults. */
+        /**
+         * [contents] and [triggerModes] line up with [radiiM]; a missing entry gets the defaults.
+         * [triggerModes] holds ARRIVAL only for alarms armed through R4's "Arm anyway" (DIV-009).
+         */
         fun startIntent(
             context: Context,
             lat: Double,
@@ -314,6 +322,7 @@ class TripService : LifecycleService() {
             mode: String,
             radiiM: DoubleArray,
             contents: List<AlarmContent> = emptyList(),
+            triggerModes: List<AlarmTriggerMode> = emptyList(),
         ): Intent =
             context.serviceIntent(ACTION_START)
                 .putExtra(EXTRA_LAT, lat).putExtra(EXTRA_LON, lon).putExtra(EXTRA_LABEL, label)
@@ -322,6 +331,7 @@ class TripService : LifecycleService() {
                 .putExtra(EXTRA_DESCRIPTIONS, contents.map { it.description ?: "" }.toTypedArray())
                 .putExtra(EXTRA_TONES, contents.map { it.tone?.encoded ?: "" }.toTypedArray())
                 .putExtra(EXTRA_VIBRATIONS, contents.map { it.vibration.name }.toTypedArray())
+                .putExtra(EXTRA_TRIGGER_MODES, triggerModes.map { it.name }.toTypedArray())
 
         /** Changes the running trip's mode (FEAT-COMMUTE-MODE §3: `changeTripMode`). No trip: nothing happens. */
         fun changeModeIntent(context: Context, mode: TravelMode): Intent = context.serviceIntent(ACTION_CHANGE_MODE).putExtra(EXTRA_MODE, mode.name)
@@ -333,5 +343,9 @@ class TripService : LifecycleService() {
             tone = ToneRef.parse(intent.getStringArrayExtra(EXTRA_TONES)?.getOrNull(i)),
             vibration = VibrationPatternId.parse(intent.getStringArrayExtra(EXTRA_VIBRATIONS)?.getOrNull(i)),
         )
+
+        /** Alarm [i]'s trigger mode from a start intent; anything missing or unknown is RADIUS (never later, Law 2). */
+        internal fun triggerModeExtra(intent: Intent, i: Int): AlarmTriggerMode =
+            TripRecords.triggerMode(intent.getStringArrayExtra(EXTRA_TRIGGER_MODES)?.getOrNull(i))
     }
 }
