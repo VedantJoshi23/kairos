@@ -1,13 +1,13 @@
 ---
 id: DOM-TRIP
 title: "Domain: Trip & Alarms"
-version: 1.1.0
+version: 1.2.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-10
 milestone: M5
 category: Domains
 priority: Critical
@@ -19,8 +19,8 @@ related_documents:
   - DISC-HIDDEN-BUSINESS-RULES
   - DISC-DATA-MODEL
 related_domains: [DOM-KERNEL, DOM-LOCATION, DOM-MAP]
-related_features: []
-related_decisions: [ADR-0005, ADR-0006]
+related_features: [FEAT-ARRIVAL-ALARM, FEAT-ERRAND-TRIP, FEAT-ALARM-CUSTOMISATION]
+related_decisions: [ADR-0005, ADR-0006, ADR-0011]
 tags:
   - domain
 risk: High
@@ -33,19 +33,22 @@ complexity: High
 
 Authored under Oriveda `OV-006` (Frozen) through `PRM-DOMAIN`.
 Lifecycle: **Frozen** v1.0.0 (2026-11-02, KC-164), after owner-proxy
-review (ADR-0001). It binds to CONST-CORE and ARCH-SYSTEM (both
+review (ADR-0001). **v1.2.0 is Frozen** (2026-12-10, ADR-0011;
+EVD-058), after owner-proxy approval with edits C1–C7 (KC-200). It binds to CONST-CORE and ARCH-SYSTEM (both
 Frozen). Ownership is restated from
 ARCH-SYSTEM §1, not re-derived.
 
 ## 1. Overview
 
-The headline utility: user-started trips that hold one or more arrival alarms and raise loud alerts on arrival, location loss, staleness and interruption. It is UI-independent (Law 13) and owns the AlertPort contract.
+The headline utility: user-started trips that hold one or more **stops** *(v1.2.0)*, each with one or more arrival alarms, and raise loud alerts on arrival, location loss, staleness and interruption. It is UI-independent (Law 13) and owns the AlertPort contract.
 
 ## 2. Ownership
 
 ### Owns
 
 - Trip, Alarm, TripBootRecord (DP)
+- *(v1.2.0)* **Stop** (a destination with a name, note and state) and **ChecklistItem**; the stop order as set by the user or accepted from a suggestion (it does not compute the order, ADR-0012)
+- *(v1.2.0)* Alarm content: name, description, tone reference and vibration pattern, and their resolution and fallback (R28)
 - Arming, pre-flight (R26) and the arm-inside-radius dialog logic (R4)
 - Arrival evaluation (R1, R17), location-loss estimation (R3), stale-trip detection (R24)
 - Interrupted-trip detection: the direct-boot receiver plus the heartbeat watchdog, both in `feature/trip/platform/boot` (R25, ADR-0005)
@@ -64,21 +67,21 @@ The headline utility: user-started trips that hold one or more arrival alarms an
 
 ### Invariant 1
 
-> An arrival alarm fires on straight-line distance to the destination and never depends on the route; a route-aware refinement may only make it fire earlier.
+> An arrival alarm fires on straight-line distance to **its own stop** (the destination, read per stop) and never depends on the route; a route-aware refinement may only make it fire earlier.
 
-**Source:** Law 2; R1; KC-080
+**Source:** Law 2; R1; KC-080; ADR-0011 *(v1.2.0 wording)*
 
 ### Invariant 2
 
-> One trip session holds every armed alarm. Dismissing one alarm disarms only that alarm. The session ends only when every alarm has fired and been dismissed, or the user ends the trip.
+> One trip session holds every armed alarm **of every stop**. Dismissing one alarm disarms only that alarm. The session ends only when every alarm has fired and been dismissed, or the user ends the trip. Removing a stop or marking it done is a confirmed user edit of that stop's alarms *(v1.2.0)*.
 
 **Source:** Law 2; R2
 
 ### Invariant 3
 
-> Arrival distance = min(the mode default: 500 m road/rail, 100 m walk/cycle; the smallest armed radius). Reaching it never ends a session with an armed alarm.
+> Arrival distance **per stop** = min(the mode default: 500 m road/rail, 100 m walk/cycle; the smallest armed radius at that stop). Reaching it never ends a session with an armed alarm.
 
-**Source:** R17, R22
+**Source:** R17, R22, R27 *(v1.2.0)*
 
 ### Invariant 4
 
@@ -94,7 +97,7 @@ The headline utility: user-started trips that hold one or more arrival alarms an
 
 ### Invariant 6
 
-> Location loss raises the distinct 'location lost near destination' alert, never an arrival alarm.
+> Location loss raises the distinct 'location lost near destination' alert, never an arrival alarm. With several stops it is judged against every stop with an armed alarm, and names the nearest *(v1.2.0, R27)*.
 
 **Source:** R3; Law 1
 
@@ -124,7 +127,7 @@ The headline utility: user-started trips that hold one or more arrival alarms an
 
 ### Invariant 11
 
-> Trip, Alarm and TripBootRecord never leave the device.
+> Trip, Stop, ChecklistItem, Alarm (with its name, description and tone) and TripBootRecord never leave the device. Only bare coordinates may be sent, in a route query composed by `app/` (Law 5; ADR-0012) *(v1.2.0)*.
 
 **Source:** Law 5; R8
 
@@ -140,9 +143,34 @@ The headline utility: user-started trips that hold one or more arrival alarms an
 
 **Source:** Law 5; Law 6; STD-OBSERVABILITY rule 5
 
+### Invariant 14 *(v1.2.0)*
+
+> The stop order never gates an alarm. Every armed alarm of every stop is evaluated on every fix, whatever the order.
+
+**Source:** Law 2; ADR-0011
+
+### Invariant 15 *(v1.2.0)*
+
+> Alarms that ring at the same time are all presented and all keep ringing until each is dismissed or snoozed. No alarm suppresses, merges away or delays another.
+
+**Source:** Law 2 ("never not at all"); Law 1; R2
+
+### Invariant 16 *(v1.2.0)*
+
+> An arrival alarm always has a playable tone. No silent option exists. An unplayable chosen tone falls back to the bundled tone within the decision→ring budget. Vibration cannot be turned off. R3 and R25 alerts keep fixed, distinct tones.
+
+**Source:** Law 1; Law 14; R3; R28
+
+### Invariant 17 *(v1.2.0)*
+
+> Stop notes, checklist items and alarm names never enter DP storage. TripBootRecord holds at most the armed stops' labels.
+
+**Source:** ARCH-SYSTEM §1 direct-boot constraint; Law 5; DISC-DATA-MODEL v1.4.0
+
 ## 4. API Surface
 
 - `TripApi.arm(destination, mode, alarms)`, `end()`, `editAlarms()`, `state: StateFlow<TripState>`
+- *(v1.2.0)* `TripApi.arm(plan)`, `addStop`, `editStop`, `removeStop`, `reorderStops`, `markStopDone`, `setItemChecked`, `setAlarmDefaults` (FEAT-ERRAND-TRIP, FEAT-ALARM-CUSTOMISATION)
 - `AlertPort` (implemented by adapters: phone notification/FGS audio now, BC11 later)
 - `DemoTripApi.play()`
 - `TripApi.clearSafetyLog(): ErasureConfirmation` (v1.1.0)
@@ -152,8 +180,9 @@ The headline utility: user-started trips that hold one or more arrival alarms an
 ### Publishes
 
 - TripStarted / TripEnded / TripResumed
-- AlarmFired / AlarmDismissed / AlarmSnoozed
-- ArrivalReached
+- AlarmFired / AlarmDismissed / AlarmSnoozed (with `stopId`, v1.2.0)
+- ArrivalReached (with `stopId`, v1.2.0)
+- StopAdded / StopRemoved / StopDone *(v1.2.0)*
 - LocationLostNearDestination
 - StaleTripDetected
 - TripInterrupted
@@ -165,8 +194,8 @@ The headline utility: user-started trips that hold one or more arrival alarms an
 
 ## 6. Data Ownership
 
-- Room `trip.db` (CE): Trip, Alarm, SafetyLogEntry (v1.1.0)
-- Proto DataStore in DP storage: TripBootRecord {tripId, armed, destinationLabel, alarmStates, heartbeatAt, heartbeatElapsedMs, heartbeatBootCount} (DISC-DATA-MODEL v1.2.0)
+- Room `trip.db` (CE): Trip, Stop, ChecklistItem (v1.2.0), Alarm, SafetyLogEntry (v1.1.0)
+- Proto DataStore in DP storage: TripBootRecord {tripId, armed, destinationLabel, alarmStates, heartbeatAt, heartbeatElapsedMs, heartbeatBootCount, armedStopLabels, armedStopCount} (DISC-DATA-MODEL v1.4.0; the last two are new field numbers, v1.2.0)
 
 ## 7. Dependencies
 
@@ -220,6 +249,7 @@ forbidden_dependencies:
 - Stale trip: 3 h without progress raises a prompt that never auto-ends a trip with an armed alarm (R24).
 - Alarm volume 0 or DND: pre-flight warns; S3 verifies 'alarms allowed'.
 - Starting the demo while a real trip runs is refused.
+- *(v1.2.0)* Two stops' alarms ring together (Invariant 15); a stop is removed while ringing; stop C is reached before B (Invariant 14); a chosen tone is unplayable (Invariant 16).
 
 ## 9. Open Questions
 
@@ -244,3 +274,12 @@ Spike clause: open questions are settled by S3. A failure revises this spec thro
 The additions use only edges that are already declared (BC4→BC1, BC9→BC5, BC9→BC4).
 No owner decision is narrowed. Consistent with CONST-CORE, ARCH-SYSTEM and DISC-DATA-MODEL v1.3.0.
 Result: passes (KC-165).
+
+## Revision History (continued)
+
+- **v1.2.0 (2026-12-10):** one destination becomes 1–10 stops
+  (ADR-0011): Stop and ChecklistItem; per-stop wording of Invariants 1,
+  2, 3, 6 and 11; new Invariants 14–17; stop events; TripBootRecord stop
+  labels; alarm content (FEAT-ALARM-CUSTOMISATION). §7 dependencies are
+  unchanged: the order arrives through `app/`, never from DOM-ROUTING.
+  Approved by the owner proxy with edits C1–C7 and Frozen (KC-200; EVD-058).

@@ -1,13 +1,13 @@
 ---
 id: STD-PERFORMANCE
 title: "Performance Budgets"
-version: 1.0.0
+version: 1.1.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-10
 milestone: M4
 category: Standard
 priority: High
@@ -21,7 +21,8 @@ required_by: []
 related_documents: []
 related_domains: []
 related_features: []
-related_decisions: []
+related_decisions:
+  - ADR-0013
 tags:
   - standard
 risk: Medium
@@ -53,6 +54,7 @@ on a **mid-range** and a **low-end** reference device named at M8 start.
 | Fix → alarm decision (BC1) | ≤ 1 s | ≤ 1 s | instrumented test |
 | Alarm decision → audible ring and vibration started | ≤ 2 s | ≤ 2 s | S3 / instrumented test |
 | Trip session battery (far mode) | ≤ 3% per hour | ≤ 5% per hour | Battery Historian, S3 |
+| Trip session with turn-by-turn guidance active *(v1.1.0)* | ≤ 6%/hour | ≤ 8%/hour | Battery Historian on the N2 device run |
 | R25 detection latency | **Measured known bound** (heartbeat threshold plus `setAndAllowWhileIdle` deferral under Doze, roughly 9+ min). Not a promised target | same | S3 |
 
 1. Every 3D skin declares its 2D fallback and is tested against the
@@ -68,7 +70,8 @@ on a **mid-range** and a **low-end** reference device named at M8 start.
 ## Exceptions
 
 The numbers are provisional until S1 and S3 report. They may then be
-revised once, recording the measured baselines.
+revised once, recording the measured baselines. *(v1.1.0)* The guidance
+battery budget is provisional until measured, as with S3.
 
 ## Enforcement
 
@@ -79,3 +82,10 @@ release.
 
 Checked against CONST-CORE Laws 1–14, ARCH-SYSTEM, and ADR-0002..0009 as
 amended: no contradiction. Result: passes.
+
+## Revision History
+
+- **v1.1.0 (2026-12-10):** adds the battery budget for a trip session
+  with turn-by-turn guidance active (ADR-0013; FEAT-TURN-BY-TURN).
+  Provisional until measured. Approved by the owner proxy (edit C2,
+  KC-200).

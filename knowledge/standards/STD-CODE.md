@@ -1,13 +1,13 @@
 ---
 id: STD-CODE
 title: "Code Conventions"
-version: 1.0.0
+version: 1.1.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-10
 milestone: M4
 category: Standard
 priority: High
@@ -92,8 +92,23 @@ CI:
 - a **dependency denylist** for ads, analytics, Firebase Analytics and
   Crashlytics (ARCH-SYSTEM §4 rule 5; Law 8). Play Integrity and
   Credential Manager are explicitly allowed.
+- *(v1.1.0)* **Explicitly allowed:** `org.maplibre.navigation:navigation-core`
+  (MIT; ADR-0013), only in `feature/routing`, on two conditions:
+  - `navigation-location-gms-android` is never on the classpath (Law 13);
+  - the resolved dependency tree passes the denylist, with no telemetry
+    or analytics artifacts (Law 8). A CI check asserts both.
+  `navigation-ui-android` is not allowed (DOM-MAP Invariants 1, 2, 4).
+  Inside `feature/routing`, the LocationEngine adapter may construct
+  `android.location.Location` value objects from `LocationFixDto`; it may
+  not call `LocationManager`, `FusedLocationProviderClient` or any
+  location request API (detekt + boundary checks enforce this).
 
 ## Architecture Review (2026-11-02)
 
 Checked against CONST-CORE Laws 1–14, ARCH-SYSTEM, and ADR-0002..0009 as
 amended: no contradiction. Result: passes.
+
+## Revision History
+
+- **v1.1.0 (2026-12-10):** adds the navigation SDK to the
+  explicitly allowed list, with its exclusions (ADR-0013). Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).

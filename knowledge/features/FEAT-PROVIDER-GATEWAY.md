@@ -1,13 +1,13 @@
 ---
 id: FEAT-PROVIDER-GATEWAY
 title: "Kairos — Feature: Provider Gateway"
-version: 1.0.1
+version: 1.1.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-10
 milestone: M6
 category: Features
 priority: High
@@ -26,8 +26,12 @@ required_by: []
 related_documents: []
 related_domains:
   - DOM-GATEWAY
-related_features: []
-related_decisions: []
+related_features:
+  - FEAT-ROUTE-PREVIEW
+  - FEAT-TURN-BY-TURN
+related_decisions:
+  - ADR-0012
+  - ADR-0013
 tags:
   - feature
 risk: High
@@ -39,6 +43,7 @@ complexity: Medium
 Authored under Oriveda `OV-007` (Frozen) through `PRM-FEATURE`.
 Lifecycle: **Frozen** v1.0.0 (2026-11-02, KC-166), after owner-proxy
 rounds 1–2 (ADR-0001). Freezing does not start implementation (KC-107).
+**v1.1.0 is Frozen** (2026-12-10, EVD-058, ADR-0012, ADR-0013), after owner-proxy approval with edits C1–C7 (KC-200).
 
 **Context.** Binds: CONST-CORE v1.0.0, ARCH-SYSTEM v1.1.0, ADR-0002..0009
 v1.0.0, DISC-HIDDEN-BUSINESS-RULES v1.1.0 and DISC-DATA-MODEL v1.2.0;
@@ -75,10 +80,14 @@ add no module dependency.
 - [ ] Play Integrity on gateway sessions within its free quota (**flagged**). When the quota is exhausted, rate-limit-only.
 - [ ] ACRA ingest `/v1/crash`: rate-limited; payloads with location fields are rejected; reports kept 90 days.
 - [ ] Provider error rates are exported as metrics (STD-OBSERVABILITY 3).
+- [ ] *(v1.1.0)* `POST /v1/route/multi` (ADR-0012): 1–10 stops plus origin. OSRM `trip` (optimise) or `route` (fixed order). It returns the order, per-leg distance and duration, the geometry and attribution. Per-client cap **6/min**. OSRM aggregate ≤1 request/s.
+- [ ] *(v1.1.0)* `POST /v1/route/guidance` (ADR-0013): returns one normalised directions response with maneuvers, banner and voice text, from Valhalla (FOSSGIS, once KC-198 is verified) or the OSRM demo with gateway-generated English text. Per-client caps **4/min and 30/h**. The provider is swappable server-side.
+- [ ] *(v1.1.0)* Neither endpoint accepts labels, notes, items or trip IDs. Unknown fields are rejected (Law 5).
 
 ### 4. API Surface
 
 - `POST /v1/search`, `POST /v1/reverse`, `POST /v1/route`, `POST /v1/crash`
+- *(v1.1.0)* `POST /v1/route/multi`, `POST /v1/route/guidance`
 
 ### 5. Events
 
@@ -120,7 +129,7 @@ add no module dependency.
 ### 9. Definition of Done
 
 - [ ] Criteria pass, including the log tests.
-- [ ] The FOSSGIS Valhalla terms are researched (ADR-0004).
+- [ ] The FOSSGIS Valhalla terms are researched (ADR-0004). *(v1.1.0)* This also gates the guidance provider choice (KC-198).
 - [ ] Deployed after the owner's M8 approval.
 
 ### Architecture Review (2026-11-02)
@@ -131,3 +140,5 @@ events and data stay within the domain; §8 cites the relevant Standards.
 Result: passes (KC-166).
 
 *Revision 1.0.1 (2026-11-02): app renamed from Etak to Kairos per ADR-0010 (identity text only, non-semantic).*
+
+*Revision 1.1.0 (2026-12-10): adds the multi-stop and guidance endpoints (EVD-058; ADR-0012; ADR-0013). Zero spend: same providers as ADR-0004. A paid or self-hosted provider stays owner-reserved (Law 7). Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).*

@@ -2812,6 +2812,263 @@ claims:
 
 ---
 
+## EVD-058
+
+```yaml
+id: EVD-058
+type: conversation
+source: >
+  Owner messages, 2026-12-10, relayed verbatim by the coordinating session.
+  (1) "The alarm worked perfectly. ... Afterwards I found some things. First
+  there should be a navigation pathway, drop pin search features, multiple
+  drop pins allowed with separate alarm system per pin, the alarms could be
+  modified, from the sound to alarm description/name. For example, I'm going
+  on grocery and goods shopping. I need x, y items from point A, z item from
+  point B, and w, g items from point C. Then the map should find a way to
+  cover all three points; whenever I'm about to reach any of the point (let's
+  say point A), the alarm shows the list of items to get from there (here x
+  and y)." (2) "navigation pathway if we can use any available tools for free
+  to develop the turn-by-turn navigation, proceed to achieve that". Context:
+  the owner had earlier said "do not expect any inputs from my end anymore";
+  approvals go through the owner proxy (ADR-0001).
+received: 2026-12-10
+summary: >
+  After field use of slice 1, the owner asks for multi-stop "errand" trips
+  (several pins or searched places, each with its own alarms, name, sound
+  and an item list shown when its alarm rings), an order that covers all
+  stops, and a navigation pathway. In a second message the owner puts
+  turn-by-turn navigation in scope, provided free tools are used. Drafted
+  as FEAT-ERRAND-TRIP, FEAT-ALARM-CUSTOMISATION and FEAT-TURN-BY-TURN, with
+  ADR-0011 to ADR-0013 and Draft revisions of the affected Frozen specs.
+pipeline: vision
+processed: true
+claims:
+  - id: KC-185
+    statement: >
+      The owner reports that the trip alarm "worked perfectly" in field use
+      (consistent with KC-184 and EVD-056).
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-058]
+    investigation: technical-debt
+  - id: KC-186
+    statement: >
+      The owner wants several dropped pins per trip, each with its own
+      ("separate") alarm system.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-058]
+    investigation: feature-inventory
+  - id: KC-187
+    statement: >
+      The owner wants alarms to be modifiable, naming the sound and the
+      alarm's description or name as examples.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-058]
+    investigation: feature-inventory
+  - id: KC-188
+    statement: >
+      The owner's worked example: items x and y to get at point A, z at B,
+      w and g at C; the map should find a way to cover all three points;
+      when the user is about to reach a point, its alarm shows the list of
+      items to get there.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-058]
+    investigation: user-journeys
+  - id: KC-189
+    statement: >
+      The owner asks for "drop pin search features" and a "navigation
+      pathway".
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-058]
+    investigation: feature-inventory
+  - id: KC-190
+    statement: >
+      Owner decision (2026-12-10): turn-by-turn navigation is to be built
+      if it can be done with tools that are available for free. This
+      reverses the earlier deferral of turn-by-turn out of the MVP (TD10;
+      DISC-FEATURE-INVENTORY out-of-scope list; DISC-RECOMMENDATIONS
+      "Remove"). Recorded in ADR-0013.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-058]
+    investigation: recommendations
+  - id: KC-191
+    statement: >
+      Interpretation of KC-186 and KC-188: one trip session holds many
+      stops, each a destination with its own straight-line alarms, label,
+      note and item checklist. Every stop's alarms are armed together and
+      ring in whatever order the user reaches the stops, so the suggested
+      order never gates an alarm (Law 2, ADR-0011). It is not several
+      concurrent trips.
+    status: inference
+    confidence: 85
+    evidence_ids: [EVD-058]
+    investigation: domain-discovery
+  - id: KC-192
+    statement: >
+      Interpretation of "find a way to cover all three points": an
+      order-of-visit suggestion (OSRM trip service through the gateway,
+      with an on-device straight-line nearest-neighbour fallback) plus a
+      route line through the stops with distance and ETA per leg. The user
+      can always reorder (ADR-0012).
+    status: inference
+    confidence: 85
+    evidence_ids: [EVD-058]
+    investigation: feature-inventory
+  - id: KC-193
+    statement: >
+      Interpretation of "drop pin search features": a stop can come from a
+      long-press pin or from place search (FEAT-PLACE-SEARCH, which needs
+      the gateway); the existing 'Wake me' handoffs become 'add as stop'
+      when a plan or trip exists.
+    status: inference
+    confidence: 80
+    evidence_ids: [EVD-058]
+    investigation: feature-inventory
+  - id: KC-194
+    statement: >
+      Interpretation of "the sound": the alarm tone is chosen per alarm (with
+      a stop default and an app default) from the system alarm tones or
+      bundled original tones. There is never a silent option, and a missing
+      or unplayable tone falls back to a bundled tone (Law 1,
+      FEAT-ALARM-CUSTOMISATION). Vibration patterns can be chosen but never
+      turned off (Law 14).
+    status: inference
+    confidence: 85
+    evidence_ids: [EVD-058]
+    investigation: hidden-business-rules
+```
+
+---
+
+## EVD-059
+
+```yaml
+id: EVD-059
+type: other
+source: >
+  OSRM demo-server wiki (github.com/Project-OSRM/osrm-backend/wiki/Demo-server)
+  and the OSRM v5.24 API docs (Trip service), read 2026-12-10 with a fetch
+  tool (model-extracted, as for EVD-008/009, so capped at 90); and the
+  coordinating session's check of the free navigation stack on 2026-12-10
+  (maplibre-navigation-android on Maven Central), relayed, not re-verified here.
+received: 2026-12-10
+summary: >
+  Terms and constraints of the routing services the errand and turn-by-turn
+  drafts rely on, and the free navigation SDK candidate.
+pipeline: other
+processed: true
+claims:
+  - id: KC-195
+    statement: >
+      The OSRM demo server is for "reasonable, non-commercial use-cases",
+      at no more than 1 request per second, with no uptime guarantee. Its
+      wiki lists no restriction by service, so the trip service is not
+      excluded. Car, foot and bike profiles run at router.project-osrm.org
+      and routing.openstreetmap.de (FOSSGIS); the FOSSGIS usage policy was
+      not read.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-059]
+    investigation: technical-architecture
+  - id: KC-196
+    statement: >
+      The OSRM trip service solves visit order heuristically (brute force
+      under 10 waypoints, farthest insertion from 10). With roundtrip=false
+      it supports only source=first&destination=last; an open-ended trip
+      with a fixed start needs roundtrip=true&source=first with the closing
+      leg dropped. All coordinates must be connected, or it returns NoTrips.
+      No coordinate-count limit is documented.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-059]
+    investigation: technical-architecture
+  - id: KC-197
+    statement: >
+      maplibre-navigation-android (MIT; Maven Central
+      org.maplibre.navigation:navigation-core, navigation-ui-android,
+      navigation-location-gms-android; 5.0.1 of 2026-10-19) is a free,
+      maintained turn-by-turn SDK compatible with MapLibre Android 11. On
+      Android, TextToSpeech is on-device and free.
+    status: fact
+    confidence: 80
+    evidence_ids: [EVD-059]
+    investigation: technical-architecture
+    notes: >
+      Relayed from the coordinating session; re-verify the version, the
+      licence and the absence of telemetry in the dependency tree before
+      adoption (ERRAND-SLICE-PLAN step T0; Law 8).
+  - id: KC-198
+    statement: >
+      The FOSSGIS public Valhalla and OSRM instances can serve turn-by-turn
+      routes with voice and banner instructions at zero cost under fair
+      use. This is not yet checked against their published terms (the
+      research item ADR-0004 already owes).
+    status: assumption
+    confidence: 50
+    evidence_ids: [EVD-059]
+    investigation: technical-architecture
+  - id: KC-199
+    statement: >
+      Public demo routing servers (non-commercial, fair use, about 1
+      request per second) may not carry Play-scale turn-by-turn use with
+      reroutes. Moving to a paid or self-hosted routing provider is an
+      owner decision under Law 7 and ADR-0001 rule 2.
+    status: inference
+    confidence: 80
+    evidence_ids: [EVD-059, EVD-058]
+    investigation: technical-debt
+```
+
+---
+
+## EVD-060
+
+```yaml
+id: EVD-060
+type: conversation
+source: Owner-proxy review of the errand, alarm-customisation and turn-by-turn drafts, relayed by the coordinating session, 2026-12-10
+received: 2026-12-10
+summary: >
+  The owner proxy (ADR-0001) returned CHANGES REQUIRED with seven exact
+  edits, C1 to C7, and approved the set once they were applied. The
+  changes are: the guidance fix cadence (DOM-LOCATION v1.1.0); the
+  guidance battery budget (STD-PERFORMANCE v1.1.0); crash isolation
+  through R25; the location-API limits of the LocationEngine adapter
+  (STD-CODE v1.1.0); the Play declaration and Data safety updates; the
+  slice-plan gates; and the approval records. The proxy also confirmed
+  the implementation scope.
+pipeline: vision
+processed: true
+claims:
+  - id: KC-200
+    statement: >
+      Owner proxy approved the errand, alarm-customisation and
+      turn-by-turn set on 2026-12-10 with edits C1–C7, and confirmed the
+      implementation scope: E0→E5 in order, one PR each, green CI, with
+      safety-path tests on alarm-path steps; DIV-001 closed before E5
+      merges; T0 may run in parallel; then slice 3 → R1 → S1 → N1 → N2,
+      gated on DIV-003 closed, T0 green and KC-197 re-verified, with N1 on
+      OSRM steps=true until KC-198 is confirmed; before any Play release
+      with guidance: C5 Console updates and the Law 14 manual pass
+      extended to errand alarm cards and guidance under an alarm.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-060]
+    investigation: recommendations
+    notes: >
+      Freeze record: every spec in the set is Frozen at its drafted
+      version, except FEAT-ALARM-CUSTOMISATION. It is Approved, not
+      Frozen, while DIV-006 is open (Oriveda ADR-0005 rule 4). It freezes
+      after slice E1a code-fixes DIV-006 (DIVERGENCE-LOG notes).
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

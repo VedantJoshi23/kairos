@@ -1,13 +1,13 @@
 ---
 id: FEAT-ROUTE-PREVIEW
 title: "Kairos — Feature: Route Preview"
-version: 1.0.1
+version: 1.1.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-10
 milestone: M6
 category: Features
 priority: Medium
@@ -25,8 +25,12 @@ related_domains:
   - DOM-ROUTING
   - DOM-MAP
   - DOM-LOCATION
-related_features: []
-related_decisions: []
+related_features:
+  - FEAT-ERRAND-TRIP
+  - FEAT-TURN-BY-TURN
+related_decisions:
+  - ADR-0012
+  - ADR-0013
 tags:
   - feature
 risk: Medium
@@ -38,6 +42,7 @@ complexity: Low
 Authored under Oriveda `OV-007` (Frozen) through `PRM-FEATURE`.
 Lifecycle: **Frozen** v1.0.0 (2026-11-02, KC-166), after owner-proxy
 rounds 1–2 (ADR-0001). Freezing does not start implementation (KC-107).
+**v1.1.0 is Frozen** (2026-12-10, EVD-058, ADR-0012), after owner-proxy approval with edits C1–C7 (KC-200).
 
 **Context.** Binds: CONST-CORE v1.0.0, ARCH-SYSTEM v1.1.0, ADR-0002..0009
 v1.0.0, DISC-HIDDEN-BUSINESS-RULES v1.1.0 and DISC-DATA-MODEL v1.2.0;
@@ -51,7 +56,7 @@ enforcement path. Using frozen, already-declared APIs does not count.
 
 ### 1. Overview
 
-Shows line, distance and ETA for walk, cycle and drive between the user's position and a chosen place.
+Shows line, distance and ETA for walk, cycle and drive between the user's position and a chosen place. *(v1.1.0)* For an errand trip it shows one line through all stops in the current order, with distance and ETA per leg, and a 'Suggest order' action (ADR-0012). Live guidance is FEAT-TURN-BY-TURN.
 
 ### 2. Owning Domain
 
@@ -71,10 +76,15 @@ add no module dependency.
 - [ ] The route's mode becomes the default travel mode when arming (R22).
 - [ ] The preview **never feeds the alarm trigger** (Law 2).
 - [ ] Offline or on failure: 'unavailable', with 'Wake me' offered.
+- [ ] *(v1.1.0)* **Multi-stop:** with 2–10 stops, `multiRoute` draws one line in the current order. A leg list shows 'You → Grocer A · 1.2 km · 6 min', and so on, plus totals. The ETA is labelled as a road estimate and never appears as an alarm promise (Law 2).
+- [ ] *(v1.1.0)* **Suggest order:** `suggestOrder` returns the OSRM trip order online. Offline, throttled or failing, it returns the straight-line nearest-neighbour order, labelled 'Straight-line order (offline)', with straight segments and no ETA. Accepting it calls `TripApi.reorderStops` through `app/`. A user order is never replaced without a tap.
+- [ ] *(v1.1.0)* Requests are sent only on a user action or a stop edit, never polled, and carry only coordinates and the mode (Law 5; ADR-0012).
+- [ ] *(v1.1.0)* Stop markers are numbered in order and differ by shape and label (STD-ACCESSIBILITY rule 3).
 
 ### 4. API Surface
 
 - `RoutingApi.preview(from, to, mode)`
+- *(v1.1.0)* `RoutingApi.suggestOrder`, `multiRoute`
 
 ### 5. Events
 
@@ -94,7 +104,8 @@ add no module dependency.
 
 ### 7. Edge Cases & Validations
 
-- A gateway 429 or 503: 'unavailable'.
+- A gateway 429 or 503: 'unavailable'. *(v1.1.0)* For order: the straight-line fallback.
+- *(v1.1.0)* OSRM `NoTrips` (a stop on an unconnected island): the straight-line order, and the affected leg says 'No road route'.
 
 ### 8. Non-Functional Considerations
 
@@ -125,3 +136,5 @@ events and data stay within the domain; §8 cites the relevant Standards.
 Result: passes (KC-166).
 
 *Revision 1.0.1 (2026-11-02): app renamed from Etak to Kairos per ADR-0010 (identity text only, non-semantic).*
+
+*Revision 1.1.0 (2026-12-10): multi-stop line, per-leg distance and ETA, and order suggestion with an offline fallback (EVD-058; ADR-0012). Still no guidance here: that is FEAT-TURN-BY-TURN (ADR-0013). Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).*

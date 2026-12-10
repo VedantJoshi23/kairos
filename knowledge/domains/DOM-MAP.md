@@ -1,13 +1,13 @@
 ---
 id: DOM-MAP
 title: "Domain: Map & Skins"
-version: 1.0.0
+version: 1.1.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-10
 milestone: M5
 category: Domains
 priority: High
@@ -33,8 +33,9 @@ complexity: High
 
 Authored under Oriveda `OV-006` (Frozen) through `PRM-DOMAIN`.
 Lifecycle: **Frozen** v1.0.0 (2026-11-02, KC-164), after owner-proxy
-review (ADR-0001). It binds to CONST-CORE and ARCH-SYSTEM (both
-Frozen). Ownership is restated from
+review (ADR-0001). **v1.1.0 is Frozen** (2026-12-10,
+ADR-0013), after owner-proxy approval with edits C1–C7 (KC-200). It
+binds to CONST-CORE and ARCH-SYSTEM (both Frozen). Ownership is restated from
 ARCH-SYSTEM §1, not re-derived.
 
 ## 1. Overview
@@ -78,7 +79,7 @@ Renders the real-world map in game-inspired skins. It owns the skin catalogue, l
 
 ### Invariant 4
 
-> A skin switch preserves camera, armed alarms and route preview.
+> A skin switch preserves camera, armed alarms and route preview (*v1.1.0:* including the multi-stop line, stop markers and the guidance follow mode).
 
 **Source:** C1; J2
 
@@ -97,7 +98,8 @@ Renders the real-world map in game-inspired skins. It owns the skin catalogue, l
 ## 4. API Surface
 
 - `MapApi.currentSkin`, `setSkin(id)`, `skins()`
-- A map Composable that accepts overlays (the quest marker, the Codex, fog)
+- A map Composable that accepts overlays (the quest marker, the Codex, fog; *v1.1.0:* numbered stop markers, the multi-stop route line with progress)
+- *(v1.1.0)* `MapApi.followWithBearing(on)`: a camera mode that follows the user's fix with bearing and tilt, for guidance. It is the only camera control another domain gets, through `app/`. Under reduced motion it jumps (STD-ACCESSIBILITY rule 4).
 
 ## 5. Events
 
@@ -160,6 +162,7 @@ forbidden_dependencies:
 - Offline with no pack: show the cached area and a clear 'offline' state.
 - A remote source endpoint is unreachable: fall back to the built-in default.
 - Reduced motion: no animated transitions.
+- *(v1.1.0)* No second map view is created for guidance. Navigation UI SDK map views are not used (ADR-0013), so Invariants 1, 2 and 4 hold.
 
 ## 9. Open Questions
 
@@ -172,3 +175,8 @@ event catalogue: §5 and §7 match the declared api-level dependencies, and
 the boundary block matches the prose. Divergences: none. Result: passes.
 
 Spike clause: open questions are settled by S1. A failure revises this spec through a reviewed draft.
+
+## Revision History
+
+- **v1.1.0 (2026-12-10):** adds stop and route overlays and the
+  guidance camera follow mode (ADR-0013). Additive. Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).

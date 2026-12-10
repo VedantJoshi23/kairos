@@ -1,13 +1,13 @@
 ---
 id: DOM-GATEWAY
 title: "Domain: Provider Gateway"
-version: 1.0.0
+version: 1.1.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-10
 milestone: M5
 category: Domains
 priority: High
@@ -33,8 +33,9 @@ complexity: Medium
 
 Authored under Oriveda `OV-006` (Frozen) through `PRM-DOMAIN`.
 Lifecycle: **Frozen** v1.0.0 (2026-11-02, KC-164), after owner-proxy
-review (ADR-0001). It binds to CONST-CORE and ARCH-SYSTEM (both
-Frozen). Ownership is restated from
+review (ADR-0001). **v1.1.0 is Frozen** (2026-12-10,
+ADR-0012, ADR-0013), after owner-proxy approval with edits C1–C7
+(KC-200). It binds to CONST-CORE and ARCH-SYSTEM (both Frozen). Ownership is restated from
 ARCH-SYSTEM §1, not re-derived.
 
 ## 1. Overview
@@ -45,7 +46,7 @@ A backend anticorruption layer for third-party geo services (search, reverse geo
 
 ### Owns
 
-- Provider adapters (Photon, Nominatim, OSRM demo; Open-Meteo later)
+- Provider adapters (Photon, Nominatim, OSRM demo; Open-Meteo later); *(v1.1.0)* OSRM `trip` and `route` for multi-stop routes, and the guidance adapter (Valhalla FOSSGIS or OSRM demo) that normalises responses into one directions schema
 - Rate limits (per provider, per client, global), caching with coarsened keys, User-Agent
 - Abuse protection (Integrity, request caps); nginx limit_req sits in front
 
@@ -88,7 +89,7 @@ A backend anticorruption layer for third-party geo services (search, reverse geo
 
 ## 4. API Surface
 
-- `/v1/search`, `/v1/reverse`, `/v1/route` (STD-API): **coordinates in POST bodies only**, each rate-limited with 429 and Retry-After
+- `/v1/search`, `/v1/reverse`, `/v1/route`, *(v1.1.0)* `/v1/route/multi`, `/v1/route/guidance` (STD-API): **coordinates in POST bodies only**, each rate-limited with 429 and Retry-After
 - **ACRA crash ingest** `/v1/crash`: BC10 rate limits; payloads with location fields are rejected (ARCH-SYSTEM v1.1.0)
 
 ## 5. Events
@@ -137,10 +138,17 @@ forbidden_dependencies:
 
 ## 9. Open Questions
 
-- The FOSSGIS Valhalla terms are to be verified before M8 (ADR-0004).
+- The FOSSGIS Valhalla terms are to be verified before M8 (ADR-0004). *(v1.1.0)* They also decide the guidance provider (KC-198).
+- *(v1.1.0, owner-reserved)* A paid or self-hosted routing provider if fair use cannot carry turn-by-turn load (KC-199; Law 7; ADR-0001 rule 2).
 
 ## Architecture Review (2026-11-02)
 
 Checked against ARCH-SYSTEM v1.1.0, CONST-CORE and the DISC-DOMAIN-DISCOVERY
 event catalogue: §5 and §7 match the declared api-level dependencies, and
 the boundary block matches the prose. Divergences: none. Result: passes.
+
+## Revision History
+
+- **v1.1.0 (2026-12-10):** adds the multi-stop and guidance
+  endpoints and adapters (ADR-0012, ADR-0013). The invariants are
+  unchanged and apply to both. Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).

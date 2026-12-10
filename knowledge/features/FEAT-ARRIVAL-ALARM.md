@@ -1,13 +1,13 @@
 ---
 id: FEAT-ARRIVAL-ALARM
 title: "Kairos — Feature: Arrival Alarm"
-version: 1.0.1
+version: 1.1.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-10
 milestone: M6
 category: Features
 priority: Critical
@@ -29,8 +29,11 @@ related_domains:
   - DOM-TRIP
   - DOM-LOCATION
   - DOM-MAP
-related_features: []
-related_decisions: []
+related_features:
+  - FEAT-ERRAND-TRIP
+  - FEAT-ALARM-CUSTOMISATION
+related_decisions:
+  - ADR-0011
 tags:
   - feature
 risk: High
@@ -42,6 +45,7 @@ complexity: High
 Authored under Oriveda `OV-007` (Frozen) through `PRM-FEATURE`.
 Lifecycle: **Frozen** v1.0.0 (2026-11-02, KC-166), after owner-proxy
 rounds 1–2 (ADR-0001). Freezing does not start implementation (KC-107).
+**v1.1.0 is Frozen** (2026-12-10, EVD-058, ADR-0011), after owner-proxy approval with edits C1–C7 (KC-200).
 
 **Context.** Binds: CONST-CORE v1.0.0, ARCH-SYSTEM v1.1.0, ADR-0002..0009
 v1.0.0, DISC-HIDDEN-BUSINESS-RULES v1.1.0 and DISC-DATA-MODEL v1.2.0;
@@ -74,6 +78,8 @@ add no module dependency.
 
 - [ ] Setup requires a radius and a travel mode (R22). The radius is user-set, with an allowed range of **0.2–50 km**, so the owner's 10 km example (KC-079) is included. An editable suggestion scales with trip length.
 - [ ] Several alarms per trip can be added, edited and removed before and during the trip. Pre-flight reruns on every edit.
+- [ ] *(v1.1.0)* A trip may hold **1–10 stops**, each with 1–3 alarms. Every criterion in this section applies **per stop**: the radius is measured to the alarm's own stop, R4 runs per alarm, R17 is per stop, and R3 names the nearest armed stop (ADR-0011, R27). Stops, checklists, ordering and concurrent alarms are specified in FEAT-ERRAND-TRIP. A one-stop trip is exactly this spec.
+- [ ] *(v1.1.0)* Each alarm carries a name, an optional description, a tone and a vibration pattern. The alarm screen shows them, and the stop's items when it has any. Tone fallback and the no-silent rule are in FEAT-ALARM-CUSTOMISATION (R28).
 - [ ] **Pre-flight (R26)** on every Start trip, each item **blocking** or **degrading with a warning**:
 - [ ]   - location permission missing, or the disclosure not recorded: **block**;
 - [ ]   - system location off: **block**;
@@ -85,7 +91,7 @@ add no module dependency.
 - [ ] Starting inside a radius shows the R4 dialog. 'Arm anyway' fires at the arrival distance (R17), which is shown.
 - [ ] **Arrival:** the foreground service rings on USAGE_ALARM, **looping until dismissed**, with the Law 14 vibration **repeating until dismissal** and a full-screen or heads-up visual.
 - [ ] **R3 (location lost near destination):** a distinct alert with the same looping audio, repeating vibration and visual. Never the arrival ring.
-- [ ] **R25 (restart):** with a trip armed, a **FLAG_INSISTENT** 'Trip alarm interrupted' notification rings **before unlock**, looping, with repeating vibration and a visual, including under DND set to 'alarms allowed' and on the lock screen.
+- [ ] **R25 (restart):** with a trip armed, a **FLAG_INSISTENT** 'Trip alarm interrupted' notification (naming up to 5 armed stops from TripBootRecord, v1.1.0) rings **before unlock**, looping, with repeating vibration and a visual, including under DND set to 'alarms allowed' and on the lock screen.
 - [ ] **R25 (service death):** a stale heartbeat (DISC-DATA-MODEL v1.2.0 fail-safe reading) raises the same alert within the S3-measured bound.
 - [ ] **Resume:** resuming after R25 always takes a user action in the foreground. There is no automatic restart (R5). TripResumed is published then.
 - [ ] **Snooze** (DOM-TRIP Invariant 12): a fixed **2 minutes**, not user-extendable in the MVP. The same alert re-rings when it ends, regardless of distance. A snoozed alarm stays armed for R2, R24 and R25. A restart during snooze raises R25.
@@ -116,13 +122,14 @@ add no module dependency.
 
 ### 6. Data Changes
 
-- `trip.db`: Trip, Alarm (`snoozeUntil`)
+- `trip.db`: Trip, Alarm (`snoozeUntil`); *(v1.1.0)* Stop, ChecklistItem, and the Alarm content fields (DISC-DATA-MODEL v1.4.0)
 - DP Proto DataStore: TripBootRecord with heartbeat fields (DISC-DATA-MODEL v1.2.0)
 - SafetyLogEntry (DOM-TRIP v1.1.0). It is **not persisted in slice 1**.
 
 ### 7. Edge Cases & Validations
 
 - Nested radii: dismissing the outer alarm keeps the inner one armed.
+- *(v1.1.0)* Two stops ringing together: one screen, each alarm dismissed separately (DOM-TRIP Invariant 15).
 - A tunnel near the radius: R3 path.
 - Overnight OS update: R25 before unlock.
 - Precise permission revoked mid-trip: R25.
@@ -162,3 +169,5 @@ events and data stay within the domain; §8 cites the relevant Standards.
 Result: passes (KC-166).
 
 *Revision 1.0.1 (2026-11-02): app renamed from Etak to Kairos per ADR-0010 (identity text only, non-semantic).*
+
+*Revision 1.1.0 (2026-12-10): multiple stops per trip and alarm content (EVD-058; ADR-0011; FEAT-ERRAND-TRIP; FEAT-ALARM-CUSTOMISATION). Additive: a one-stop trip behaves exactly as v1.0.1. Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).*

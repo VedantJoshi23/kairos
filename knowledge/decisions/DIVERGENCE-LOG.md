@@ -6,7 +6,7 @@ status: Draft
 owner: Vedant Joshi
 reviewers: []
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-10
 milestone: M8
 category: Decision
 priority: High
@@ -65,6 +65,7 @@ rule 1).
 | DIV-003 | `FEAT-SKINNED-MAP` §3 (bootstrap) | Fetch the bootstrap file, enforce the allowlist, keep last-known-good | `ConfigResolver` is implemented and tested, but the app uses only the built-in config; no fetch or last-known-good persistence yet | `m8/slice-1` | open | 2026-11-30 | |
 | DIV-004 | `STD-ACCESSIBILITY` rule 3; `FEAT-ARRIVAL-ALARM` §3 | The quest marker is distinguished by shape and label, not colour alone | Was: circles differing only by colour. Now: a filled dot labelled "You" and a hollow ring labelled "Destination" | `m8/slice-1` | code-fixed |  | 2026-11-02 |
 | DIV-005 | `FEAT-LOCATION-CONSENT` §3 (withdrawal) | Consent can be withdrawn in Settings, with defined effects per kind | Was: withdrawal supported by `ConsentApi` but no Settings screen. Now: Settings › Privacy › Location consent has "Withdraw" (confirm dialog), calling `ConsentApi.withdraw(LOCATION_DISCLOSURE)`; effects unchanged (UX-11). See Notes | `m8/slice-1` | code-fixed | 2026-11-30 | 2026-12-09 |
+| DIV-006 | `FEAT-ALARM-CUSTOMISATION` §3 (Approved, not Frozen; R28) | An unplayable or missing tone falls back to a bundled tone within 2 s; there is never a silent path | `AlarmSound` plays the system default alarm URI, or else the default ringtone URI. There is no bundled fallback tone, and no handling if the player fails to prepare or start (the vibration and visual still run) | `m8/slice-1` | open |  | |
 
 | ID | Spec § | Spec says | Code does | Found in | Status | Due | Resolved |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -96,3 +97,24 @@ your trip to withdraw". This is a UI guard only, not a change to
 withdrawal effects. The spec owner should decide whether mid-trip
 withdrawal is allowed and, if so, what it does to the running trip;
 the guard stays until then.
+
+#### DIV-006
+
+Logged with the Draft FEAT-ALARM-CUSTOMISATION (2026-12-10, EVD-058).
+Today's code meets the Frozen FEAT-ARRIVAL-ALARM v1.0.1, which names no
+tone fallback. It disagrees only with the Draft R28 guard. It is resolved
+by slice E1 (`ERRAND-SLICE-PLAN.md`) when the bundled tone ships.
+
+*Update 2026-12-10 (KC-200).* The proxy approved the set, and DIV-006
+stays open. Oriveda ADR-0005 rule 4 says a spec cannot be Frozen while
+it has open divergences. The ADR-0007 rule 2 exception (a dated row
+against a Frozen spec) is for upgrade adoption only, so it does not
+apply. FEAT-ALARM-CUSTOMISATION is therefore **Approved, not Frozen**.
+This does not deadlock E1. E1 starts with step E1a: the bundled fallback
+tone in `AlarmSound`. That step is required by DOM-TRIP v1.2.0 Invariant
+16, which is Frozen, so it needs no Frozen FEAT-ALARM-CUSTOMISATION. E1a
+sets this row to `code-fixed`. FEAT-ALARM-CUSTOMISATION then freezes at
+v0.1.0, before the rest of E1 (the picker, names, patterns) starts, as
+ADR-0005 rule 2 requires for High tier. DISC-HIDDEN-BUSINESS-RULES R28 is
+Frozen: this row names the feature spec, and the discovery rule binds
+code only through the feature and DOM-TRIP.

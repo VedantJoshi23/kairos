@@ -1,13 +1,13 @@
 ---
 id: FEAT-LOCATION-CONSENT
 title: "Kairos — Feature: Location Disclosure, Consent & Collection Scope"
-version: 1.0.1
+version: 1.1.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-10
 milestone: M6
 category: Features
 priority: Critical
@@ -29,7 +29,9 @@ related_domains:
   - DOM-ACCOUNT
   - DOM-MAP
 related_features: []
-related_decisions: []
+related_decisions:
+  - ADR-0012
+  - ADR-0013
 tags:
   - feature
 risk: High
@@ -41,6 +43,7 @@ complexity: Medium
 Authored under Oriveda `OV-007` (Frozen) through `PRM-FEATURE`.
 Lifecycle: **Frozen** v1.0.0 (2026-11-02, KC-166), after owner-proxy
 rounds 1–2 (ADR-0001). Freezing does not start implementation (KC-107).
+**v1.1.0 is Frozen** (2026-12-10, ADR-0012, ADR-0013), after owner-proxy approval with edits C1–C7 (KC-200).
 
 **Context.** Binds: CONST-CORE v1.0.0, ARCH-SYSTEM v1.1.0, ADR-0002..0009
 v1.0.0, DISC-HIDDEN-BUSINESS-RULES v1.1.0 and DISC-DATA-MODEL v1.2.0;
@@ -72,7 +75,8 @@ add no module dependency.
 
 ### 3. Acceptance Criteria
 
-- [ ] The first location-dependent action (locate-me, 'Wake me', 'Park here', reveal) shows the disclosure, which uses the word 'location', names alarms, locate-me, parking and the exploration map, and explains trip-time use (R6, R18).
+- [ ] The first location-dependent action (locate-me, 'Wake me', 'Park here', reveal) shows the disclosure, which uses the word 'location', names alarms, locate-me, parking and the exploration map, and explains trip-time use (R6, R18). *(v1.1.0)* It also names errand stops' route and order requests and **turn-by-turn guidance**, which send positions to Kairos's server transiently during a trip.
+- [ ] *(v1.1.0)* The disclosure carries a **version**. A user whose recorded disclosure predates the guidance wording sees the new version before their first guidance or multi-stop route request. Alarms keep working on the earlier consent. A new ConsentRecord row is written (Law 12).
 - [ ] No fix is acquired before the disclosure is recorded and permission granted (Law 3).
 - [ ] **Scope gate:** no fix is acquired or delivered outside in-use or an active trip scope (DOM-LOCATION Invariant 1). Verified by test.
 - [ ] Only foreground precise location is requested. Approximate-only is detected and reported, and trip pre-flight blocks small radii.
@@ -144,3 +148,5 @@ events and data stay within the domain; §8 cites the relevant Standards.
 Result: passes (KC-166).
 
 *Revision 1.0.1 (2026-11-02): app renamed from Etak to Kairos per ADR-0010 (identity text only, non-semantic).*
+
+*Revision 1.1.0 (2026-12-10): the disclosure names route and order requests and turn-by-turn guidance, and is versioned and re-shown for them (ADR-0012, ADR-0013; Law 12 purpose limitation). Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).*

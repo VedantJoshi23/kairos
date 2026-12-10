@@ -1,13 +1,13 @@
 ---
 id: ARCH-SYSTEM
 title: "Kairos System Architecture"
-version: 1.2.1
+version: 1.3.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-10
 milestone: M3
 category: Architecture
 priority: Critical
@@ -35,7 +35,8 @@ complexity: High
 Authored under Oriveda `OV-003` (Frozen) through `PRM-ARCHITECTURE`.
 Lifecycle: **Frozen** v1.2.0 (2026-11-02, KC-150, KC-163, KC-165), after owner-proxy
 rounds 1–2 (ADR-0001) and Architecture Review. Freezing does not
-authorise implementation (KC-107).
+authorise implementation (KC-107). **v1.3.0 is Frozen**
+(2026-12-10, EVD-058, ADR-0011..0013), after owner-proxy approval with edits C1–C7 (KC-200).
 
 **Context loaded:**
 - CONST-CORE v1.0.0 (**Frozen**; binds).
@@ -56,13 +57,13 @@ Law 13 concretely.
 
 | Context | Owns | Does NOT own |
 | --- | --- | --- |
-| BC1 Trip & Alarms (core) | Trip, Alarm, TripBootRecord; arming and pre-flight (R26); the arrival and loss logic (R1–R3, R17, R24); interrupted-trip detection (R25), including the **direct-boot path**; the AlertPort contract and what each alert means | Platform location APIs (BC2); screens; notification rendering (adapters implement the AlertPort) |
+| BC1 Trip & Alarms (core) | Trip, Alarm, TripBootRecord; *(v1.3.0)* Stop, ChecklistItem, alarm content and tone fallback (R27, R28); arming and pre-flight (R26); the arrival and loss logic (R1–R3, R17, R24); interrupted-trip detection (R25), including the **direct-boot path**; the AlertPort contract and what each alert means | Platform location APIs (BC2); screens; notification rendering (adapters implement the AlertPort) |
 | BC2 Location | Permission and disclosure state; **ConsentRecord, all kinds** (location-disclosure, reveal-during-trips, sign-in-sync), recorded and read through BC2's `api/`; acquiring fixes and fallback; the collection-scope gate (Law 3); the LocationFix log; **executing EraseLocalHistory for the LocationFix log** | Deciding when a trip alarm fires (BC1); explored cells (BC4) |
 | BC3 Map & Skins (core) | Skin catalogue and bundles; rendering; 2D fallback; the attribution control; the no-boundary-lines style rule (Law 12) | Offline pack lifecycle (BC8); search results (BC6) |
 | BC4 Exploration | ExploredCell, ExploredArea (`clearedAt`), Journal; the reveal toggles and the R18 gate (consent recorded through BC2); issuing EraseLocalHistory | Raw fixes (BC2); ConsentRecord (BC2); sync transport (BC9) |
 | BC5 Codex | CodexEntry, including parking | Search (BC6); sync transport (BC9) |
 | BC6 Places | Online search and reverse geocoding (through BC10); the offline pack search index | Provider HTTP and policy (BC10); pack files (BC8) |
-| BC7 Routing | Route preview | Provider HTTP and policy (BC10) |
+| BC7 Routing | Route preview; *(v1.3.0)* the multi-stop line, the stop-order suggestion with its offline fallback, and turn-by-turn guidance (ADR-0012, ADR-0013) | Provider HTTP and policy (BC10); alarms and stored stops (BC1); the camera (BC3); platform location APIs (BC2) |
 | BC8 Offline Maps | OfflinePack lifecycle; size and provider limits (R10); elevation tiles inside packs | Rendering (BC3) |
 | BC9 Identity & Sync | Account, sign-in and sign-out, the sync protocol (LWW for the Codex, epoch-then-union for cells), account deletion (R9, R19). Sign-in-sync consent is recorded through BC2 | ConsentRecord (BC2); the content of synced entities (BC4, BC5) |
 | BC10 Provider Gateway (backend) | Proxying, rate limits, caching with coarsened keys, abuse protection, User-Agent; logs without coordinates (Law 5); **the ACRA crash-ingest endpoint and the `crash_report` table** (backend operations, v1.1.0) | Any user-linked storage of query coordinates (forbidden, Law 5) |
@@ -106,7 +107,7 @@ exactly one owning context.
 
 | Aggregate root | Context | Members / invariants (by reference) |
 | --- | --- | --- |
-| Trip | BC1 | Alarm 1..n; TripBootRecord (DP storage); R2, R17, R24, R25 |
+| Trip | BC1 | Alarm 1..n; *(v1.3.0)* Stop 1..10, each with Alarm 1..3 and ChecklistItem 0..30; TripBootRecord (DP storage); R2, R17, R24, R25, R27, R28 |
 | ExploredArea | BC4 | ExploredCell *; `clearedAt` epoch; merge is epoch-filter then union |
 | Journal | BC4 | JournalEntry *; built from in-use location only (R18) |
 | CodexEntry | BC5 | ParkingSpot is a Garage-category CodexEntry |
@@ -183,7 +184,11 @@ skins/<codename>/         original or openly licensed style, fonts, icons, textu
    - BC4 → BC1, BC2, BC9;
    - BC5 → BC9;
    - BC6 → BC3, BC5, BC8;
+   - *(v1.3.0)* BC7 → BC2 (`api/` only: trip-scope fixes for guidance, ADR-0013);
    - BC9 → BC2, BC4, BC5.
+
+   *(v1.3.0)* BC1 never depends on BC7. The stop order and the guidance
+   start and stop pass through `app/` (ADR-0011, ADR-0012).
 
    BC6 and BC7 reach BC10 over HTTP only.
 2. `feature/trip/domain` depends only on `core/kernel`.
@@ -214,7 +219,7 @@ skins/<codename>/         original or openly licensed style, fonts, icons, textu
 | Law | How this architecture satisfies it |
 | --- | --- |
 | L1 No silent failure | §1 direct-boot constraint; §3 safety path; §4 rule 4 |
-| L2 Route-agnostic | §2 Trip aggregate (R1, R2, R17) |
+| L2 Route-agnostic | §2 Trip aggregate (R1, R2, R17); *(v1.3.0)* per stop (ADR-0011); BC1 does not depend on BC7 |
 | L3 No background location | §1 BC2's scope gate; §4 rule 3 |
 | L4 Guest first | BC9 is optional; no other context depends on Account |
 | L5 Device-only sensitive data | §2 storage; BC10's logging and caching rules |
@@ -225,7 +230,7 @@ skins/<codename>/         original or openly licensed style, fonts, icons, textu
 | L10 Compliance | BC10 enforces provider limits; Play obligations go to M4 and M6 |
 | L11 Identity | `skins/` holds original or openly licensed assets only |
 | L12 Consent and boundaries | BC2 owns ConsentRecord; BC3's no-boundary-lines rule |
-| L13 Core boundaries | §1; §4 rules 1–3 |
+| L13 Core boundaries | §1; §4 rules 1–3; *(v1.3.0)* guidance gets fixes only through BC2's `api/` (no SDK location module, ADR-0013) |
 | L14 The alarm is accessible | The AlertPort contract requires a non-audio channel (vibration and visual) that every adapter must provide |
 
 ## Architecture Review (2026-11-02)
@@ -281,3 +286,10 @@ No owner decision is narrowed. Consistent with CONST-CORE, ARCH-SYSTEM and DISC-
 Result: passes (KC-165).
 
 *Revision 1.2.1 (2026-11-02): app renamed from Etak to Kairos per ADR-0010 (identity text only, non-semantic).*
+
+## Revision History (continued)
+
+- **v1.3.0 (2026-12-10):** BC1 gains Stop, ChecklistItem and
+  alarm content. BC7 gains the stop order, the multi-stop line and
+  turn-by-turn guidance. One new declared edge, BC7 → BC2 (`api/`). It
+  is acyclic: BC2 depends on BC1 and BC4, not on BC7. Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).

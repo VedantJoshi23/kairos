@@ -1,13 +1,13 @@
 ---
 id: DISC-FEATURE-INVENTORY
 title: "Discovery: Feature Inventory"
-version: 1.0.1
+version: 1.1.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-10
 milestone: M1
 category: Discovery
 priority: Critical
@@ -139,6 +139,12 @@ too** (fact/inference, 75–90):
   target. The user does not have to save it first.
 - **Multiple alarms.** For example, "10 km: wake up" and "2 km: get
   ready".
+- *(v1.1.0)* **Errand trips.** One trip can hold up to 10 stops (pins,
+  search results or Codex entries). Each stop has its own straight-line
+  alarms, a name, a note and an item checklist, which is shown and
+  tickable on that stop's alarm screen. Alarm name, description, tone and
+  vibration are customisable, and never silent (KC-186–KC-188;
+  FEAT-ERRAND-TRIP; FEAT-ALARM-CUSTOMISATION; ADR-0011).
 - **Radius.** The user sets it. [S] The radius is required at setup, with
   a suggestion scaled to trip length (10 km is the owner's example,
   KC-079, and is wrong for walking).
@@ -216,9 +222,15 @@ too** (fact/inference, 75–90):
 **C8. Routing** [S]
 - MVP: an online route *preview* (line, distance, ETA) for walk, cycle and
   drive.
-- After the MVP: turn-by-turn voice navigation. This was the reference
+- ~~After the MVP: turn-by-turn voice navigation. This was the reference
   app's most fragile area (KC-035). It is deferred so the MVP stays
-  "correctly working" (KC-069).
+  "correctly working" (KC-069).~~ *(v1.1.0)* **In scope by owner
+  decision** (KC-190; ADR-0013): turn-by-turn guidance inside an active
+  trip, on a free stack (FEAT-TURN-BY-TURN). It lands after the gateway
+  and the multi-stop line. KC-035's fragility is carried by a maintained
+  SDK, and the alarm is isolated from it.
+- *(v1.1.0)* A multi-stop route line with per-leg distance and ETA, and an
+  order suggestion (KC-188, KC-192; ADR-0012).
 
 **C9. Offline maps (F9: comparable to Google Maps)**
 - MVP:
@@ -280,7 +292,7 @@ too** (fact/inference, 75–90):
 
 - Wear OS and Android Auto (later, KC-060).
 - Localisation (KC-076).
-- Turn-by-turn voice navigation.
+- ~~Turn-by-turn voice navigation.~~ Moved into scope (v1.1.0; KC-190; ADR-0013).
 - Offline routing (the recorded gap in C9).
 - Checkpoint alarms on intermediate points. They are route-dependent and
   would be labelled as such (KC-095).
@@ -391,3 +403,17 @@ offline search, without offline routing), C10, C11 (reduced sync), C12
 unverified until the M3 spike), per `OV-001` §4. Breakdown: owner-stated
 capabilities are Fact (95–100); compliance obligations are Fact/Inference
 (75–90); the skin table and design suggestions are Inference (65).
+
+## Revision History (continued)
+
+- **v1.1.0 (2026-12-10):** the owner's new capabilities (EVD-058):
+  - C4 gains errand trips: several stops per trip, each with its own
+    alarms, name, note and item checklist (KC-186, KC-188;
+    FEAT-ERRAND-TRIP);
+  - alarm customisation fills in C14's alarm defaults (KC-187;
+    FEAT-ALARM-CUSTOMISATION);
+  - C8 gains the multi-stop line and the order suggestion;
+  - turn-by-turn moves from "after the MVP" into scope (KC-190,
+    ADR-0013).
+  Checkpoint alarms stay out of scope: an errand stop is a destination,
+  not a route checkpoint (ADR-0011). Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).

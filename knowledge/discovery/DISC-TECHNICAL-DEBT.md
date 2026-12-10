@@ -1,13 +1,13 @@
 ---
 id: DISC-TECHNICAL-DEBT
 title: "Discovery: Technical Debt"
-version: 1.1.1
+version: 1.2.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-10
 milestone: M1
 category: Discovery
 priority: Medium
@@ -67,7 +67,7 @@ triggers and migration paths, so that M4 Standards and M8 can track them.
 | TD7 | `topo-mono` excluded; hillshade only (KC-123) | No 3D terrain in MapLibre Android | A smaller skin roster | MapLibre Android ships 3D terrain | Add `topo-mono` as a 3D skin, with a 2D fallback |
 | TD8 | Backend on a shared VM with about 2.4 GB of free RAM | Zero spend (KC-068); the VM's figures (KC-085, KC-086) | Contention with other workloads | A memory alert; the budget review | A dedicated host after the budget review (rule 2) |
 | TD9 | Policy and legal assumptions: R18 (KC-118), DPDP and boundaries (KC-117) | Not verifiable yet | Play rejection or legal exposure | Play review outcome; the owner's KC-117 answer | Drop R18 (reveal in use only), which is an escalation to the owner under ADR-0001 rule 1 if the Play review forces it; apply the KC-117 rules |
-| TD10 | Turn-by-turn navigation deferred | The reference app's fragility (KC-035) | A feature gap | First post-MVP release checkpoint | Its own Feature spec, with reroute and arrival rules |
+| TD10 | ~~Turn-by-turn navigation deferred~~ **Closed (v1.2.0)**: moved into scope by the owner (KC-190; ADR-0013) | The reference app's fragility (KC-035) | Now carried as the provider fair-use risk (KC-199) | Closed 2026-12-10 | FEAT-TURN-BY-TURN, with reroute and arrival rules; a paid or self-hosted provider is owner-reserved (Law 7) |
 | TD11 | AWS Terrain Tiles and Open-Meteo have no SLA, and Open-Meteo is non-commercial (KC-122, KC-091) | Free | Hillshade or weather outage; a terms breach if monetised | Outage; any move toward monetisation | Bundle elevation tiles in packs (S4); a paid weather API is a rule-2 escalation |
 | TD12 | Gateway app identity: Play Integrity quotas, or a weaker extractable token | Zero spend | Quota exhaustion, or abuse past the token | Quota alerts; abuse seen in gateway logs | Tighter rate limits; a paid tier is a rule-2 escalation |
 | TD13 | A single VM with no redundancy, and an untested backup restore | Zero spend; KC-104 best effort | Data loss on VM failure | Before the first public release | A scripted restore drill; off-VM backups (flagged free tier) |
@@ -136,3 +136,9 @@ triggers and migration paths, so that M4 Standards and M8 can track them.
 
 **Overall: Inference (65).** The debts derive from Frozen specs and
 fact-tier provider claims. The risk ratings are judgements.
+
+## Revision History (continued)
+
+- **v1.2.0 (2026-12-10):** TD10 closed by the owner's decision
+  (KC-190; ADR-0013). Its residual risk is the volunteer providers' fair
+  use under reroute load (KC-199). Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).

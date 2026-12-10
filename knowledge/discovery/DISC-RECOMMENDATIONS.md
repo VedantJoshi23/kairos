@@ -1,13 +1,13 @@
 ---
 id: DISC-RECOMMENDATIONS
 title: "Discovery: Recommendations"
-version: 1.0.0
+version: 1.1.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-10
 milestone: M1
 category: Discovery
 priority: Critical
@@ -90,7 +90,8 @@ dependencies.
 
 - Never: franchise or MapShifter names and marks in the project's
   identity; tracking or ad SDKs; background location.
-- Out of the MVP: turn-by-turn navigation, offline routing (a recorded
+- Out of the MVP: ~~turn-by-turn navigation~~ *(v1.1.0: moved into
+  scope by the owner, KC-190; ADR-0013)*, offline routing (a recorded
   gap), checkpoint alarms, the parking meter timer, widgets, weather,
   achievements, Wear OS and Android Auto (BC11 is reserved).
 - Excluded skins: Subnautica-inspired (no bathymetry) and `topo-mono`
@@ -190,3 +191,9 @@ selection belong to M2.
 non-assumption cap among the frozen investigations. The open assumptions
 (KC-117, KC-118) are carried as named dependencies, not as load-bearing
 claims.
+
+## Revision History
+
+- **v1.1.0 (2026-12-10):** turn-by-turn navigation leaves the
+  "Remove" list by owner decision (KC-190), recorded in ADR-0013. No
+  other recommendation changes. Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).

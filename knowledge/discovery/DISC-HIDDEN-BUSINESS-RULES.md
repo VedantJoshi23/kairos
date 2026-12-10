@@ -1,13 +1,13 @@
 ---
 id: DISC-HIDDEN-BUSINESS-RULES
 title: "Discovery: Hidden Business Rules"
-version: 1.1.0
+version: 1.2.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-10
 milestone: M1
 category: Discovery
 priority: Critical
@@ -181,6 +181,26 @@ These are the agent's proposals, settling KC-110.
   - notification permission;
   - alarm volume above 0;
   - full-screen-intent availability.
+  *(v1.2.0)* It also checks that each chosen alarm tone can be opened
+  (R28). A failure is a warning, never a block.
+- [S] **R27. Rules per stop** *(v1.2.0, ADR-0011)*. When a trip holds
+  several stops, each stop is "the destination" for its own alarms:
+  - R1: straight-line distance to the alarm's own stop;
+  - R2: one session holds every stop's alarms. Removing a stop or marking
+    it done is a confirmed user edit of its alarms;
+  - R3: judged against every stop with an armed alarm; the alert names
+    the nearest;
+  - R4: per alarm;
+  - R17: per stop, min(mode default; that stop's smallest armed radius);
+  - R24: progress is getting closer to any armed stop, any stop changing
+    state, or a user edit.
+  The visit order never gates an alarm, and alarms ringing at once are
+  all presented.
+- [S] **R28. Alarm tone never silent** *(v1.2.0)*. Users may choose a
+  system alarm tone or a bundled tone, but never silence. A chosen tone
+  that cannot be played is replaced by the bundled fallback tone within
+  the decision→ring budget. Vibration patterns can be chosen but never
+  turned off. R3 and R25 alerts keep fixed, distinct tones.
 - [S] **R23. Target audience.** The app's Play target audience excludes
   children, so Play's Families policy does not apply. The app has
   accounts, a backend and location logging. This falls within Play's
@@ -255,3 +275,10 @@ changing R1–R24.
 **Overall: Assumption (50)**, capped by KC-098. Breakdown: R1–R16 are
 Fact (90–100); R17, R19–R26 are Inference (70); R18 is Assumption (55,
 KC-118).
+
+## Revision History (continued)
+
+- **v1.2.0 (2026-12-10):** adds R27 (per-stop reading of R1–R4,
+  R17 and R24, ADR-0011) and R28 (tone guards), and extends R26 with the
+  tone check. Additions only; no rule is weakened. Source: EVD-058
+  (KC-186–KC-188, KC-191, KC-194). Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).

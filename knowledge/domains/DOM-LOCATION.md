@@ -1,13 +1,13 @@
 ---
 id: DOM-LOCATION
 title: "Domain: Location"
-version: 1.0.0
+version: 1.1.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-10
 milestone: M5
 category: Domains
 priority: Critical
@@ -19,8 +19,8 @@ related_documents:
   - DISC-HIDDEN-BUSINESS-RULES
   - DISC-DATA-MODEL
 related_domains: [DOM-KERNEL, DOM-TRIP, DOM-EXPLORATION]
-related_features: []
-related_decisions: [ADR-0005, ADR-0006]
+related_features: [FEAT-TURN-BY-TURN]
+related_decisions: [ADR-0005, ADR-0006, ADR-0013]
 tags:
   - domain
 risk: High
@@ -33,7 +33,9 @@ complexity: Medium
 
 Authored under Oriveda `OV-006` (Frozen) through `PRM-DOMAIN`.
 Lifecycle: **Frozen** v1.0.0 (2026-11-02, KC-164), after owner-proxy
-review (ADR-0001). It binds to CONST-CORE and ARCH-SYSTEM (both
+review (ADR-0001). **v1.1.0 is Frozen** (2026-12-10, drafted as a
+revision and approved by the owner proxy as edit C1, KC-200): it adds the
+guidance cadence hint for FEAT-TURN-BY-TURN (ADR-0013). It binds to CONST-CORE and ARCH-SYSTEM (both
 Frozen). Ownership is restated from
 ARCH-SYSTEM §1, not re-derived.
 
@@ -103,6 +105,7 @@ The only gateway to device location (Law 13). It owns permission and disclosure 
 ## 4. API Surface
 
 - `LocationApi.fixes(scope)`, `access: StateFlow<LocationAccess>`
+- *(v1.1.0)* `LocationApi.fixes(trip scope)` accepts a cadence hint `NORMAL | GUIDANCE`; GUIDANCE requests high-accuracy fixes at about 1 s, is valid only inside trip scope, may only make fixes denser than the trip's adaptive sampling (never sparser), every fix still reaches BC1, and it reverts to NORMAL within 1 s of guidance stopping or TripEnded. Outside trip scope the hint is ignored.
 - `ConsentApi.record(kind, choice)`, `withdraw(kind)`, `current(kind)`
 - `LocationApi.eraseFixes(): ErasureConfirmation`, called by DOM-EXPLORATION's persisted EraseLocalHistory command; it deletes every LocationFix and returns a confirmation
 
@@ -178,3 +181,11 @@ forbidden_dependencies:
 Checked against ARCH-SYSTEM v1.1.0, CONST-CORE and the DISC-DOMAIN-DISCOVERY
 event catalogue: §5 and §7 match the declared api-level dependencies, and
 the boundary block matches the prose. Divergences: none. Result: passes.
+
+## Revision History
+
+- **v1.1.0 (2026-12-10):** adds the `NORMAL | GUIDANCE` cadence hint on
+  `LocationApi.fixes(trip scope)` for turn-by-turn guidance (ADR-0013;
+  the declared BC7 → BC2 edge, ARCH-SYSTEM v1.3.0). Scope, the Law 3
+  gate and delivery to BC1 are unchanged. Approved by the owner proxy
+  (edit C1, KC-200).
