@@ -204,3 +204,8 @@ update (the dialog and §3 say "rings straight away").
 
 Resolved by option (a) (owner-proxy decision, EVD-068): code conforms to Frozen FEAT-ARRIVAL-ALARM §3/R4/R17; specs unchanged except DISC-DATA-MODEL v1.5.1 field.
 The fix is recorded as EVD-069 (KC-223), with CI run 48550760520.
+
+Resolution note: stale-fix refinement: pending confirmation (EVD-069 follow-up).
+The owner proxy ruled on the stale-arming-fix edge: "Arm anyway" stores
+`PENDING_ARRIVAL` until a qualifying fix confirms it (EVD-070, KC-224;
+DISC-DATA-MODEL v1.5.2).

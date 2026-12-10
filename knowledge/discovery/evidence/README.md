@@ -3592,6 +3592,68 @@ claims:
 
 ---
 
+## EVD-070
+
+```yaml
+id: EVD-070
+type: repository
+source: Owner-proxy ruling (ADR-0001) on DIV-009's stale-fix edge, implemented on m8/slice-1 in commit 434f66e; CI run 48555447598 (build, JVM tests and Kover, emulator safety tests, secret scan green; the specs job red only on the overdue DIV-001 and DIV-003)
+received: 2026-12-10
+summary: >
+  EVD-069's fix armed an "Arm anyway" alarm as ARRIVAL from the arm form's
+  distance. A stale arming fix while the user was in fact just outside the
+  radius could then hold the alarm back past the radius. The owner proxy ruled
+  for a pending-confirmation state: "Arm anyway" stores PENDING_ARRIVAL, which
+  never fires. A trip fix confirms it as ARRIVAL only if it is at most 30 s old
+  on elapsed realtime, its accuracy is at most max(100 m, 10% of the radius),
+  and distance + accuracy is within the radius; the DIV-009 rules then apply
+  (per-stop current arrival distance, K1, the max(10%, 200 m) revert, R3 on
+  the arrival distance). Any fix outside the radius, by any amount, makes it
+  RADIUS at once and is evaluated as RADIUS on that fix; a fix inside that does
+  not confirm changes nothing. With no confirmation or revert 120 s after
+  arming it becomes RADIUS and rings on the next fix inside. While pending, R3
+  uses the radius. A pending alarm restored after a restart, R25 resume or
+  service restart is RADIUS; a confirmed ARRIVAL alarm stays ARRIVAL. The
+  clock is injected (ElapsedClock; TripService passes elapsed realtime); with
+  no clock nothing confirms. PENDING_ARRIVAL is text in the existing
+  alarm.triggerMode column and boot-record field 11, so trip.db stays v5 with
+  no migration (DISC-DATA-MODEL v1.5.2). UI copy unchanged. Trip-domain branch
+  coverage is 94.6%; ModeChangeTest, the shuffle and equivalence tests pass.
+pipeline: repository
+processed: true
+claims:
+  - id: KC-224
+    statement: >
+      The owner proxy's stale-fix ruling on DIV-009 is implemented: "Arm
+      anyway" is PENDING_ARRIVAL until a qualifying fix (age <= 30 s,
+      accuracy <= max(100 m, 10% of the radius), distance + accuracy <=
+      radius) confirms it as ARRIVAL; an outside fix (no margin), the 120 s
+      timeout or a restart makes it RADIUS. Invariant: "Apart from an alarm
+      confirmed inside its radius by a qualifying fix, an R4 alarm never
+      fires later than a RADIUS alarm with the same radius would." Tested by
+      ArmAnywayPendingTest (cases a-i with a fake elapsed clock, and 500
+      seeded scripts checking that a pending alarm never fires, ARRIVAL comes
+      only from a confirming fix, nothing is pending after 120 s, and a
+      RADIUS alarm has fired by any fix inside its radius) and by the
+      instrumented ArmAnywayPersistenceTest (restart while pending resumes as
+      RADIUS).
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-070]
+    investigation: hidden-business-rules
+    notes: >
+      Confidence is 90: the invariant holds as tested only with the ruling's
+      own pending window. While pending, a fix inside the radius that does not
+      confirm (stale, inaccurate or near the edge) neither fires nor changes
+      the mode (ruling point 3), so a RADIUS alarm of the same radius would
+      ring on that fix while the R4 alarm waits, for at most the 120 s
+      timeout plus the next fix inside. The literal invariant therefore needs
+      that window stated; this is raised with the owner proxy rather than
+      resolved here.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

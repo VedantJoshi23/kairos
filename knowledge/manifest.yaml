@@ -44,7 +44,7 @@ documents:
     title: "Discovery: Data Model"
     path: knowledge/discovery/DISC-DATA-MODEL.md
     status: Frozen
-    version: 1.5.1
+    version: 1.5.2
     milestone: M1
   - id: DISC-DOMAIN-DISCOVERY
     title: "Discovery: Domain Discovery"

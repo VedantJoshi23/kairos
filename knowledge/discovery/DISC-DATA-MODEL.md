@@ -1,7 +1,7 @@
 ---
 id: DISC-DATA-MODEL
 title: "Discovery: Data Model"
-version: 1.5.1
+version: 1.5.2
 status: Frozen
 owner: Vedant Joshi
 reviewers:
@@ -30,9 +30,10 @@ complexity: Medium
 
 # DISC-DATA-MODEL: Data Model
 
-> **v1.5.1 is Frozen** (2026-12-10, EVD-069, DIV-009): a patch adding
-> Alarm.triggerMode and its TripBootRecord field, approved by the owner proxy
-> (ADR-0001) as option (a) of DIV-009 (KC-223). v1.5.0 was Frozen on
+> **v1.5.2 is Frozen** (2026-12-10, EVD-070, DIV-009): a patch adding the
+> `PENDING_ARRIVAL` trigger mode, per the owner-proxy ruling (ADR-0001) on
+> DIV-009's stale-fix edge (KC-224). v1.5.1 (EVD-069, KC-223) added
+> Alarm.triggerMode and its TripBootRecord field as option (a) of DIV-009. v1.5.0 was Frozen on
 > 2026-12-10 (EVD-062, ADR-0014, FEAT-COMMUTE-MODE), after owner-proxy
 > approval with edits K1–K6 (KC-217).
 
@@ -85,8 +86,8 @@ All entities are [S]. **Storage class** values:
 | **Trip** | id, travelMode, destination (lat/lon, label; *v1.4.0:* the first stop's, kept for one-stop trips and migration), state, startedAt, endedAt, **arrivalDistanceM** (R17), **lastFixAt**, **lastKnownDistanceM** (R3), **lastProgressAt** (R24) | **Device only** | CE | Trip (root) |
 | **Stop** *(v1.4.0)* | id, tripId, ordinal, name, lat/lon, note, state (pending / arrived / done / removed), arrivedAt, doneAt, defaultToneRef, defaultVibrationPattern | **Device only** | CE | Trip |
 | **ChecklistItem** *(v1.4.0)* | id, stopId, ordinal, text, checked | **Device only** | CE | Trip |
-| **Alarm** | id, tripId, **stopId** *(v1.4.0)*, radiusM, state (armed / fired / snoozed / dismissed), firedAt, **snoozeUntil**; *(v1.4.0)* name, description, toneRef (`system:<uri>` / `bundled:<id>` / null), vibrationPattern; *(v1.5.1)* **triggerMode** (`RADIUS` / `ARRIVAL`; `ARRIVAL` only for an alarm armed through R4's "Arm anyway"; `RADIUS` for every row migrated from v1.5.0, and null or unknown reads as `RADIUS`) | **Device only** | CE | Trip |
-| **TripBootRecord** | tripId, armed flag, destination **label only**, alarm states, **heartbeatAt** (UTC epoch ms), **heartbeatElapsedMs** (elapsedRealtime), **heartbeatBootCount** *(v1.2.0)*, **armedStopLabels** (≤5 names) and **armedStopCount** *(v1.4.0, new field numbers)*; *(v1.5.1)* **alarmTriggerModes** (each alarm's triggerMode, in alarm-state order, new field number 11; empty when every alarm is `RADIUS`, which is how a record without it reads); never notes, items or alarm names | **Device only** | **DP** (R25) | Trip |
+| **Alarm** | id, tripId, **stopId** *(v1.4.0)*, radiusM, state (armed / fired / snoozed / dismissed), firedAt, **snoozeUntil**; *(v1.4.0)* name, description, toneRef (`system:<uri>` / `bundled:<id>` / null), vibrationPattern; *(v1.5.1)* **triggerMode** (`RADIUS` / `ARRIVAL` / *(v1.5.2)* `PENDING_ARRIVAL`; an alarm armed through R4's "Arm anyway" is `PENDING_ARRIVAL` until a qualifying fix confirms it as `ARRIVAL`; `RADIUS` for every row migrated from v1.5.0, and null or unknown reads as `RADIUS`) | **Device only** | CE | Trip |
+| **TripBootRecord** | tripId, armed flag, destination **label only**, alarm states, **heartbeatAt** (UTC epoch ms), **heartbeatElapsedMs** (elapsedRealtime), **heartbeatBootCount** *(v1.2.0)*, **armedStopLabels** (≤5 names) and **armedStopCount** *(v1.4.0, new field numbers)*; *(v1.5.1)* **alarmTriggerModes** (each alarm's triggerMode, in alarm-state order, new field number 11, with the same values as Alarm.triggerMode including *(v1.5.2)* `PENDING_ARRIVAL`; empty when every alarm is `RADIUS`, which is how a record without it reads); never notes, items or alarm names | **Device only** | **DP** (R25) | Trip |
 | **LocationFix** | ts, lat/lon, accuracyM, source (gps / network), context (in-use / trip) | **Device only**, 30-day rolling log | CE | none |
 | **SafetyLogEntry** *(v1.3.0)* | ts, kind (heartbeat / watchdog / alert), distanceM, detail | **Device only**, 7 days, **no coordinates** | CE (never DP; the boot path does not write it) | BC1 (DOM-TRIP) |
 | **ExploredCell** | cellId, firstSeenAt | Device; synced | CE, Srv | ExploredArea |
@@ -164,6 +165,7 @@ All entities are [S]. **Storage class** values:
 - A Trip has 1..n Alarms. Alarms live and die with the trip (R2).
 - *(v1.5.0)* Trip gains `r3SpeedCapMps`, and Stop gains `arrivalDefaultM` (captured at arming, only ever raised by a mode change, R29).
 - *(v1.5.1)* Alarm gains `triggerMode` (DIV-009). An `ARRIVAL` alarm fires at its stop's current R17 arrival distance (FEAT-ARRIVAL-ALARM §3, R4) and becomes `RADIUS` for good once a fix puts the user more than max(10% of its radius, 200 m) outside the radius. The change is one-way, so it is only ever earlier (Law 2).
+- *(v1.5.2)* "Arm anyway" stores `PENDING_ARRIVAL`, which never fires. A fix at most 30 s old (elapsed realtime), with accuracy ≤ max(100 m, 10% of the radius) and distance + accuracy ≤ radius, makes it `ARRIVAL`. Any fix outside the radius (no margin), 120 s since arming with neither, or a restart, R25 resume or service restart makes it `RADIUS` for good. While pending, R3 uses the radius. It is text in the same column, so trip.db needs no schema change and stays at v5.
 - *(v1.4.0)* A Trip has 1..10 Stops; a Stop has 1..3 Alarms and 0..30 ChecklistItems. All live and die with the trip. None syncs (R8, Law 5). Only bare stop coordinates may leave the device, as transient route queries (ADR-0012).
 - An Account owns 0..n CodexEntries and ExploredCells, plus one
   ExploredArea (server side).
@@ -276,3 +278,9 @@ rules and journeys. Storage roles and retention are design proposals.
   alarmTriggerModes (proto field 11) alongside the alarm states. Additive, device-only
   (Law 5); the DP footprint stays coordinate-free. Implements option (a) of DIV-009
   (EVD-069). Approved by the owner proxy (ADR-0001) and Frozen (KC-223).
+- **v1.5.2 (2026-12-10):** patch. Alarm.triggerMode and TripBootRecord's
+  alarmTriggerModes gain the value `PENDING_ARRIVAL` (an unconfirmed R4 "Arm anyway"
+  alarm). Additive; unknown values read as `RADIUS`. Stored as text in the existing
+  column, so there is no schema change (trip.db stays v5) and no new proto field.
+  Implements the owner-proxy ruling on DIV-009's stale-fix edge (EVD-070). Approved
+  by the owner proxy (ADR-0001) and Frozen (KC-224).
