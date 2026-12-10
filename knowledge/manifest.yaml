@@ -385,7 +385,7 @@ documents:
   - id: FEAT-ALARM-CUSTOMISATION
     title: "Kairos — Feature: Alarm Customisation (Name, Description, Sound, Vibration)"
     path: knowledge/features/FEAT-ALARM-CUSTOMISATION.md
-    status: Approved
+    status: Frozen
     version: 0.1.0
     milestone: M6
   - id: FEAT-TURN-BY-TURN

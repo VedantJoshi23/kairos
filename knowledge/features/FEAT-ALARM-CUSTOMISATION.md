@@ -2,7 +2,7 @@
 id: FEAT-ALARM-CUSTOMISATION
 title: "Kairos — Feature: Alarm Customisation (Name, Description, Sound, Vibration)"
 version: 0.1.0
-status: Approved
+status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
@@ -39,10 +39,9 @@ complexity: Medium
 ## Feature: Alarm Customisation (Name, Description, Sound, Vibration)
 
 Authored under Oriveda `OV-007` (Frozen) through `PRM-FEATURE` (Draft).
-Lifecycle: **Approved** v0.1.0 (2026-12-10) by the owner proxy
-(ADR-0001; KC-200). It is **not yet Frozen**: DIV-006 is open against it,
-and a spec cannot be Frozen while it has open divergences (Oriveda
-ADR-0005 rule 4). It freezes when DIV-006 is code-fixed (slice E1a). Approval does not start implementation (ADR-0001 rule 6).
+Lifecycle: **Frozen** v0.1.0 (2026-12-10). Approved by the owner proxy
+(ADR-0001; KC-200), then Frozen once DIV-006 was code-fixed in slice E1a
+(KC-218; Oriveda ADR-0005 rule 4). Approval does not start implementation (ADR-0001 rule 6).
 Source: KC-187, read as KC-194. It fills in DISC-FEATURE-INVENTORY C14's
 "alarm defaults (sound, vibration)".
 
@@ -201,3 +200,5 @@ the app defaults through `TripApi`.
 - [ ] DIV-006 is resolved (the bundled fallback replaces today's
   ringtone fallback).
 - [ ] The owner's go-ahead for the slice (ADR-0001 rule 6).
+
+*Revision 0.1.0 (2026-12-10): Frozen, with no content change. DIV-006 was code-fixed in slice E1a: the bundled original fallback tone and the R28 chain, with the fallback tests (EVD-064, KC-218).*

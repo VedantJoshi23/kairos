@@ -2,8 +2,8 @@
 
 A planning note, not a specification. It carries no ID, binds nothing,
 and is skipped by the validator. It orders the work for FEAT-ERRAND-TRIP,
-FEAT-ALARM-CUSTOMISATION and FEAT-TURN-BY-TURN (approved 2026-12-10, EVD-058, EVD-060; FEAT-ALARM-CUSTOMISATION is
-Approved and freezes once DIV-006 is code-fixed). **No step starts before two things happen:** the owner proxy
+FEAT-ALARM-CUSTOMISATION and FEAT-TURN-BY-TURN (approved 2026-12-10, EVD-058, EVD-060; FEAT-ALARM-CUSTOMISATION
+was Frozen on 2026-12-10 when E1a code-fixed DIV-006, KC-218). **No step starts before two things happen:** the owner proxy
 approves the Drafts, and the go-ahead given in EVD-058 (KC-190; M8 approval KC-168) covers
 them, under the scope in EVD-060 (ADR-0001 rule 6).
 
@@ -49,7 +49,7 @@ says so.
 | --- | --- | --- | --- | --- |
 | E0 | Close DIV-002 (instrumented safety tests a–i and the coverage gate) | STD-TESTING | M | The gate is in CI |
 | E1 | **E1a first:** the bundled fallback tone in `AlarmSound` (DOM-TRIP Invariant 16). It code-fixes DIV-006, so FEAT-ALARM-CUSTOMISATION (Approved) can then freeze. **Then alarm customisation.** AlarmSpec name, description, tone and vibration fields; the bundled original tones; the fallback chain and its 2 s switch; the picker with no silent option; vibration patterns; pre-flight tone check. **Resolves DIV-006** | FEAT-ALARM-CUSTOMISATION; R28 | M | The bad-URI fallback test passes on emulator and device |
-| E2 | **Multi-stop domain.** `TripSession` over stops; R27 (per-stop R17, R3 nearest stop, R24 any-stop progress); concurrent alerts (Invariant 15); stop states; Room migration v1→v2 (one destination → one Stop); TripBootRecord stop labels (new proto numbers). Pure JVM, with one-stop parity tests that re-run every slice-1 test unchanged | DOM-TRIP v1.2.0; ADR-0011 | L | ≥90% trip-domain branch coverage; the order-shuffle test passes |
+| E2 | **Multi-stop domain.** `TripSession` over stops; R27 (per-stop R17, R3 nearest stop, R24 any-stop progress); concurrent alerts (Invariant 15); stop states; Room migration v2→v3 (one destination → one Stop; E1 took trip.db v1→v2 for the alarm content columns); TripBootRecord stop labels (new proto numbers). Pure JVM, with one-stop parity tests that re-run every slice-1 test unchanged | DOM-TRIP v1.2.0; ADR-0011 | L | ≥90% trip-domain branch coverage; the order-shuffle test passes |
 | E3 | **Plan and trip UI.** Stop list sheet; add by long-press (planning and during a trip); stop editor (name, note, checklist, 1–3 alarms); reorder by drag and by Move up / Move down; numbered markers; trip card "next stop"; FGS notification text | FEAT-ERRAND-TRIP §3 | L | Compose semantics tests pass for TalkBack labels and 200% font |
 | E4 | **Alarm screen for errands.** One card per ringing alarm; checklist ticking over the lock screen; the lock-screen details setting; the R25 text with stop labels; the end-of-trip summary card | FEAT-ERRAND-TRIP §3 (Law 14) | M | A device check of two close stops ringing together; the manual Law 14 pass is queued |
 | E5 | **Offline order.** The `feature/routing` module with the straight-line nearest-neighbour `suggestOrder` (no network yet); "Suggest order" wired through `app/`; straight overview segments | DOM-ROUTING v1.1.0; ADR-0012 point 3 | S | A unit test of the ordering heuristic; the boundary check confirms that trip never imports routing |

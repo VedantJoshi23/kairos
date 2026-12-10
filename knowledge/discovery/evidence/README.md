@@ -3209,6 +3209,45 @@ claims:
 
 ---
 
+## EVD-064
+
+```yaml
+id: EVD-064
+type: repository
+source: Slice E1a on m8/slice-1 (commit 9532720); CI run 48496479044 (JVM tests and Kover gate green; ToneFallbackTest green on the API 34 emulator)
+received: 2026-12-10
+summary: >
+  Slice E1a ships four original alarm tones, synthesised by
+  tools/gen_alarm_tones.py with no third-party audio, and the R28 tone chain
+  in AlarmSound. Every ring tries its tones in order and ends with the
+  bundled Kairos tone, which is read from the APK. A silent, missing,
+  revoked, unreadable or slow tone switches to it within 2 s of the fire
+  decision. The instrumented fallback tests pass on the CI emulator. The
+  emulator job's only failure in that run, DirectBootTest
+  tripBootRecordLivesInDeviceProtectedStorageOnly, is E0's and predates E1a
+  (run 48491193662).
+pipeline: repository
+processed: true
+claims:
+  - id: KC-218
+    statement: >
+      DIV-006 is code-fixed: an arrival alarm always has a playable tone, and
+      an unplayable chosen tone falls back to the bundled tone within the
+      decision-to-ring budget (DOM-TRIP Invariant 16; R28). With no open
+      divergence left, FEAT-ALARM-CUSTOMISATION is Frozen at v0.1.0 (Oriveda
+      ADR-0005 rule 4), before the rest of slice E1 is built on it.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-064]
+    investigation: hidden-business-rules
+    notes: >
+      Confidence is 95, not 100, because the device check on the owner's phone
+      (forced bad URI) is still queued: no device was attached over the ADB
+      tunnel during E1.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |
