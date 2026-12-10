@@ -5,7 +5,6 @@ import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
-import androidx.datastore.dataStoreFile
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Heartbeat
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TripBootRecord
 import kotlinx.coroutines.flow.first
@@ -14,6 +13,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.protobuf.ProtoBuf
 import kotlinx.serialization.protobuf.ProtoNumber
+import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -56,7 +56,9 @@ object BootRecordStore {
         store ?: DataStoreFactory.create(
             serializer = BootRecordSerializer,
             corruptionHandler = androidx.datastore.core.handlers.ReplaceFileCorruptionHandler { TripBootRecordProto() },
-            produceFile = { context.createDeviceProtectedStorageContext().dataStoreFile("trip_boot.pb") },
+            // Not dataStoreFile(): it resolves through applicationContext, which is the CE context
+            // even for a device-protected context, so the record was unreadable before unlock (R25).
+            produceFile = { File(context.createDeviceProtectedStorageContext().filesDir, "datastore/trip_boot.pb") },
         ).also { store = it }
     }
 
