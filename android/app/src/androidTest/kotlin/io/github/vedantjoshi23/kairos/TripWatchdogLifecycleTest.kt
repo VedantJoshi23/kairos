@@ -48,16 +48,13 @@ class TripWatchdogLifecycleTest {
 
     /** This app's lines in the pending-alarm section of `dumpsys alarm`. */
     private fun pendingAlarmLines(): List<String> {
-        val dump = shell("dumpsys alarm")
-        val start = dump.indexOf("Pending alarm")
-        check(start >= 0) { "dumpsys alarm has no pending-alarm section:\n" + dump.take(3_000) }
-        val end = listOf("Pending user blocked", "Pending non-wakeup", "Past-due non-wakeup", "Broadcast ref count", "Top Alarms", "Alarm Stats")
-            .map { dump.indexOf(it, start + 1) }.filter { it > start }.minOrNull() ?: dump.length
-        val ours = Regex(Regex.escape(pkg) + "(?![\\w.])")
-        return dump.substring(start, end).lines().filter { ours.containsMatchIn(it) }
+        // A pending alarm prints as "ELAPSED_WAKEUP #10: Alarm{ec8b47 type 2 origWhen 947876 whenElapsed 947876 <pkg>}";
+        // the statistics sections never use the Alarm{...} form.
+        val pending = Regex("Alarm\\{[0-9a-f]+ type \\d+ .*\\b" + Regex.escape(pkg) + "\\}")
+        return shell("dumpsys alarm").lines().filter { pending.containsMatchIn(it) }
     }
 
-    private fun watchdogPending() = pendingAlarmLines().any { it.contains("WatchdogReceiver") || it.contains("Alarm{") }
+    private fun watchdogPending() = pendingAlarmLines().isNotEmpty()
 
     @After
     fun tearDown() {
