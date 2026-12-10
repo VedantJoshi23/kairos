@@ -16,15 +16,30 @@ import io.github.vedantjoshi23.kairos.core.kernel.TripId
  * Alarms that fire together each raise their own alert; none merges or delays another
  * (Invariant 15). A one-stop trip is the single-destination trip of FEAT-ARRIVAL-ALARM,
  * effect for effect (ADR-0011 point 6).
+ *
+ * The mode may change mid-trip (R29; DOM-TRIP Invariant 18), and a change only ever makes
+ * safety behaviour earlier: each stop keeps its own R17 default, only ever raised, and R3
+ * uses [r3SpeedCapMps], the highest speed cap of any mode used in the trip.
  */
 class TripSession private constructor(
     val tripId: TripId,
-    val mode: TravelMode,
+    initialMode: TravelMode,
     initialStops: List<Stop>,
     startedElapsedMs: Long,
+    storedR3SpeedCapMps: Double?,
 ) {
+    /** The trip's current mode (R22); [changeTripMode] changes it. TripState carries it, so no event does. */
+    var mode: TravelMode = initialMode
+        private set
+
+    /** R3's speed cap: the highest of every mode used in the trip, never lowered (Invariant 18). */
+    var r3SpeedCapMps: Double = maxOf(storedR3SpeedCapMps ?: initialMode.maxSpeedMps, initialMode.maxSpeedMps)
+        private set
+
     /** Evaluation order: the order the stops joined the trip. Never the visit order. */
-    private val byId = LinkedHashMap<StopId, Stop>().apply { initialStops.forEach { put(it.id, it) } }
+    private val byId = LinkedHashMap<StopId, Stop>().apply {
+        initialStops.forEach { put(it.id, it.copy(arrivalDefaultM = it.arrivalDefaultM ?: initialMode.arrivalDefaultM)) }
+    }
 
     /** The user's order of visit: live stops first, then removed ones. */
     private var order: List<StopId> = initialStops.filter { it.isLive }.map { it.id } + initialStops.filter { !it.isLive }.map { it.id }
@@ -68,8 +83,14 @@ class TripSession private constructor(
 
     fun stop(stopId: StopId): Stop? = byId[stopId]
 
-    /** R17 per stop (R27): min(the mode default; the smallest active radius at that stop). */
-    fun arrivalDistanceM(stopId: StopId): Double = ArrivalPolicy.arrivalDistanceM(mode, byId[stopId]?.alarms.orEmpty())
+    /**
+     * R17 per stop (R27): min(the stop's default; the smallest active radius at that stop). The
+     * stop's default is the mode's at arming, raised by any later mode change (R29).
+     */
+    fun arrivalDistanceM(stopId: StopId): Double =
+        byId[stopId]?.let { ArrivalPolicy.arrivalDistanceM(defaultOf(it), it.alarms) } ?: mode.arrivalDefaultM
+
+    private fun defaultOf(stop: Stop): Double = stop.arrivalDefaultM ?: mode.arrivalDefaultM
 
     /** The straight-line distance to [stopId] at the last fix, if it has had one. */
     fun distanceToM(stopId: StopId): Double? = lastDistanceM[stopId]
@@ -97,7 +118,7 @@ class TripSession private constructor(
             require(alarms.map { it.first }.toSet().size == alarms.size) { "duplicate alarm id" }
             val armed = alarms.map { (id, radius) -> Alarm(id, radius, content = contents[id] ?: AlarmContent()) }
             val stop = Stop(singleStopId(tripId), destination.label, destination.position, armed)
-            val session = TripSession(tripId, mode, listOf(stop), nowElapsedMs)
+            val session = TripSession(tripId, mode, listOf(stop), nowElapsedMs, null)
             return session to listOf(TripEffect.Publish(TripEvent.TripStarted(tripId)))
         }
 
@@ -112,7 +133,7 @@ class TripSession private constructor(
             val stops = plan.mapIndexed { i, p -> armStop(p, i + 1) }
             val ids = stops.flatMap { s -> s.alarms.map { it.id } }
             require(ids.toSet().size == ids.size) { "duplicate alarm id" }
-            val session = TripSession(tripId, mode, stops, nowElapsedMs)
+            val session = TripSession(tripId, mode, stops, nowElapsedMs, null)
             return session to listOf(TripEffect.Publish(TripEvent.TripStarted(tripId)))
         }
 
@@ -143,9 +164,17 @@ class TripSession private constructor(
          * Resumes a persisted trip after an interruption (R25). Only a foreground user
          * action may call this; there is no automatic restart (R5). Snoozes are reset to
          * fired, because elapsed time from an earlier boot is meaningless. [stops] are in
-         * the user's order of visit; their items and ticks come back as they were.
+         * the user's order of visit; their items and ticks come back as they were, with
+         * their arrival defaults. [r3SpeedCapMps] is the stored cap (R29); it is never
+         * lower than [mode]'s.
          */
-        fun restore(tripId: TripId, mode: TravelMode, stops: List<Stop>, nowElapsedMs: Long): Pair<TripSession, List<TripEffect>> {
+        fun restore(
+            tripId: TripId,
+            mode: TravelMode,
+            stops: List<Stop>,
+            nowElapsedMs: Long,
+            r3SpeedCapMps: Double? = null,
+        ): Pair<TripSession, List<TripEffect>> {
             require(stops.any { it.isLive && it.hasActiveAlarm }) { "nothing to resume" }
             val normalised = stops.map { stop ->
                 stop.copy(
@@ -154,7 +183,7 @@ class TripSession private constructor(
                     },
                 )
             }
-            val session = TripSession(tripId, mode, normalised, nowElapsedMs)
+            val session = TripSession(tripId, mode, normalised, nowElapsedMs, r3SpeedCapMps)
             val reRing = normalised.flatMap { stop ->
                 stop.alarms.filter { it.state == AlarmState.FIRED }.map { TripEffect.Raise(session.arrivalAlert(stop, it)) }
             }
@@ -195,7 +224,7 @@ class TripSession private constructor(
                 }
             }
             // Arrival never ends a session with an active alarm (R2, R17); it is reported once per stop.
-            val reached = stop.id !in arrivalReported && distance <= ArrivalPolicy.arrivalDistanceM(mode, alarms)
+            val reached = stop.id !in arrivalReported && distance <= ArrivalPolicy.arrivalDistanceM(defaultOf(stop), alarms)
             if (reached) {
                 arrivalReported += stop.id
                 effects += TripEffect.Publish(TripEvent.ArrivalReached(tripId).at(stop.id))
@@ -257,7 +286,7 @@ class TripSession private constructor(
 
     /**
      * R3 dead reckoning against every stop with an armed alarm (R27): the last known
-     * distance minus the mode's maximum speed times the time since that fix, compared with
+     * distance minus [r3SpeedCapMps] times the time since that fix, compared with
      * the stop's outermost armed radius. The nearest stop inside is named. With no fix at
      * all, or none since a stop was added, the position is unknown, and an uncertain alert
      * beats silence.
@@ -274,7 +303,7 @@ class TripSession private constructor(
                 if (unknown == null) unknown = stop.id
                 continue
             }
-            val estimate = last - mode.maxSpeedMps * (nowElapsedMs - fix.elapsedMs) / 1000.0
+            val estimate = last - r3SpeedCapMps * (nowElapsedMs - fix.elapsedMs) / 1000.0
             if (estimate <= outermostArmed && estimate < nearestEstimate) {
                 nearest = stop.id
                 nearestEstimate = estimate
@@ -348,7 +377,8 @@ class TripSession private constructor(
      */
     fun addStop(plan: StopPlan, nowElapsedMs: Long): List<TripEffect> {
         require(plan.id !in byId) { "duplicate stop id" }
-        val stop = armStop(plan, order.count { byId.getValue(it).isLive } + 1)
+        // A stop added mid-trip is armed under the trip's current mode (R22).
+        val stop = armStop(plan, order.count { byId.getValue(it).isLive } + 1).copy(arrivalDefaultM = mode.arrivalDefaultM)
         require(stop.alarms.none { a -> alarms.any { it.id == a.id } } && stop.alarms.map { it.id }.toSet().size == stop.alarms.size) {
             "duplicate alarm id"
         }
@@ -427,6 +457,31 @@ class TripSession private constructor(
         effects += TripEffect.Publish(TripEvent.StopRemoved(tripId, stopId))
         if (!hasActiveAlarm) effects += endEffects()
         return effects
+    }
+
+    /**
+     * Changes a running trip's mode (FEAT-COMMUTE-MODE §3; R29; DOM-TRIP Invariant 18). It only
+     * ever makes safety behaviour earlier:
+     * - each stop with an active alarm keeps the larger of its old and new arrival defaults,
+     *   so an R4 arrival can only come sooner; one raised above the current distance is
+     *   reached on the next fix (§7, K1);
+     * - the R3 speed cap becomes the highest of every mode used in the trip, so a
+     *   location-loss alert can only come sooner;
+     * - radius alarms are unchanged and evaluated as before.
+     * Nothing is disarmed, cleared or ended, and nothing is published: TripState carries the
+     * mode. The caller reruns pre-flight as advisory only ([Preflight.midTrip]). Neither
+     * this nor its pre-flight touches the R24 timer, so the stale prompt is never delayed.
+     */
+    fun changeTripMode(newMode: TravelMode): List<TripEffect> {
+        if (ended || newMode == mode) return emptyList()
+        mode = newMode
+        r3SpeedCapMps = maxOf(r3SpeedCapMps, newMode.maxSpeedMps)
+        for (stop in byId.values.toList()) {
+            if (stop.isLive && stop.hasActiveAlarm) {
+                byId[stop.id] = stop.copy(arrivalDefaultM = maxOf(defaultOf(stop), newMode.arrivalDefaultM))
+            }
+        }
+        return emptyList()
     }
 
     /** Whether "Done here" or "Remove" needs a confirmation: the stop still has an active alarm. */

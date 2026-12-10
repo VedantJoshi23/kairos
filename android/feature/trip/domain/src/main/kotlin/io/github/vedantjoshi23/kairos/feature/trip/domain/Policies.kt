@@ -30,9 +30,12 @@ object RadiusPolicy {
 
 /** R17: arrival = min(mode default, smallest active radius). */
 object ArrivalPolicy {
-    fun arrivalDistanceM(mode: TravelMode, alarms: List<Alarm>): Double {
+    fun arrivalDistanceM(mode: TravelMode, alarms: List<Alarm>): Double = arrivalDistanceM(mode.arrivalDefaultM, alarms)
+
+    /** R17 with a stop's own default, which a mid-trip mode change may have raised (R29). */
+    fun arrivalDistanceM(defaultM: Double, alarms: List<Alarm>): Double {
         val smallest = alarms.filter { it.state.isActive }.minOfOrNull { it.radiusM }
-        return if (smallest == null) mode.arrivalDefaultM else min(mode.arrivalDefaultM, smallest)
+        return if (smallest == null) defaultM else min(defaultM, smallest)
     }
 
     /** The same rule for radii that are not armed yet (the arm form and the R4 dialog). */
@@ -103,4 +106,11 @@ object Preflight {
     }
 
     fun canStart(findings: List<PreflightFinding>): Boolean = findings.none { it.severity == Severity.BLOCK }
+
+    /**
+     * The pre-flight rerun after a mid-trip mode change (FEAT-COMMUTE-MODE §3; K1): advisory
+     * only. Every finding becomes a warning shown on the trip card, because nothing found
+     * mid-trip may disarm, pause or end a running trip (Law 1).
+     */
+    fun midTrip(findings: List<PreflightFinding>): List<PreflightFinding> = findings.map { it.copy(severity = Severity.WARN) }
 }

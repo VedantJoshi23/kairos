@@ -36,6 +36,12 @@ data class Stop(
     val state: StopState = StopState.PENDING,
     val arrivedAtElapsedMs: Long? = null,
     val doneAtElapsedMs: Long? = null,
+    /**
+     * R17's mode default for this stop (DISC-DATA-MODEL v1.5.0): captured at arming and only
+     * ever raised by a mid-trip mode change (R29; DOM-TRIP Invariant 18). Null means "the
+     * trip's mode at arming"; a session fills it in.
+     */
+    val arrivalDefaultM: Double? = null,
 ) {
     val hasActiveAlarm: Boolean get() = alarms.any { it.state.isActive }
     val hasArmedAlarm: Boolean get() = alarms.any { it.state == AlarmState.ARMED }
