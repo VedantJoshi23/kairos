@@ -68,8 +68,8 @@ class AlarmRingTest {
         assertTrue(SafetyDevice.alarmPlaybackActive())
 
         // The visual: an ongoing alarm notification with a full-screen intent (Law 14).
+        assertTrue("No alarm notification", eventually { SafetyDevice.activeNotification(PhoneAlertAdapter.notificationId(arrival)) != null })
         val posted = SafetyDevice.activeNotification(PhoneAlertAdapter.notificationId(arrival))
-        assertNotNull("No alarm notification", posted)
         val n = posted!!.notification
         assertEquals(Channels.ALARM, n.channelId)
         assertEquals(Notification.CATEGORY_ALARM, n.category)

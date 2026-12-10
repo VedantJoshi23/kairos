@@ -57,8 +57,9 @@ class InterruptedAlertTest {
         assertNotNull("The device has no default alarm sound", SafetyDevice.defaultAlarmToneMs())
         InterruptedNotifier.raise(context, "E0 test stop")
 
+        // NotificationManager posts asynchronously: poll for the record.
+        assertTrue("The interrupted alert was not posted", eventually { SafetyDevice.activeNotification(InterruptedNotifier.ID) != null })
         val posted = SafetyDevice.activeNotification(InterruptedNotifier.ID)
-        assertNotNull("The interrupted alert was not posted", posted)
         val n = posted!!.notification
         assertTrue("FLAG_INSISTENT missing", n.flags and Notification.FLAG_INSISTENT != 0)
         assertEquals(Channels.INTERRUPTED, n.channelId)

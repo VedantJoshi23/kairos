@@ -13,7 +13,6 @@ import io.github.vedantjoshi23.kairos.feature.trip.platform.SafetyDevice.pkg
 import io.github.vedantjoshi23.kairos.feature.trip.platform.SafetyDevice.shell
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -89,7 +88,7 @@ class DndAndLockScreenTest {
     fun noServiceAlertWorksUnderDndAlarmsAllowed() {
         enterDndAlarmsAllowed()
         InterruptedNotifier.raise(context, "E0 test stop")
-        assertNotNull(SafetyDevice.activeNotification(InterruptedNotifier.ID))
+        assertTrue("The interrupted alert was not posted under DND", eventually { SafetyDevice.activeNotification(InterruptedNotifier.ID) != null })
         assertTrue("DND muted the no-service alert", eventually { SafetyDevice.alarmPlaybackActive() })
         Thread.sleep(3_000)
         assertTrue(SafetyDevice.alarmPlaybackActive())
