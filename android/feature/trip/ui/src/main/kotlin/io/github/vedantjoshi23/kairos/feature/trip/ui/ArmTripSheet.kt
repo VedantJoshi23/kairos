@@ -21,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -74,6 +72,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.BundledTone
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ToneRef
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TonePolicy
 import io.github.vedantjoshi23.kairos.feature.trip.domain.DistanceFormat
+import io.github.vedantjoshi23.kairos.feature.trip.domain.ModeHints
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Preflight
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightFinding
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightInput
@@ -103,11 +102,13 @@ data class ArmContext(
 private data class AlarmDraft(val id: Int, val meters: Double, val content: AlarmContentDraft = AlarmContentDraft())
 
 /** R4: the radii already inside, and the largest of them for the dialog title. */
-private data class InsideAsk(val radiiM: List<Double>, val withinM: Double)
+private data class InsideAsk(val radiiM: List<Double>, val withinM: Double, val mode: TravelMode)
 
 /**
  * J3 steps 1-6: the radius is required (0.2-50 km) with a trip-scaled suggestion; the
- * travel mode is chosen (R22); pre-flight runs on every start (R26); arming inside a
+ * travel mode is chosen (R22): preselected with the remembered [initialMode], still editable,
+ * and required when nothing was ever chosen (no hidden default); a change goes to
+ * [onModeChange], which remembers it (FEAT-COMMUTE-MODE §3). Pre-flight runs on every start (R26); arming inside a
  * radius asks first (R4). Looks per UX-BRIEF §3.5; the behaviour above is unchanged.
  *
  * Meant to fill an expanded bottom sheet: the body scrolls and the Start bar stays put.
@@ -118,13 +119,15 @@ private data class InsideAsk(val radiiM: List<Double>, val withinM: Double)
 fun ArmTripSheet(
     destinationLabel: String,
     context: ArmContext,
+    initialMode: TravelMode?,
+    onModeChange: (TravelMode) -> Unit,
     onStart: (mode: TravelMode, radiiM: List<Double>, contents: List<AlarmContent>) -> Unit,
     onFix: (PreflightItem) -> Unit,
     onCancel: () -> Unit,
     onBack: (() -> Unit)? = null,
 ) {
-    var mode by remember { mutableStateOf(TravelMode.RAIL) }
-    val suggestion = context.tripDistanceM?.let { roundTo(RadiusPolicy.suggest(it, mode), 100.0) }
+    var mode by remember { mutableStateOf(initialMode) }
+    val suggestion = context.tripDistanceM?.let { d -> mode?.let { roundTo(RadiusPolicy.suggest(d, it), 100.0) } }
     val alarms = remember { mutableStateListOf(AlarmDraft(0, suggestion ?: 10_000.0)) }
     var nextId by remember { mutableStateOf(1) }
     var findings by remember { mutableStateOf<List<PreflightFinding>>(emptyList()) }
@@ -132,17 +135,19 @@ fun ArmTripSheet(
     var insideAsk by remember { mutableStateOf<InsideAsk?>(null) }
     var editing by remember { mutableStateOf<Int?>(null) } // index of the alarm being typed
     var customising by remember { mutableStateOf<Int?>(null) } // index of the alarm whose details are open
+    var gpsInfo by remember { mutableStateOf(false) } // the R3 location-loss hint behind the info icon
 
     val haptics = LocalHapticFeedback.current
     val reducedMotion = LocalReducedMotion.current
     val scroll = rememberScrollState()
-    val valid = alarms.isNotEmpty() && alarms.all { RadiusPolicy.isValid(it.meters) }
+    val valid = mode != null && alarms.isNotEmpty() && alarms.all { RadiusPolicy.isValid(it.meters) }
 
     // Haptics per §1.8: Confirm on a successful start, Reject on a blocked pre-flight.
     // Compose 1.7 has neither type, so both use LongPress.
     fun start(radii: List<Double>) {
+        val chosen = mode ?: return // R22: never armed without a chosen mode
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        onStart(mode, radii, alarms.map { it.content.toContent(context.alarmDefaults.vibration) })
+        onStart(chosen, radii, alarms.map { it.content.toContent(context.alarmDefaults.vibration) })
     }
 
     /** R26 with R28: names of alarms whose resolved tone can't be opened now (a warning, never a block). */
@@ -155,6 +160,7 @@ fun ArmTripSheet(
     }
 
     fun pressStart() {
+        val chosen = mode ?: return
         val radii = alarms.map { it.meters }
         // R26: every press reruns every check.
         val result = Preflight.check(context.preflight(radii.min()).copy(unplayableToneAlarms = unplayableTones()))
@@ -172,7 +178,7 @@ fun ArmTripSheet(
         }
         findings = result
         val inside = context.tripDistanceM?.let { ArrivalPolicy.radiiAlreadyInside(it, radii) }.orEmpty()
-        if (inside.isNotEmpty()) insideAsk = InsideAsk(radii, inside.max()) else start(radii)
+        if (inside.isNotEmpty()) insideAsk = InsideAsk(radii, inside.max(), chosen) else start(radii)
     }
 
     LaunchedEffect(findings) {
@@ -203,7 +209,38 @@ fun ArmTripSheet(
             }
 
             Text("How are you travelling?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-            ModePicker(mode = mode, onSelect = { mode = it })
+            ModePicker(mode = mode, onSelect = { mode = it; onModeChange(it) })
+            val current = mode
+            if (current == null) {
+                Text(
+                    "Choose how you're travelling to start the trip.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                // FEAT-COMMUTE-MODE §3: R17 in words under the mode, and R3 behind the info icon.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        ModeHints.arrival(current, alarms.map { it.meters }),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { gpsInfo = !gpsInfo }) {
+                        Icon(
+                            KairosIcons.Info,
+                            contentDescription = if (gpsInfo) "Hide what happens if GPS drops" else "What happens if GPS drops",
+                        )
+                    }
+                }
+                if (gpsInfo) {
+                    Text(
+                        ModeHints.locationLoss(current),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
 
             Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Alarms", style = MaterialTheme.typography.titleMedium)
@@ -229,15 +266,22 @@ fun ArmTripSheet(
                         onCustomise = { customising = i },
                         onRemove = { alarms.removeAt(i) },
                     )
-                    if (i == 0 && suggestion != null && abs(draft.meters - suggestion) > 1.0) {
+                    val hintMode = mode
+                    if (i == 0 && hintMode != null) {
+                        // FEAT-COMMUTE-MODE §3: the suggestion and why, from RadiusPolicy.
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "Suggested for this trip: ${DistanceFormat.radius(suggestion)}",
+                                ModeHints.radius(hintMode, suggestion),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
                             )
-                            TextButton(onClick = { alarms[0] = alarms[0].copy(meters = suggestion) }) { Text("Use") }
+                            if (suggestion != null && abs(draft.meters - suggestion) > 1.0) {
+                                TextButton(
+                                    onClick = { alarms[0] = alarms[0].copy(meters = suggestion) },
+                                    modifier = Modifier.semantics { contentDescription = "Use ${DistanceFormat.radius(suggestion)} for alarm 1" },
+                                ) { Text("Use") }
+                            }
                         }
                     }
                 }
@@ -335,7 +379,7 @@ fun ArmTripSheet(
             text = {
                 Text(
                     "Change the distance, or arm anyway. It will then ring when you're about " +
-                        "${DistanceFormat.radius(ArrivalPolicyHelper.arrival(mode, ask.radiiM))} away.",
+                        "${DistanceFormat.radius(ArrivalPolicy.forRadii(ask.mode, ask.radiiM))} away.",
                 )
             },
             confirmButton = { TextButton(onClick = { insideAsk = null; start(ask.radiiM) }) { Text("Arm anyway") } },
@@ -344,41 +388,16 @@ fun ArmTripSheet(
     }
 }
 
-private fun modeLabel(m: TravelMode): String = when (m) {
-    TravelMode.WALK -> "Walk"
-    TravelMode.CYCLE -> "Cycle"
-    TravelMode.ROAD -> "Road"
-    TravelMode.RAIL -> "Rail"
-}
-
-private fun modeIcon(m: TravelMode): ImageVector = when (m) {
-    TravelMode.WALK -> KairosIcons.DirectionsWalk
-    TravelMode.CYCLE -> KairosIcons.DirectionsBike
-    TravelMode.ROAD -> KairosIcons.DirectionsCar
-    TravelMode.RAIL -> KairosIcons.Train
-}
-
-/** Four segments; at font scale 1.5 or more a 2 x 2 grid of chips so no label truncates. */
+/**
+ * Four segments; at font scale 1.5 or more a 2 x 2 grid of chips so no label truncates.
+ * [mode] null selects nothing (R22: no hidden default before the first choice).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ModePicker(mode: TravelMode, onSelect: (TravelMode) -> Unit) {
+private fun ModePicker(mode: TravelMode?, onSelect: (TravelMode) -> Unit) {
     val modes = TravelMode.entries
-    if (LocalDensity.current.fontScale >= 1.5f) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            modes.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    pair.forEach { m ->
-                        FilterChip(
-                            selected = m == mode,
-                            onClick = { onSelect(m) },
-                            label = { Text(modeLabel(m)) },
-                            leadingIcon = { Icon(modeIcon(m), contentDescription = null, modifier = Modifier.size(18.dp)) },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        )
-                    }
-                }
-            }
-        }
+    if (LocalDensity.current.fontScale >= REFLOW_FONT_SCALE) {
+        ModeChips(selected = mode, onSelect = onSelect)
     } else {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             modes.forEachIndexed { i, m ->
@@ -391,7 +410,7 @@ private fun ModePicker(mode: TravelMode, onSelect: (TravelMode) -> Unit) {
                         activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ),
                     icon = { Icon(modeIcon(m), contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    label = { Text(modeLabel(m)) },
+                    label = { Text(ModeHints.label(m)) },
                 )
             }
         }
@@ -621,10 +640,6 @@ private fun FindingItem(f: PreflightFinding, onFix: () -> Unit) {
 private fun listOfDistances(radiiM: List<Double>): String {
     val parts = radiiM.map { DistanceFormat.radius(it) }
     return if (parts.size <= 1) parts.joinToString() else parts.dropLast(1).joinToString(", ") + " and " + parts.last()
-}
-
-private object ArrivalPolicyHelper {
-    fun arrival(mode: TravelMode, radii: List<Double>): Double = minOf(mode.arrivalDefaultM, radii.min())
 }
 
 object PreflightText {

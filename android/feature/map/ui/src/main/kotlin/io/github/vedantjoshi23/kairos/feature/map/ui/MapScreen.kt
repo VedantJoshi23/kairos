@@ -80,7 +80,8 @@ private val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0.0f, 0.8f, 0.15f)
 /**
  * Home map (UX-BRIEF §3.2): full-bleed map, a top row with the skin pill and Settings, a right
  * rail with 2D/3D and locate-me in the thumb zone, and one bottom-slot occupant chosen by app/.
- * The skin picker takes the slot while it is open.
+ * The skin picker takes the slot while it is open. app/ supplies [modeButton], the 48 dp travel
+ * mode button that follows the skin pill (FEAT-COMMUTE-MODE §3 amends the top row).
  */
 @Composable
 fun MapScreen(
@@ -104,6 +105,7 @@ fun MapScreen(
     slotKey: Any?,
     bottomSlot: @Composable () -> Unit,
     aboveSlot: @Composable () -> Unit = {},
+    modeButton: (@Composable () -> Unit)? = null,
 ) {
     val selected = skins.firstOrNull { it.id == selectedSkin }
     val tilted = selected?.is3D == true && !flat
@@ -142,14 +144,21 @@ fun MapScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
-        // Top row: skin pill (tap opens the picker, swipe switches skins) and Settings.
+        // Top row: skin pill · 8 dp · mode button · flexible gap · Settings (FEAT-COMMUTE-MODE §3).
         Column(
             Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SkinPill(skins, selected, onOpen = { pickerOpen = !pickerOpen }, onSelectSkin = onSelectSkin, tilted = tilted)
-                Spacer(Modifier.weight(1f))
+                // With the mode button the pill may use screen width − 144 dp (16 + 8 + 48 + 8 + 48 + 16).
+                val screenW = LocalConfiguration.current.screenWidthDp
+                val pillMax = if (modeButton != null) (screenW - 144).coerceAtLeast(120) else (screenW * 0.6f).toInt()
+                SkinPill(skins, selected, onOpen = { pickerOpen = !pickerOpen }, onSelectSkin = onSelectSkin, tilted = tilted, maxWidthDp = pillMax)
+                if (modeButton != null) {
+                    Spacer(Modifier.width(8.dp))
+                    modeButton()
+                }
+                Spacer(Modifier.weight(1f).widthIn(min = 8.dp))
                 RoundButton(KairosIcons.Settings, "Settings", onOpenSettings)
             }
             AnimatedVisibility(
@@ -236,7 +245,7 @@ private object PickerKey
 private const val ZOOM_3D = 15.5
 
 @Composable
-private fun SkinPill(skins: List<SkinMeta>, selected: SkinMeta?, onOpen: () -> Unit, onSelectSkin: (String) -> Unit, tilted: Boolean) {
+private fun SkinPill(skins: List<SkinMeta>, selected: SkinMeta?, onOpen: () -> Unit, onSelectSkin: (String) -> Unit, tilted: Boolean, maxWidthDp: Int) {
     val ordered = SkinNames.sorted(skins)
     val index = ordered.indexOfFirst { it.id == selected?.id }
     fun step(by: Int) {
@@ -248,7 +257,7 @@ private fun SkinPill(skins: List<SkinMeta>, selected: SkinMeta?, onOpen: () -> U
     val name = selected?.let { SkinNames.of(it.id) } ?: "Map style"
     ChromeSurface(
         onClick = onOpen,
-        modifier = Modifier.height(48.dp).widthIn(min = 120.dp, max = (LocalConfiguration.current.screenWidthDp * 0.6f).dp)
+        modifier = Modifier.height(48.dp).widthIn(min = 120.dp, max = maxWidthDp.dp)
             .draggable(
                 rememberDraggableState { drag += it },
                 Orientation.Horizontal,

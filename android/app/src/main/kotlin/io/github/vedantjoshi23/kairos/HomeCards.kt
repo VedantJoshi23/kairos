@@ -102,7 +102,10 @@ fun PinHintCard(onClose: () -> Unit) {
     }
 }
 
-/** The pinned destination, before arming (§3.4). */
+/**
+ * The pinned destination, before arming (§3.4). [modeChooser] is the "How are you travelling?"
+ * row, shown at the top while the commute mode was never chosen (FEAT-COMMUTE-MODE §3).
+ */
 @Composable
 fun DestinationCard(
     label: String,
@@ -111,6 +114,7 @@ fun DestinationCard(
     onShowDistance: () -> Unit,
     onWakeMe: () -> Unit,
     onRemove: () -> Unit,
+    modeChooser: (@Composable () -> Unit)? = null,
 ) {
     ChromeSurface(shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 12.dp, top = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -119,6 +123,9 @@ fun DestinationCard(
                 Spacer(Modifier.width(12.dp))
                 Text(label, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 IconButton(onClick = onRemove, modifier = Modifier.semantics { contentDescription = "Remove pin" }) { Icon(KairosIcons.Close, null) }
+            }
+            if (modeChooser != null) {
+                Box(Modifier.padding(end = 12.dp, top = 4.dp, bottom = 8.dp)) { modeChooser() }
             }
             Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (distanceM != null) {

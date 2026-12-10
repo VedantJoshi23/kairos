@@ -90,9 +90,13 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightInput
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightItem
 import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmActivity
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripAlarmDefaults
+import io.github.vedantjoshi23.kairos.feature.trip.platform.TripCommuteMode
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmContext
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmTripSheet
+import io.github.vedantjoshi23.kairos.feature.trip.ui.CommuteModeChooser
+import io.github.vedantjoshi23.kairos.feature.trip.ui.TravelModeButton
+import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 import io.github.vedantjoshi23.kairos.settings.CrashReportSheetContent
 import io.github.vedantjoshi23.kairos.settings.SettingsDeps
 import io.github.vedantjoshi23.kairos.settings.SettingsRoutes
@@ -100,6 +104,7 @@ import io.github.vedantjoshi23.kairos.settings.settingsGraph
 import io.github.vedantjoshi23.kairos.settings.shareText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
@@ -273,6 +278,12 @@ class MainActivity : ComponentActivity() {
         val alarmTones = rememberAlarmToneServices()
         val alarmDefaultsFlow = remember { TripAlarmDefaults.flow(applicationContext) }
         val alarmDefaults by alarmDefaultsFlow.collectAsState(initial = AlarmDefaults())
+        // FEAT-COMMUTE-MODE: the remembered mode, null until first chosen. Wrapped so "not loaded
+        // yet" never reads as "never chosen" (the chooser must not flash on launch).
+        val commuteFlow = remember { TripCommuteMode.flow(applicationContext).map { RememberedMode(it) } }
+        val remembered by commuteFlow.collectAsState(initial = null)
+        val commuteMode = remembered?.mode
+        val chooseMode: (TravelMode) -> Unit = { m -> scope.launch { TripCommuteMode.set(applicationContext, m) } }
 
         val lightMap = skin?.isLight ?: true
         // Re-asserted on every composition: sheets and dialogs can reset the bar appearance (EVD-057).
@@ -389,6 +400,7 @@ class MainActivity : ComponentActivity() {
                     flat = flat,
                     onFlatChange = { f -> scope.launch { settings.setFlat(f) } },
                     showGrid = skin?.grid == true,
+                    modeButton = { TravelModeButton(mode = commuteMode, onSelect = chooseMode) },
                     onOpenSettings = onOpenSettings,
                     onShowCredits = { showCredits = true },
                     slotKey = slotKey,
@@ -427,6 +439,10 @@ class MainActivity : ComponentActivity() {
                                     onShowDistance = { withLocation { locateOnce() } },
                                     onWakeMe = { arming = true },
                                     onRemove = { destination = null },
+                                    // The first planning action asks once, inline (J1: never a wall).
+                                    modeChooser = if (remembered != null && commuteMode == null) {
+                                        { CommuteModeChooser(onSelect = chooseMode) }
+                                    } else null,
                                 )
                             }
                             "welcome" -> WelcomeCard { scope.launch { settings.setWelcomeSeen() } }
@@ -472,6 +488,8 @@ class MainActivity : ComponentActivity() {
                         tones = alarmTones,
                         alarmDefaults = alarmDefaults,
                     ),
+                    initialMode = commuteMode,
+                    onModeChange = chooseMode,
                     onStart = { mode, radii, contents ->
                         withLocation {
                             val failure = startTripService(
@@ -637,6 +655,9 @@ class MainActivity : ComponentActivity() {
             else -> requestLocation()
         }
     }
+
+    /** The commute mode once loaded; [mode] null means never chosen. */
+    private data class RememberedMode(val mode: TravelMode?)
 
     companion object {
         const val DEFAULT_SKIN = "terrain-sepia"

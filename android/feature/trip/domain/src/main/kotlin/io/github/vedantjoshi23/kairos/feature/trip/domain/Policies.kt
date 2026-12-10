@@ -15,13 +15,16 @@ object RadiusPolicy {
      * so a fresh suggestion does not land the user inside the radius (R4).
      */
     fun suggest(tripDistanceM: Double, mode: TravelMode): Double {
-        val (lo, hi) = when (mode) {
-            TravelMode.WALK -> 200.0 to 1_000.0
-            TravelMode.CYCLE -> 500.0 to 3_000.0
-            TravelMode.ROAD, TravelMode.RAIL -> 2_000.0 to 10_000.0
-        }
+        val (lo, hi) = suggestionRangeM(mode)
         val scaled = (tripDistanceM * 0.1).coerceIn(lo, hi)
         return max(MIN_M, min(scaled, tripDistanceM * 0.5))
+    }
+
+    /** The band a suggestion is scaled into, per mode (also shown in the mode hint, FEAT-COMMUTE-MODE §3). */
+    fun suggestionRangeM(mode: TravelMode): Pair<Double, Double> = when (mode) {
+        TravelMode.WALK -> 200.0 to 1_000.0
+        TravelMode.CYCLE -> 500.0 to 3_000.0
+        TravelMode.ROAD, TravelMode.RAIL -> 2_000.0 to 10_000.0
     }
 }
 
@@ -29,6 +32,12 @@ object RadiusPolicy {
 object ArrivalPolicy {
     fun arrivalDistanceM(mode: TravelMode, alarms: List<Alarm>): Double {
         val smallest = alarms.filter { it.state.isActive }.minOfOrNull { it.radiusM }
+        return if (smallest == null) mode.arrivalDefaultM else min(mode.arrivalDefaultM, smallest)
+    }
+
+    /** The same rule for radii that are not armed yet (the arm form and the R4 dialog). */
+    fun forRadii(mode: TravelMode, radiiM: List<Double>): Double {
+        val smallest = radiiM.minOrNull()
         return if (smallest == null) mode.arrivalDefaultM else min(mode.arrivalDefaultM, smallest)
     }
 
