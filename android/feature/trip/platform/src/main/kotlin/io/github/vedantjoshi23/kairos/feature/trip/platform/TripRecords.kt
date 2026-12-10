@@ -31,11 +31,11 @@ internal object TripRecords {
         val trip = s.tripId.value
         val next = s.destination
         return StoredTrip(
-            trip = TripEntity(trip, next.position.lat, next.position.lon, next.label, s.mode.name, active = !s.ended),
+            trip = TripEntity(trip, next.position.lat, next.position.lon, next.label, s.mode.name, active = !s.ended, r3SpeedCapMps = s.r3SpeedCapMps),
             stops = s.stops.mapIndexed { i, st ->
                 StopEntity(
                     st.id.value, trip, i, st.name, st.position.lat, st.position.lon, st.note, st.state.name,
-                    wall(st.arrivedAtElapsedMs), wall(st.doneAtElapsedMs),
+                    wall(st.arrivedAtElapsedMs), wall(st.doneAtElapsedMs), arrivalDefaultM = st.arrivalDefaultM,
                 )
             },
             items = s.stops.flatMap { st -> st.items.mapIndexed { i, it -> ChecklistItemEntity(it.id.value, st.id.value, i, it.text, it.checked) } },
@@ -78,6 +78,7 @@ internal object TripRecords {
                 state = StopState.entries.firstOrNull { it.name == e.state } ?: StopState.PENDING,
                 arrivedAtElapsedMs = elapsed(e.arrivedAt),
                 doneAtElapsedMs = elapsed(e.doneAt),
+                arrivalDefaultM = e.arrivalDefaultM,
             )
         }
     }

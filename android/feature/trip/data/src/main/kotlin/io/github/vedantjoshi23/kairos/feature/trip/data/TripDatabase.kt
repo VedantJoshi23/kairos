@@ -12,11 +12,12 @@ import androidx.room.Upsert
 import androidx.room.withTransaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 
 /**
- * Trip, Stop, ChecklistItem and Alarm in credential-encrypted storage (DISC-DATA-MODEL v1.4.0;
+ * Trip, Stop, ChecklistItem and Alarm in credential-encrypted storage (DISC-DATA-MODEL v1.5.0;
  * one database per context). Since v3 the trip row's position and label are a summary (the
- * next stop); the stops are the truth.
+ * next stop); the stops are the truth. [mode] is the trip's current mode.
  */
 @Entity(tableName = "trip")
 data class TripEntity(
@@ -26,6 +27,8 @@ data class TripEntity(
     val label: String,
     val mode: String,
     val active: Boolean,
+    /** v4 (R29): R3's speed cap, the highest of every mode used in the trip. Null reads as [mode]'s. */
+    val r3SpeedCapMps: Double? = null,
 ) {
     override fun toString(): String = "TripEntity(id=$id, mode=$mode, active=$active)"
 }
@@ -47,6 +50,8 @@ data class StopEntity(
     val state: String,
     val arrivedAt: Long?,
     val doneAt: Long?,
+    /** v4 (R29): R17's default for this stop, captured at arming, only ever raised. Null reads as the trip mode's. */
+    val arrivalDefaultM: Double? = null,
 ) {
     override fun toString(): String = "StopEntity(id=$id, tripId=$tripId, ordinal=$ordinal, state=$state)"
 }
@@ -104,7 +109,7 @@ internal interface TripDao {
 
 @Database(
     entities = [TripEntity::class, StopEntity::class, ChecklistItemEntity::class, AlarmEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 internal abstract class TripDatabase : RoomDatabase() {
@@ -155,12 +160,35 @@ internal abstract class TripDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v3 -> v4: the mid-trip mode change (FEAT-COMMUTE-MODE §6; DISC-DATA-MODEL v1.5.0; R29;
+         * STD-DATABASE rules 1 and 3). Two additive nullable columns, filled from each trip's
+         * mode, which is the only mode a v3 trip ever had: Trip.r3SpeedCapMps from
+         * TravelMode.maxSpeedMps and Stop.arrivalDefaultM from TravelMode.arrivalDefaultM. Every
+         * alarm, and every arrival and R3 distance, is exactly what it was before (Law 1).
+         */
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `trip` ADD COLUMN `r3SpeedCapMps` REAL")
+                db.execSQL("ALTER TABLE `stop` ADD COLUMN `arrivalDefaultM` REAL")
+                db.execSQL("UPDATE `trip` SET `r3SpeedCapMps` = ${byMode("`mode`") { it.maxSpeedMps }}")
+                db.execSQL(
+                    "UPDATE `stop` SET `arrivalDefaultM` = (SELECT ${byMode("t.`mode`") { it.arrivalDefaultM }} " +
+                        "FROM `trip` t WHERE t.`id` = `stop`.`tripId`)",
+                )
+            }
+        }
+
+        /** A SQL CASE over a mode column; an unknown mode stays NULL and reads as its mode's value. */
+        private fun byMode(column: String, value: (TravelMode) -> Double): String =
+            TravelMode.entries.joinToString(" ", prefix = "CASE $column ", postfix = " ELSE NULL END") { "WHEN '${it.name}' THEN ${value(it)}" }
+
         /** Must match TripSession.singleStopId. */
         internal const val SINGLE_STOP_PREFIX = "stop-"
 
         fun build(context: Context, name: String): TripDatabase =
             Room.databaseBuilder(context.applicationContext, TripDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
 
         /** CE storage: only call after the user has unlocked the device. */

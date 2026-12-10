@@ -23,7 +23,9 @@ import org.junit.runner.RunWith
  * The trip.db migrations (STD-DATABASE rules 1 and 3). v1 -> v2 (FEAT-ALARM-CUSTOMISATION §6):
  * an alarm armed before the update survives it, unchanged, with default content, so it
  * still rings (Law 1). v2 -> v3 (FEAT-ERRAND-TRIP §6): a single-destination trip becomes one
- * stop and its alarms point at it, unchanged. Old tables are created exactly as Room 2.6
+ * stop and its alarms point at it, unchanged. v3 -> v4 (FEAT-COMMUTE-MODE §6; R29): each trip
+ * gets its mode's R3 speed cap and each stop its trip mode's arrival default, so nothing
+ * rings differently. Old tables are created exactly as Room 2.6
  * generated them; opening the database through [TripDatabase.build] runs the migrations and
  * Room's schema validation.
  */
@@ -181,6 +183,94 @@ class TripDatabaseMigrationTest {
                 // Removing an item from the checklist removes its row.
                 TripStore.write(db, StoredTrip(trip, stops, items.filter { it.id != "i2" }, alarms))
                 assertEquals(listOf("i1", "i3"), TripStore.load(db)!!.items.map { it.id })
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    /** v3 as E2 shipped it: v2 plus the stop and checklist tables and alarm.stopId, with a two-stop errand. */
+    private fun createV3() {
+        createV2()
+        SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `stop` (`id` TEXT NOT NULL, `tripId` TEXT NOT NULL, `ordinal` INTEGER NOT NULL, " +
+                    "`name` TEXT NOT NULL, `lat` REAL NOT NULL, `lon` REAL NOT NULL, `note` TEXT, `state` TEXT NOT NULL, " +
+                    "`arrivedAt` INTEGER, `doneAt` INTEGER, PRIMARY KEY(`id`))",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `checklist_item` (`id` TEXT NOT NULL, `stopId` TEXT NOT NULL, " +
+                    "`ordinal` INTEGER NOT NULL, `text` TEXT NOT NULL, `checked` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+            )
+            db.execSQL("ALTER TABLE `alarm` ADD COLUMN `stopId` TEXT")
+            db.execSQL("INSERT INTO stop VALUES ('stop-t1', 't1', 0, 'Dropped pin', 51.5, -0.12, NULL, 'ARRIVED', NULL, NULL)")
+            db.execSQL("INSERT INTO stop VALUES ('stop-t0', 't0', 0, 'Old trip', 48.85, 2.35, NULL, 'PENDING', NULL, NULL)")
+            db.execSQL("UPDATE alarm SET stopId = 'stop-' || tripId")
+            // A walking errand from E2, ended, with a checklist.
+            db.execSQL("INSERT INTO trip VALUES ('e1', 1.0, 2.0, 'Grocer A', 'WALK', 0)")
+            db.execSQL("INSERT INTO stop VALUES ('s1', 'e1', 0, 'Grocer A', 1.0, 2.0, 'Back door', 'PENDING', NULL, NULL)")
+            db.execSQL("INSERT INTO stop VALUES ('s2', 'e1', 1, 'Pharmacy', 1.1, 2.1, NULL, 'PENDING', NULL, NULL)")
+            db.execSQL("INSERT INTO checklist_item VALUES ('i1', 's1', 0, 'milk', 0)")
+            db.execSQL("INSERT INTO alarm (id, tripId, radiusM, state, stopId) VALUES ('e1a', 'e1', 300.0, 'ARMED', 's1')")
+            db.execSQL("INSERT INTO alarm (id, tripId, radiusM, state, stopId) VALUES ('e1b', 'e1', 500.0, 'ARMED', 's2')")
+            db.version = 3
+        }
+    }
+
+    @Test
+    fun v3TripsGetTheirModesSpeedCapAndArrivalDefaultsWithEverythingElseUnchanged() {
+        createV3()
+        val db = TripDatabase.build(context, name)
+        try {
+            runBlocking {
+                val stored = TripStore.load(db)!!
+                assertEquals("t1", stored.trip.id)
+                assertEquals("RAIL", stored.trip.mode)
+                assertEquals(50.0, stored.trip.r3SpeedCapMps!!, 0.0)
+                val stop = stored.stops.single()
+                assertEquals("stop-t1", stop.id)
+                assertEquals("ARRIVED", stop.state)
+                assertEquals(500.0, stop.arrivalDefaultM!!, 0.0)
+                val alarms = stored.alarms.sortedBy { it.id }
+                assertEquals(listOf("a1" to "ARMED", "a2" to "FIRED"), alarms.map { it.id to it.state })
+                assertEquals(listOf(10_000.0, 2_000.0), alarms.map { it.radiusM })
+                assertEquals(listOf("stop-t1", "stop-t1"), alarms.map { it.stopId })
+                assertEquals("Wake up", alarms[0].name)
+                assertEquals("bundled:chime", alarms[0].toneRef)
+
+                // The walking trips: walking's cap and default, on every stop.
+                db.dao().deactivate("t1")
+                db.openHelper.writableDatabase.execSQL("UPDATE trip SET active = 1 WHERE id = 'e1'")
+                val errand = TripStore.load(db)!!
+                assertEquals("e1", errand.trip.id)
+                assertEquals(2.5, errand.trip.r3SpeedCapMps!!, 0.0)
+                assertEquals(listOf("s1" to 100.0, "s2" to 100.0), errand.stops.map { it.id to it.arrivalDefaultM })
+                assertEquals("Back door", errand.stops[0].note)
+                assertEquals(listOf("milk"), errand.items.map { it.text })
+                assertEquals(mapOf("e1a" to "s1", "e1b" to "s2"), errand.alarms.associate { it.id to it.stopId })
+                assertEquals(100.0, db.dao().stopsFor("t0").single().arrivalDefaultM!!, 0.0)
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun aMidTripModeChangeRoundTrips() {
+        createV3()
+        val db = TripDatabase.build(context, name)
+        try {
+            runBlocking {
+                db.dao().deactivate("t1")
+                // Rail -> Walk: the trip says WALK, but keeps rail's cap and the stop rail's default (R29).
+                val trip = TripEntity("m1", 1.0, 2.0, "Station", "WALK", active = true, r3SpeedCapMps = 50.0)
+                val stops = listOf(StopEntity("m1s", "m1", 0, "Station", 1.0, 2.0, null, "PENDING", null, null, arrivalDefaultM = 500.0))
+                val alarms = listOf(AlarmEntity("m1a", "m1", 2_000.0, "ARMED", stopId = "m1s"))
+                TripStore.write(db, StoredTrip(trip, stops, emptyList(), alarms))
+                val loaded = TripStore.load(db)!!
+                assertEquals("WALK", loaded.trip.mode)
+                assertEquals(50.0, loaded.trip.r3SpeedCapMps!!, 0.0)
+                assertEquals(500.0, loaded.stops.single().arrivalDefaultM!!, 0.0)
             }
         } finally {
             db.close()

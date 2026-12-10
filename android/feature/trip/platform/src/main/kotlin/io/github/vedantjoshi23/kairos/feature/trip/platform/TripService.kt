@@ -108,6 +108,7 @@ class TripService : LifecycleService() {
             ACTION_SNOOZE -> intent.getStringExtra(EXTRA_ALARM)?.let { applyEffects(session?.snooze(AlarmId(it), SystemClock.elapsedRealtime()).orEmpty()) }
             ACTION_ACK -> intent.getStringExtra(EXTRA_KIND)?.let { applyEffects(session?.acknowledge(AlertKind.valueOf(it)).orEmpty()) }
             ACTION_END -> applyEffects(session?.end().orEmpty())
+            ACTION_CHANGE_MODE -> changeMode(intent)
         }
     }
 
@@ -132,9 +133,21 @@ class TripService : LifecycleService() {
             InterruptedNotifier.clear(this@TripService)
             val (s, effects) = TripSession.restore(
                 TripId(stored.trip.id), TravelMode.valueOf(stored.trip.mode), stops, SystemClock.elapsedRealtime(),
+                r3SpeedCapMps = stored.trip.r3SpeedCapMps,
             )
             begin(s, effects)
         }
+    }
+
+    /**
+     * A mid-trip mode change from the trip card (FEAT-COMMUTE-MODE §3; R29). It only makes
+     * behaviour earlier, so it applies whatever the caller's advisory pre-flight found, and it
+     * publishes nothing: [status] carries the mode. An unknown mode is ignored.
+     */
+    private fun changeMode(intent: Intent) {
+        val mode = TravelMode.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_MODE) } ?: return
+        val s = session ?: return
+        applyEffects(s.changeTripMode(mode))
     }
 
     private fun begin(s: TripSession, effects: List<TripEffect>) {
@@ -193,6 +206,7 @@ class TripService : LifecycleService() {
             s.destination.position.lat, s.destination.position.lon, s.destination.label,
             armedRadiiM = s.alarms.filter { it.state == AlarmState.ARMED }.map { it.radiusM },
             allRadiiM = s.alarms.map { it.radiusM },
+            mode = s.mode,
         )
         writeHeartbeat()
     }
@@ -260,6 +274,7 @@ class TripService : LifecycleService() {
         const val ACTION_SNOOZE = "kairos.trip.SNOOZE"
         const val ACTION_ACK = "kairos.trip.ACK"
         const val ACTION_END = "kairos.trip.END"
+        const val ACTION_CHANGE_MODE = "kairos.trip.CHANGE_MODE"
         const val EXTRA_LAT = "lat"
         const val EXTRA_LON = "lon"
         const val EXTRA_LABEL = "label"
@@ -274,8 +289,15 @@ class TripService : LifecycleService() {
         private const val FOREGROUND_ID = 0x4B52
         private const val TAG = "KairosTrip"
 
-        /** What the trip card shows: the destination and which alarm radii can still ring. */
-        data class Status(val lat: Double, val lon: Double, val label: String, val armedRadiiM: List<Double>, val allRadiiM: List<Double>)
+        /** What the trip card shows: the destination, which alarm radii can still ring, and the trip's mode (R29). */
+        data class Status(
+            val lat: Double,
+            val lon: Double,
+            val label: String,
+            val armedRadiiM: List<Double>,
+            val allRadiiM: List<Double>,
+            val mode: TravelMode,
+        )
 
         private val _status = MutableStateFlow<Status?>(null)
         val status: StateFlow<Status?> = _status
@@ -300,6 +322,9 @@ class TripService : LifecycleService() {
                 .putExtra(EXTRA_DESCRIPTIONS, contents.map { it.description ?: "" }.toTypedArray())
                 .putExtra(EXTRA_TONES, contents.map { it.tone?.encoded ?: "" }.toTypedArray())
                 .putExtra(EXTRA_VIBRATIONS, contents.map { it.vibration.name }.toTypedArray())
+
+        /** Changes the running trip's mode (FEAT-COMMUTE-MODE §3: `changeTripMode`). No trip: nothing happens. */
+        fun changeModeIntent(context: Context, mode: TravelMode): Intent = context.serviceIntent(ACTION_CHANGE_MODE).putExtra(EXTRA_MODE, mode.name)
 
         /** Alarm [i]'s content from a start intent; anything missing or unreadable is a default (never silent). */
         internal fun contentExtra(intent: Intent, i: Int): AlarmContent = AlarmContent.of(
