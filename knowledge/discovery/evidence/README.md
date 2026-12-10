@@ -3298,6 +3298,44 @@ claims:
 
 ---
 
+## EVD-066
+
+```yaml
+id: EVD-066
+type: repository
+source: m8/slice-1 at 59841b4; CI run 48506457009 (build, JVM tests, Kover gate and emulator instrumented tests green; the specs job fails only on the overdue DIV-001/002/003 rows); commits f53d6cb, e079759, 1f69b26, e2b555c, 0177ab0, 2a1079c
+received: 2026-12-10
+summary: >
+  The STD-TESTING rule 2 safety-path tests (a)-(i) exist as instrumented
+  tests and run on the CI API 34 emulator on every push
+  (ci/emulator-smoke.sh runs connectedDebugAndroidTest in every module):
+  AlarmRingTest, InterruptedAlertTest, DndAndLockScreenTest, WatchdogTest,
+  TripWatchdogLifecycleTest, PlayServicesPreflightTest and DirectBootTest.
+  The rule 7 gate is Kover koverVerify with a branch-coverage minimum of
+  90% on feature/trip/domain and 70% on the map and location domain
+  modules; in run 48506457009 all three pass. DIV-002 still read "open"
+  because the log was not updated when the tests landed.
+pipeline: repository
+processed: true
+claims:
+  - id: KC-220
+    statement: >
+      DIV-002 is code-fixed: the safety-path instrumented tests (a)-(i) and
+      the domain branch-coverage gates run in CI and pass. The
+      ERRAND-SLICE-PLAN precondition for E2 ("close DIV-002 before E2")
+      is met.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-066]
+    investigation: technical-debt
+    notes: >
+      Confidence is 95, not 100: the tests run on one emulator image. The
+      device matrix (rule 8) is a separate requirement and is not part of
+      DIV-002.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

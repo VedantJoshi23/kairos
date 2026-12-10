@@ -61,7 +61,7 @@ rule 1).
 | ID | Spec § | Spec says | Code does | Found in | Status | Due | Resolved |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | DIV-001 | `STD-CICD` rule 1; `STD-CODE` rules 1, 6 | CI runs ktlint, detekt (with the location-interpolation rule), module-boundary checks, the dependency denylist and Android Lint accessibility checks | CI runs the build, unit tests, the spec validator, the skin lint, the manifest Law 3 check and gitleaks only | `m8/slice-1` | open | 2026-11-30 | |
-| DIV-002 | `STD-TESTING` rules 2, 7 | Instrumented safety-path tests (a)–(i) and coverage gates (≥90% trip domain) | JVM unit tests (58) plus one emulator launch smoke test; safety-path instrumented tests (a)–(i) and the coverage gate are still missing | `m8/slice-1` | open | 2026-11-30 | |
+| DIV-002 | `STD-TESTING` rules 2, 7 | Instrumented safety-path tests (a)–(i) and coverage gates (≥90% trip domain) | Was: JVM unit tests (58) plus one emulator launch smoke test, with no safety-path instrumented tests and no coverage gate. Now: (a)–(i) run as instrumented tests on the CI API 34 emulator in every push, and Kover `koverVerify` gates branch coverage at ≥90% for `feature/trip/domain` and ≥70% for the other domain modules. See Notes | `m8/slice-1` | code-fixed | 2026-11-30 | 2026-12-10 |
 | DIV-003 | `FEAT-SKINNED-MAP` §3 (bootstrap) | Fetch the bootstrap file, enforce the allowlist, keep last-known-good | `ConfigResolver` is implemented and tested, but the app uses only the built-in config; no fetch or last-known-good persistence yet | `m8/slice-1` | open | 2026-11-30 | |
 | DIV-004 | `STD-ACCESSIBILITY` rule 3; `FEAT-ARRIVAL-ALARM` §3 | The quest marker is distinguished by shape and label, not colour alone | Was: circles differing only by colour. Now: a filled dot labelled "You" and a hollow ring labelled "Destination" | `m8/slice-1` | code-fixed |  | 2026-11-02 |
 | DIV-005 | `FEAT-LOCATION-CONSENT` §3 (withdrawal) | Consent can be withdrawn in Settings, with defined effects per kind | Was: withdrawal supported by `ConsentApi` but no Settings screen. Now: Settings › Privacy › Location consent has "Withdraw" (confirm dialog), calling `ConsentApi.withdraw(LOCATION_DISCLOSURE)`; effects unchanged (UX-11). See Notes | `m8/slice-1` | code-fixed | 2026-11-30 | 2026-12-09 |
@@ -148,3 +148,25 @@ null it selects no mode and keeps Start disabled until one is chosen. The
 behaviour is covered by `CommuteModeSemanticsTest` (Compose, on the CI
 emulator) and `ModeHintsTest` (JVM). FEAT-COMMUTE-MODE is therefore Frozen
 at v0.1.0 (ADR-0005 rule 4 is met).
+
+#### DIV-002
+
+*Update 2026-12-10 (before E2, EVD-066).* Code-fixed. The work landed in
+commits f53d6cb and e079759 (the Kover gate) and 1f69b26 with its
+follow-ups (the instrumented tests); this row was not updated then. The
+rule 2 items map to tests as follows:
+- (a) `AlarmRingTest.ringLoopsOnTheAlarmStreamUntilDismissed`;
+- (b) `InterruptedAlertTest.noServiceAlertIsInsistentAndLoopsUntilCleared`;
+- (c) `AlarmRingTest.vibrationRepeatsWithTheRing` and
+  `InterruptedAlertTest.noServiceVibrationRepeatsWithTheSound`;
+- (d) the four tests in `DndAndLockScreenTest`;
+- (e) `WatchdogTest.watchdogReschedulesItselfOnEveryFiring`;
+- (f) the stale, missing, future and other-boot heartbeat tests in
+  `WatchdogTest`;
+- (g) `TripWatchdogLifecycleTest.endingATripCancelsTheWatchdog`;
+- (h) `PlayServicesPreflightTest`;
+- (i) `DirectBootTest`, including
+  `bootEvaluationMakesNoCredentialEncryptedAccess`.
+The CI emulator job runs `connectedDebugAndroidTest` in every module.
+ERRAND-SLICE-PLAN requires this row closed before E2, because E2 rewrites
+the alarm engine.
