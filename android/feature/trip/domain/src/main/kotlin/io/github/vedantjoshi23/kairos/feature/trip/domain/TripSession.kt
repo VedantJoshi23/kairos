@@ -21,9 +21,9 @@ import io.github.vedantjoshi23.kairos.core.kernel.TripId
  * safety behaviour earlier: each stop keeps its own R17 default, only ever raised, and R3
  * uses [r3SpeedCapMps], the highest speed cap of any mode used in the trip.
  *
- * An alarm armed through R4's "Arm anyway" starts [AlarmTriggerMode.PENDING_ARRIVAL] and never
- * fires while pending. A qualifying fix inside its radius confirms it as ARRIVAL; any fix outside
- * the radius, 120 s without either, or a restart makes it RADIUS for good. A confirmed ARRIVAL
+ * An alarm armed through R4's "Arm anyway" starts [AlarmTriggerMode.PENDING_ARRIVAL], and the
+ * first fix resolves it: a qualifying fix confirms it as ARRIVAL, any other fix makes it RADIUS
+ * on that fix (so it rings there if inside). With no fix, 120 s or a restart makes it RADIUS. A confirmed ARRIVAL
  * alarm fires at its stop's current R17 arrival distance, recomputed on every fix, so a raise by
  * a mode change applies on the next fix (K1), and a fix clearly outside its radius makes it a
  * radius alarm for good ([TriggerPolicy]; DIV-009 option (a) and the stale-fix ruling).
@@ -246,14 +246,11 @@ class TripSession private constructor(
             // R17 at this fix, from the stop's current default: firing changes no alarm's activeness.
             val arrivalM = ArrivalPolicy.arrivalDistanceM(defaultOf(stop), stop.alarms)
             val alarms = stop.alarms.map { alarm ->
-                // R4: a pending alarm is confirmed, reverted or left pending, and its new mode
-                // applies from this fix; then, clearly outside the radius, an ARRIVAL alarm
+                // R4: a pending alarm is resolved by this fix (confirmed or RADIUS), and its new
+                // mode applies from this fix; then, clearly outside the radius, an ARRIVAL alarm
                 // becomes a radius alarm for good.
                 val current = if (alarm.state == AlarmState.ARMED) settle(alarm, fix, distance, nowElapsedMs) else alarm
-                if (current.state == AlarmState.ARMED &&
-                    current.triggerMode != AlarmTriggerMode.PENDING_ARRIVAL &&
-                    distance <= TriggerPolicy.triggerDistanceM(current, arrivalM)
-                ) {
+                if (current.state == AlarmState.ARMED && distance <= TriggerPolicy.triggerDistanceM(current, arrivalM)) {
                     effects += TripEffect.Publish(TripEvent.AlarmFired(tripId, current.id).at(stop.id))
                     effects += TripEffect.Raise(arrivalAlert(stop, current))
                     fired = true
@@ -287,7 +284,7 @@ class TripSession private constructor(
         var mode = alarm.triggerMode
         if (mode == AlarmTriggerMode.PENDING_ARRIVAL) {
             mode = TriggerPolicy.resolvePending(alarm, fix, distance, nowElapsedMs, pendingSinceOf(alarm.id))
-            if (mode != AlarmTriggerMode.PENDING_ARRIVAL) pendingSince.remove(alarm.id)
+            pendingSince.remove(alarm.id)
         }
         if (mode == AlarmTriggerMode.ARRIVAL && TriggerPolicy.revertsToRadius(alarm.copy(triggerMode = mode), distance)) {
             mode = AlarmTriggerMode.RADIUS

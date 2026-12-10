@@ -28,9 +28,10 @@ enum class AlarmState {
 /**
  * What makes an armed alarm fire (FEAT-ARRIVAL-ALARM §3, R4; DIV-009; DISC-DATA-MODEL v1.5.2).
  * - [RADIUS]: the first fix within its radius.
- * - [PENDING_ARRIVAL]: armed through the R4 dialog's "Arm anyway". It never fires while
- *   pending. A qualifying fix inside the radius ([TriggerPolicy.confirms]) makes it [ARRIVAL];
- *   any fix outside the radius, the 120 s timeout, or a restart makes it [RADIUS] for good.
+ * - [PENDING_ARRIVAL]: armed through the R4 dialog's "Arm anyway"; the first fix after arming
+ *   always resolves it. A qualifying fix ([TriggerPolicy.confirms]) makes it [ARRIVAL]; any
+ *   other fix makes it [RADIUS] on that fix. With no fix, the 120 s timeout or a restart makes
+ *   it [RADIUS].
  * - [ARRIVAL]: confirmed inside its radius; it fires at its stop's current R17 arrival distance,
  *   and becomes [RADIUS] for good once a fix puts the user clearly outside the radius
  *   ([TriggerPolicy.revertsToRadius]).

@@ -92,18 +92,19 @@ object TriggerPolicy {
     fun revertMarginM(radiusM: Double): Double = max(REVERT_RADIUS_SHARE * radiusM, REVERT_MIN_MARGIN_M)
 
     /**
-     * The mode a pending R4 alarm takes at [fix] (the owner-proxy ruling on DIV-009's stale-fix
-     * edge): RADIUS once [PENDING_TIMEOUT_MS] have passed since [pendingSinceMs], or for a fix
-     * outside the radius by any amount (no margin); ARRIVAL for a confirming fix ([confirms]);
-     * otherwise still pending. With no [nowElapsedMs] (no clock) nothing confirms, and the
-     * timeout is measured to the fix's own time.
+     * The mode a pending R4 alarm takes at the first fix after arming (the owner-proxy ruling on
+     * DIV-009's stale-fix edge, revised): ARRIVAL for a confirming fix ([confirms]) within
+     * [PENDING_TIMEOUT_MS] of [pendingSinceMs]; RADIUS for any other fix, evaluated as RADIUS on
+     * that same fix, so a stale, inaccurate or near-edge fix inside the radius rings at once. The
+     * first fix always resolves it: an R4 alarm is never later than a RADIUS alarm of the same
+     * radius unless a qualifying fix confirmed it. With no [nowElapsedMs] (no clock) nothing
+     * confirms, and the timeout is measured to the fix's own time.
      */
     fun resolvePending(alarm: Alarm, fix: Fix, distanceM: Double, nowElapsedMs: Long?, pendingSinceMs: Long): AlarmTriggerMode = when {
         alarm.triggerMode != AlarmTriggerMode.PENDING_ARRIVAL -> alarm.triggerMode
         timedOut(pendingSinceMs, nowElapsedMs ?: fix.elapsedMs) -> AlarmTriggerMode.RADIUS
-        distanceM > alarm.radiusM -> AlarmTriggerMode.RADIUS
         nowElapsedMs != null && confirms(fix, distanceM, alarm.radiusM, nowElapsedMs) -> AlarmTriggerMode.ARRIVAL
-        else -> AlarmTriggerMode.PENDING_ARRIVAL
+        else -> AlarmTriggerMode.RADIUS
     }
 
     /** Whether a pending R4 alarm armed at [pendingSinceMs] has reached its 120 s timeout at [nowElapsedMs]. */
@@ -119,7 +120,7 @@ object TriggerPolicy {
      * the smallest active radius at the stop, so an ARRIVAL alarm never fires outside its radius.
      */
     fun triggerDistanceM(alarm: Alarm, stopArrivalM: Double): Double = when (alarm.triggerMode) {
-        // A pending alarm never fires (see [TripSession.onFix]); R3 treats it as a radius alarm.
+        // A fix always resolves a pending alarm first (see [TripSession.onFix]); R3 treats it as a radius alarm.
         AlarmTriggerMode.RADIUS, AlarmTriggerMode.PENDING_ARRIVAL -> alarm.radiusM
         AlarmTriggerMode.ARRIVAL -> stopArrivalM
     }
