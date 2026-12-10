@@ -3283,14 +3283,17 @@ claims:
       v1.3.0). With no open divergence left, FEAT-COMMUTE-MODE is Frozen at
       v0.1.0 (Oriveda ADR-0005 rule 4), before M1b is built on it.
     status: fact
-    confidence: 95
+    confidence: 100
     evidence_ids: [EVD-065]
     investigation: hidden-business-rules
     notes: >
-      Confidence is 95, not 100, because the M1a device screenshot (the
-      mode button and the preselected arm form on the owner's phone) is
-      still pending. The ADB tunnel was listening, but no device was
-      attached during M1a.
+      Device check on the owner's Nothing A142 (CI APK from run
+      48503514820): the top row showed "Mode" ("Travel mode: not chosen")
+      until a chip was tapped; a long-press opened the chooser with four
+      unselected 48 dp chips (113 px at 375 dpi); one tap on Walk closed it
+      and the button read "Travel mode: Walk. Double-tap to change."; the
+      arm form opened with Walk preselected and showed the arrival and
+      radius hints. The screenshots are kept off-repo.
 ```
 
 ---
