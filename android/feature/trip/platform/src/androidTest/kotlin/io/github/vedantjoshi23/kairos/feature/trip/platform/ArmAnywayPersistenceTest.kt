@@ -27,8 +27,9 @@ import org.junit.runner.RunWith
 
 /**
  * R4 "Arm anyway" survives a restart (FEAT-ARRIVAL-ALARM §3; DIV-009 criterion 4;
- * DISC-DATA-MODEL v1.5.2). An alarm armed inside its radius is pending until a fresh,
- * accurate fix inside confirms it as ARRIVAL. A confirmed alarm is stored in trip.db with its
+ * DISC-DATA-MODEL v1.5.2). An alarm armed inside its radius is pending until the first fix,
+ * which confirms it as ARRIVAL if fresh and accurate inside, and makes it RADIUS otherwise. A
+ * confirmed alarm is stored in trip.db with its
  * trigger mode and listed in TripBootRecord; after the process dies and the trip is resumed
  * (R25), it still waits for the arrival distance instead of ringing at once. A pending alarm
  * resumes as RADIUS. The clock is a fake elapsed realtime ([now]).
@@ -106,8 +107,7 @@ class ArmAnywayPersistenceTest {
     @Test
     fun aRestartWhilePendingResumesAsRadius() = runBlocking {
         val s = armed()
-        now = 40_000
-        s.onFix(Fix(at(5.0), 10.0, 0, FixSource.GPS)) // 40 s old: does not confirm
+        now = 40_000 // no fix yet, so the first fix has not resolved it
         assertEquals(AlarmTriggerMode.PENDING_ARRIVAL, s.alarms.first { it.id == anyway }.triggerMode)
         val wallNow = System.currentTimeMillis()
         TripStore.save(context, TripRecords.toStored(s, wallNow, 41_000))
