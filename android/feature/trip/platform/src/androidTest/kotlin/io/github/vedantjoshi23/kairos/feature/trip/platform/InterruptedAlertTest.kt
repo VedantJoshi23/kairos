@@ -6,6 +6,9 @@ import android.media.AudioAttributes
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.vedantjoshi23.kairos.feature.trip.platform.SafetyDevice.context
 import io.github.vedantjoshi23.kairos.feature.trip.platform.SafetyDevice.eventually
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.Channels
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.InterruptedNotifier
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.Vibration
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

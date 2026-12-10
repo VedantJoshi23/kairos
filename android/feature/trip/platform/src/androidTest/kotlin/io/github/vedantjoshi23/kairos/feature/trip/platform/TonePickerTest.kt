@@ -10,6 +10,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.BundledTone
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ToneRef
 import io.github.vedantjoshi23.kairos.feature.trip.domain.VibrationPatternId
 import io.github.vedantjoshi23.kairos.feature.trip.platform.SafetyDevice.context
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.ToneCheck
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

@@ -18,7 +18,7 @@
 
         <!-- Direct-boot aware: rings before the first unlock after a restart (R25). -->
         <receiver
-            android:name=".BootReceiver"
+            android:name=".boot.BootReceiver"
             android:directBootAware="true"
             android:exported="true">
             <intent-filter>
@@ -28,7 +28,7 @@
         </receiver>
 
         <receiver
-            android:name=".WatchdogReceiver"
+            android:name=".boot.WatchdogReceiver"
             android:directBootAware="true"
             android:exported="false" />
 

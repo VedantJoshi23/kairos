@@ -4,9 +4,14 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.github.vedantjoshi23.kairos.feature.trip.data.BootRecordStore
+import io.github.vedantjoshi23.kairos.feature.trip.data.bootrecord.BootRecordStore
 import io.github.vedantjoshi23.kairos.feature.trip.platform.SafetyDevice.context
 import io.github.vedantjoshi23.kairos.feature.trip.platform.SafetyDevice.eventually
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.InterruptedNotifier
+import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.BootReceiver
+import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.Watchdog
+import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.WatchdogReceiver
+import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.evaluateAndAlert
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals

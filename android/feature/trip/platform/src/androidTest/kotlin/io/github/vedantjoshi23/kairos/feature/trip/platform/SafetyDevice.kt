@@ -17,9 +17,10 @@ import android.service.notification.StatusBarNotification
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
-import io.github.vedantjoshi23.kairos.feature.trip.data.BootRecordStore
+import io.github.vedantjoshi23.kairos.feature.trip.data.bootrecord.BootRecordStore
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Heartbeat
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TripBootRecord
+import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.BootCount
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.FileInputStream

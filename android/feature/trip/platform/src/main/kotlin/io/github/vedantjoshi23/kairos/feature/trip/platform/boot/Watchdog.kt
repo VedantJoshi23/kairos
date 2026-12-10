@@ -1,4 +1,4 @@
-package io.github.vedantjoshi23.kairos.feature.trip.platform
+package io.github.vedantjoshi23.kairos.feature.trip.platform.boot
 
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -7,9 +7,10 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import android.provider.Settings
-import io.github.vedantjoshi23.kairos.feature.trip.data.BootRecordStore
+import io.github.vedantjoshi23.kairos.feature.trip.data.bootrecord.BootRecordStore
 import io.github.vedantjoshi23.kairos.feature.trip.domain.BootVerdict
 import io.github.vedantjoshi23.kairos.feature.trip.domain.HeartbeatPolicy
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.InterruptedNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

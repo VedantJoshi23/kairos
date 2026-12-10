@@ -4,8 +4,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.vedantjoshi23.kairos.core.kernel.AlarmId
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.core.kernel.TripId
-import io.github.vedantjoshi23.kairos.feature.trip.data.BootRecordStore
 import io.github.vedantjoshi23.kairos.feature.trip.data.TripStore
+import io.github.vedantjoshi23.kairos.feature.trip.data.bootrecord.BootRecordStore
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmContent
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmPlan
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmState

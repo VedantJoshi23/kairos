@@ -11,6 +11,10 @@ import io.github.vedantjoshi23.kairos.feature.trip.platform.SafetyDevice.context
 import io.github.vedantjoshi23.kairos.feature.trip.platform.SafetyDevice.eventually
 import io.github.vedantjoshi23.kairos.feature.trip.platform.SafetyDevice.pkg
 import io.github.vedantjoshi23.kairos.feature.trip.platform.SafetyDevice.shell
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.AlarmSound
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.Channels
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.InterruptedNotifier
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.PhoneAlertAdapter
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

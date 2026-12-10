@@ -10,8 +10,8 @@ import androidx.compose.ui.platform.LocalContext
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ToneRef
 import io.github.vedantjoshi23.kairos.feature.trip.domain.VibrationPatternId
 import io.github.vedantjoshi23.kairos.feature.trip.platform.ToneCatalog
-import io.github.vedantjoshi23.kairos.feature.trip.platform.ToneCheck
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TonePreview
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.ToneCheck
 import io.github.vedantjoshi23.kairos.feature.trip.ui.AlarmToneServices
 
 /**

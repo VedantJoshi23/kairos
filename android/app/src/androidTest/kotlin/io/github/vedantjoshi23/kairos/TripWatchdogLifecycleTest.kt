@@ -9,7 +9,7 @@ import androidx.core.content.ContextCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.vedantjoshi23.kairos.feature.trip.data.BootRecordStore
+import io.github.vedantjoshi23.kairos.feature.trip.data.bootrecord.BootRecordStore
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
 import kotlinx.coroutines.runBlocking
 import org.junit.After

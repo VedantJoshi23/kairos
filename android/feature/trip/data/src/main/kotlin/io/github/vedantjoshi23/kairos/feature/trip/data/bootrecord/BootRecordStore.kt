@@ -1,4 +1,4 @@
-package io.github.vedantjoshi23.kairos.feature.trip.data
+package io.github.vedantjoshi23.kairos.feature.trip.data.bootrecord
 
 import android.content.Context
 import androidx.datastore.core.CorruptionException

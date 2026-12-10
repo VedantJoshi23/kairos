@@ -81,6 +81,10 @@ import io.github.vedantjoshi23.kairos.core.designsystem.ThemeMode
 import io.github.vedantjoshi23.kairos.core.designsystem.tabular
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
 import io.github.vedantjoshi23.kairos.feature.trip.domain.DistanceFormat
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.AlarmSound
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.AlertText
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.InterruptedNotifier
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.serviceIntent
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter

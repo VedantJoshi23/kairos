@@ -1,4 +1,4 @@
-package io.github.vedantjoshi23.kairos.feature.trip.platform
+package io.github.vedantjoshi23.kairos.feature.trip.platform.alert
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -27,6 +27,9 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.RingSpec
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TonePolicy
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ToneRef
 import io.github.vedantjoshi23.kairos.feature.trip.domain.VibrationPatternId
+import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmActivity
+import io.github.vedantjoshi23.kairos.feature.trip.platform.R
+import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 

@@ -19,8 +19,8 @@ import io.github.vedantjoshi23.kairos.core.kernel.TripId
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationSource
 import io.github.vedantjoshi23.kairos.feature.trip.api.TripLifecycle
 import io.github.vedantjoshi23.kairos.feature.trip.data.AlarmDefaultsStore
-import io.github.vedantjoshi23.kairos.feature.trip.data.BootRecordStore
 import io.github.vedantjoshi23.kairos.feature.trip.data.TripStore
+import io.github.vedantjoshi23.kairos.feature.trip.data.bootrecord.BootRecordStore
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmContent
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmState
@@ -38,6 +38,15 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.TripEffect
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TripEvent
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TripSession
 import io.github.vedantjoshi23.kairos.feature.trip.domain.VibrationPatternId
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.AlarmSound
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.Channels
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.InterruptedNotifier
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.Notifications
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.PhoneAlertAdapter
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.serviceIntent
+import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.BootCount
+import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.SafetyTiming
+import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.Watchdog
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
