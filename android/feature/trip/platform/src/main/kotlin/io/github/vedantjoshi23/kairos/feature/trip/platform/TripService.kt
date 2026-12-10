@@ -18,11 +18,14 @@ import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.core.kernel.TripId
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationSource
 import io.github.vedantjoshi23.kairos.feature.trip.api.TripLifecycle
+import io.github.vedantjoshi23.kairos.feature.trip.data.AlarmDefaultsStore
 import io.github.vedantjoshi23.kairos.feature.trip.data.AlarmEntity
 import io.github.vedantjoshi23.kairos.feature.trip.data.BootRecordStore
 import io.github.vedantjoshi23.kairos.feature.trip.data.TripStore
 import io.github.vedantjoshi23.kairos.feature.trip.data.TripEntity
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Alarm
+import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmContent
+import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmState
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Destination
@@ -33,7 +36,9 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.Heartbeat
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TripEffect
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TripEvent
+import io.github.vedantjoshi23.kairos.feature.trip.domain.ToneRef
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TripSession
+import io.github.vedantjoshi23.kairos.feature.trip.domain.VibrationPatternId
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -57,10 +62,15 @@ class TripService : LifecycleService() {
     private var session: TripSession? = null
     private var jobs = mutableListOf<Job>()
 
+    /** The app's alarm defaults, kept current for fire time (FEAT-ALARM-CUSTOMISATION; R28). */
+    @Volatile private var alarmDefaults = AlarmDefaults()
+
     override fun onCreate() {
         super.onCreate()
         Channels.ensure(this)
-        alerts = PhoneAlertAdapter(this, AlarmSound(this))
+        alerts = PhoneAlertAdapter(this, AlarmSound(this)) { alarmDefaults }
+        // Not on the guard: unreadable defaults are not a safety failure; the bundled tone rings (R28).
+        lifecycleScope.launch { runCatching { AlarmDefaultsStore.flow(this@TripService).collect { alarmDefaults = it } } }
     }
 
     /**
@@ -108,7 +118,8 @@ class TripService : LifecycleService() {
         val radii = intent.getDoubleArrayExtra(EXTRA_RADII)?.toList().orEmpty()
         if (radii.isEmpty()) return
         val alarms = radii.map { AlarmId(UUID.randomUUID().toString()) to it }
-        val (s, effects) = TripSession.start(TripId(UUID.randomUUID().toString()), dest, mode, alarms, SystemClock.elapsedRealtime())
+        val contents = alarms.indices.associate { i -> alarms[i].first to contentExtra(intent, i) }
+        val (s, effects) = TripSession.start(TripId(UUID.randomUUID().toString()), dest, mode, alarms, SystemClock.elapsedRealtime(), contents)
         begin(s, effects)
     }
 
@@ -116,7 +127,13 @@ class TripService : LifecycleService() {
         if (session != null) return
         lifecycleScope.launch(guard) {
             val (trip, stored) = TripStore.activeTrip(this@TripService) ?: return@launch stopSelf()
-            val alarms = stored.map { Alarm(AlarmId(it.id), it.radiusM, AlarmState.valueOf(it.state)) }
+            val alarms = stored.map {
+                Alarm(
+                    AlarmId(it.id), it.radiusM, AlarmState.valueOf(it.state),
+                    // Tones re-resolve here, at resume after unlock (FEAT-ALARM-CUSTOMISATION §7).
+                    content = AlarmContent.of(it.name, it.description, ToneRef.parse(it.toneRef), VibrationPatternId.parse(it.vibrationPattern)),
+                )
+            }
             if (alarms.none { it.state.isActive }) return@launch stopSelf()
             InterruptedNotifier.clear(this@TripService)
             val (s, effects) = TripSession.restore(
@@ -180,7 +197,13 @@ class TripService : LifecycleService() {
             TripStore.save(
                 this@TripService,
                 TripEntity(s.tripId.value, s.destination.position.lat, s.destination.position.lon, s.destination.label, s.mode.name, active = !s.ended),
-                s.alarms.map { AlarmEntity(it.id.value, s.tripId.value, it.radiusM, it.state.name) },
+                s.alarms.map {
+                    AlarmEntity(
+                        it.id.value, s.tripId.value, it.radiusM, it.state.name,
+                        name = it.content.name, description = it.content.description,
+                        toneRef = it.content.tone?.encoded, vibrationPattern = it.content.vibration.name,
+                    )
+                },
             )
         }
         _status.value = if (s.ended) null else Status(
@@ -258,6 +281,10 @@ class TripService : LifecycleService() {
         const val EXTRA_RADII = "radii"
         const val EXTRA_ALARM = "alarm"
         const val EXTRA_KIND = "kind"
+        const val EXTRA_NAMES = "names"
+        const val EXTRA_DESCRIPTIONS = "descriptions"
+        const val EXTRA_TONES = "tones"
+        const val EXTRA_VIBRATIONS = "vibrations"
         private const val FOREGROUND_ID = 0x4B52
         private const val TAG = "KairosTrip"
 
@@ -270,9 +297,30 @@ class TripService : LifecycleService() {
         private val _active = MutableStateFlow(false)
         val active: StateFlow<Boolean> = _active
 
-        fun startIntent(context: Context, lat: Double, lon: Double, label: String, mode: String, radiiM: DoubleArray): Intent =
+        /** [contents] lines up with [radiiM]; a missing entry gets the defaults. */
+        fun startIntent(
+            context: Context,
+            lat: Double,
+            lon: Double,
+            label: String,
+            mode: String,
+            radiiM: DoubleArray,
+            contents: List<AlarmContent> = emptyList(),
+        ): Intent =
             context.serviceIntent(ACTION_START)
                 .putExtra(EXTRA_LAT, lat).putExtra(EXTRA_LON, lon).putExtra(EXTRA_LABEL, label)
                 .putExtra(EXTRA_MODE, mode).putExtra(EXTRA_RADII, radiiM)
+                .putExtra(EXTRA_NAMES, contents.map { it.name ?: "" }.toTypedArray())
+                .putExtra(EXTRA_DESCRIPTIONS, contents.map { it.description ?: "" }.toTypedArray())
+                .putExtra(EXTRA_TONES, contents.map { it.tone?.encoded ?: "" }.toTypedArray())
+                .putExtra(EXTRA_VIBRATIONS, contents.map { it.vibration.name }.toTypedArray())
+
+        /** Alarm [i]'s content from a start intent; anything missing or unreadable is a default (never silent). */
+        internal fun contentExtra(intent: Intent, i: Int): AlarmContent = AlarmContent.of(
+            name = intent.getStringArrayExtra(EXTRA_NAMES)?.getOrNull(i),
+            description = intent.getStringArrayExtra(EXTRA_DESCRIPTIONS)?.getOrNull(i),
+            tone = ToneRef.parse(intent.getStringArrayExtra(EXTRA_TONES)?.getOrNull(i)),
+            vibration = VibrationPatternId.parse(intent.getStringArrayExtra(EXTRA_VIBRATIONS)?.getOrNull(i)),
+        )
     }
 }

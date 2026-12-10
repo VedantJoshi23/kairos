@@ -9,6 +9,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /** Trip and Alarm in credential-encrypted storage (DISC-DATA-MODEL; one database per context). */
 @Entity(tableName = "trip")
@@ -27,7 +29,15 @@ data class AlarmEntity(
     val tripId: String,
     val radiusM: Double,
     val state: String,
-)
+    // v2 (FEAT-ALARM-CUSTOMISATION §6): device-only alarm content, never logged (Law 5).
+    val name: String? = null,
+    val description: String? = null,
+    /** `system:<uri>`, `bundled:<id>` or null. */
+    val toneRef: String? = null,
+    val vibrationPattern: String? = null,
+) {
+    override fun toString(): String = "AlarmEntity(id=$id, tripId=$tripId, radiusM=$radiusM, state=$state)"
+}
 
 @Dao
 internal interface TripDao {
@@ -38,17 +48,34 @@ internal interface TripDao {
     @Query("UPDATE trip SET active = 0 WHERE id = :tripId") suspend fun deactivate(tripId: String)
 }
 
-@Database(entities = [TripEntity::class, AlarmEntity::class], version = 1, exportSchema = false)
+@Database(entities = [TripEntity::class, AlarmEntity::class], version = 2, exportSchema = false)
 internal abstract class TripDatabase : RoomDatabase() {
     abstract fun dao(): TripDao
 
     companion object {
         @Volatile private var instance: TripDatabase? = null
 
+        /**
+         * v1 -> v2: the alarm content columns (FEAT-ALARM-CUSTOMISATION §6; STD-DATABASE rules 1
+         * and 3). Additive and nullable, so every existing alarm keeps ringing with the defaults.
+         */
+        val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `alarm` ADD COLUMN `name` TEXT")
+                db.execSQL("ALTER TABLE `alarm` ADD COLUMN `description` TEXT")
+                db.execSQL("ALTER TABLE `alarm` ADD COLUMN `toneRef` TEXT")
+                db.execSQL("ALTER TABLE `alarm` ADD COLUMN `vibrationPattern` TEXT")
+            }
+        }
+
+        fun build(context: Context, name: String): TripDatabase =
+            Room.databaseBuilder(context.applicationContext, TripDatabase::class.java, name)
+                .addMigrations(MIGRATION_1_2)
+                .build()
+
         /** CE storage: only call after the user has unlocked the device. */
         fun get(context: Context): TripDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(context.applicationContext, TripDatabase::class.java, "trip.db")
-                .build().also { instance = it }
+            instance ?: build(context, "trip.db").also { instance = it }
         }
     }
 }
