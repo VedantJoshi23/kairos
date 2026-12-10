@@ -51,7 +51,17 @@ data class Alert(val kind: AlertKind, val tripId: TripId, val alarmId: AlarmId? 
     var ring: AlarmRing? = null
         private set
 
-    fun withRing(ring: AlarmRing?): Alert = copy().also { it.ring = ring }
+    /**
+     * The stop the alert is about (FEAT-ERRAND-TRIP §4): the ringing alarm's own stop, or the
+     * nearest armed stop for R3. Not part of identity either: an alarm id is unique in a trip,
+     * so two stops' alerts are always two distinct alerts (Invariant 15).
+     */
+    var stopId: StopId? = null
+        private set
+
+    fun withRing(ring: AlarmRing?): Alert = copy().also { it.ring = ring; it.stopId = stopId }
+
+    fun atStop(stopId: StopId?): Alert = copy().also { it.ring = ring; it.stopId = stopId }
 }
 
 /**
@@ -64,20 +74,62 @@ interface AlertPort {
     fun clear(alert: Alert)
 }
 
-/** Domain events published by BC1 (DISC-DOMAIN-DISCOVERY event catalogue). */
+/**
+ * Domain events published by BC1 (DISC-DOMAIN-DISCOVERY event catalogue). The alarm and
+ * arrival events carry their stop as `stopId` (DOM-TRIP v1.2.0 §5). It is set
+ * with `at(stopId)` and kept out of equality, like [Alert.ring], so a one-stop trip's events
+ * compare equal to the single-destination events they replace (ADR-0011 point 6).
+ */
 sealed interface TripEvent {
     val tripId: TripId
 
     data class TripStarted(override val tripId: TripId) : TripEvent
     data class TripEnded(override val tripId: TripId) : TripEvent
     data class TripResumed(override val tripId: TripId) : TripEvent
-    data class AlarmFired(override val tripId: TripId, val alarmId: AlarmId) : TripEvent
-    data class AlarmDismissed(override val tripId: TripId, val alarmId: AlarmId) : TripEvent
-    data class AlarmSnoozed(override val tripId: TripId, val alarmId: AlarmId, val untilElapsedMs: Long) : TripEvent
-    data class ArrivalReached(override val tripId: TripId) : TripEvent
-    data class LocationLostNearDestination(override val tripId: TripId) : TripEvent
+
+    data class AlarmFired(override val tripId: TripId, val alarmId: AlarmId) : TripEvent {
+        var stopId: StopId? = null
+            private set
+
+        fun at(stop: StopId?): AlarmFired = copy().also { it.stopId = stop }
+    }
+
+    data class AlarmDismissed(override val tripId: TripId, val alarmId: AlarmId) : TripEvent {
+        var stopId: StopId? = null
+            private set
+
+        fun at(stop: StopId?): AlarmDismissed = copy().also { it.stopId = stop }
+    }
+
+    data class AlarmSnoozed(override val tripId: TripId, val alarmId: AlarmId, val untilElapsedMs: Long) : TripEvent {
+        var stopId: StopId? = null
+            private set
+
+        fun at(stop: StopId?): AlarmSnoozed = copy().also { it.stopId = stop }
+    }
+
+    data class ArrivalReached(override val tripId: TripId) : TripEvent {
+        var stopId: StopId? = null
+            private set
+
+        fun at(stop: StopId?): ArrivalReached = copy().also { it.stopId = stop }
+    }
+
+    /** `stopId` names the nearest stop with an armed alarm, or null with no fix yet (R27). */
+    data class LocationLostNearDestination(override val tripId: TripId) : TripEvent {
+        var stopId: StopId? = null
+            private set
+
+        fun at(stop: StopId?): LocationLostNearDestination = copy().also { it.stopId = stop }
+    }
+
     data class StaleTripDetected(override val tripId: TripId) : TripEvent
     data class TripInterrupted(override val tripId: TripId) : TripEvent
+
+    /** A stop added to a running trip (DOM-TRIP v1.2.0). The stops of the starting plan publish TripStarted only. */
+    data class StopAdded(override val tripId: TripId, val stopId: StopId) : TripEvent
+    data class StopRemoved(override val tripId: TripId, val stopId: StopId) : TripEvent
+    data class StopDone(override val tripId: TripId, val stopId: StopId) : TripEvent
 }
 
 /** Side effects the engine asks its host to perform, in order. */

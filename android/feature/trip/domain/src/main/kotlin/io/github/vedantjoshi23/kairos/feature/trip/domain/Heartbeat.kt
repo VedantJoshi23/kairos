@@ -6,6 +6,12 @@ data class Heartbeat(val atWallMs: Long, val elapsedMs: Long, val bootCount: Int
 /**
  * The only trip data in device-protected storage: no coordinates, no history.
  * Fields map to TripBootRecord in DISC-DATA-MODEL; persisted with fixed proto numbers.
+ *
+ * *(v1.4.0)* [armedStopLabels] (at most [MAX_STOP_LABELS] names) and [armedStopCount] name
+ * the stops of an errand that still have an active alarm. They are labels only: never
+ * notes, items or alarm names (DOM-TRIP Invariant 17). A one-stop trip leaves them empty
+ * and 0, so its record is exactly the single-destination record (ADR-0011 point 6), and a
+ * record written before E2 reads the same way.
  */
 data class TripBootRecord(
     val tripId: String,
@@ -13,7 +19,13 @@ data class TripBootRecord(
     val destinationLabel: String,
     val alarmStates: List<String>,
     val heartbeat: Heartbeat?,
-)
+    val armedStopLabels: List<String> = emptyList(),
+    val armedStopCount: Int = 0,
+) {
+    companion object {
+        const val MAX_STOP_LABELS = 5
+    }
+}
 
 enum class BootVerdict {
     /** No armed trip: nothing to do. */
