@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
-import android.os.SystemClock
 import android.os.UserManager
 import android.text.format.DateFormat
 import android.view.WindowManager
@@ -21,28 +20,19 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,7 +42,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -65,10 +54,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -80,9 +66,7 @@ import io.github.vedantjoshi23.kairos.core.designsystem.LocalReducedMotion
 import io.github.vedantjoshi23.kairos.core.designsystem.ThemeMode
 import io.github.vedantjoshi23.kairos.core.designsystem.tabular
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
-import io.github.vedantjoshi23.kairos.feature.trip.domain.DistanceFormat
 import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.AlarmSound
-import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.AlertText
 import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.InterruptedNotifier
 import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.serviceIntent
 import kotlinx.coroutines.delay
@@ -98,7 +82,7 @@ import java.util.Locale
  */
 class AlarmActivity : ComponentActivity() {
     /** The alert on screen; a newer alert delivered to this singleTop activity replaces it. */
-    private var shown by mutableStateOf(Shown(AlertKind.ARRIVAL, null, null, null, null, null))
+    private var shown by mutableStateOf(AlarmShown(AlertKind.ARRIVAL, null, null, null, null, null))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -114,19 +98,47 @@ class AlarmActivity : ComponentActivity() {
             KairosTheme(mode = ThemeMode.DARK) {
                 val current = shown
                 val unlocked = remember(current) { getSystemService(UserManager::class.java)?.isUserUnlocked ?: true }
+                val status by TripService.status.collectAsState()
+                val soundFailed by AlarmSound.soundFailed.collectAsState()
+                val locked = rememberKeyguardLocked()
+                // FEAT-ERRAND-TRIP §3: one card per ringing alarm, newest first, from the trip
+                // service's in-memory status (no storage is read here).
+                val cards = if (current.kind == AlertKind.ARRIVAL) status?.ringing.orEmpty() else emptyList()
+                CloseWhenNothingRings(current.kind, cards.isNotEmpty())
                 AlarmScreen(
                     shown = current,
+                    cards = cards,
+                    legacyDetail = legacyDetail(current, status),
+                    showDetailsOnLockScreen = status?.showDetailsOnLockScreen ?: true,
+                    locked = locked,
                     unlocked = unlocked,
                     tapGuardOff = touchExploration,
-                    onDismiss = { send(TripService.ACTION_DISMISS, current.alarmId) },
-                    onSnooze = { send(TripService.ACTION_SNOOZE, current.alarmId) },
-                    onAck = { ack(current.kind) },
-                    onResume = {
-                        InterruptedNotifier.clear(this@AlarmActivity)
-                        openApp()
-                    },
-                    onEndTrip = { endTrip(current.kind) },
+                    soundFailed = soundFailed,
+                    actions = AlarmActions(
+                        onDismiss = { id -> act(TripService.ACTION_DISMISS, id, cards.size - 1) },
+                        onSnooze = { id -> act(TripService.ACTION_SNOOZE, id, cards.size - 1) },
+                        onTick = { card, item, checked -> startService(ErrandIntents.tick(this, card.stopId.value, item.id.value, checked)) },
+                        onAck = { ack(current.kind) },
+                        onResume = {
+                            InterruptedNotifier.clear(this@AlarmActivity)
+                            openApp()
+                        },
+                        onEndTrip = { endTrip(current.kind) },
+                    ),
                 )
+            }
+        }
+    }
+
+    /** Closes the screen once the cards it showed are all gone (dismissed elsewhere, or the trip ended). */
+    @Composable
+    private fun CloseWhenNothingRings(kind: AlertKind, ringing: Boolean) {
+        var hadCards by remember { mutableStateOf(false) }
+        LaunchedEffect(kind, ringing) {
+            if (ringing) {
+                hadCards = true
+            } else if (hadCards && kind == AlertKind.ARRIVAL) {
+                finish()
             }
         }
     }
@@ -137,7 +149,7 @@ class AlarmActivity : ComponentActivity() {
         shown = read(intent)
     }
 
-    private fun read(intent: Intent): Shown = Shown(
+    private fun read(intent: Intent): AlarmShown = AlarmShown(
         kind = AlertKind.valueOf(intent.getStringExtra(EXTRA_KIND) ?: AlertKind.ARRIVAL.name),
         alarmId = intent.getStringExtra(EXTRA_ALARM),
         radiusM = intent.getDoubleExtra(EXTRA_RADIUS_M, -1.0).takeIf { it > 0 },
@@ -146,9 +158,13 @@ class AlarmActivity : ComponentActivity() {
         description = intent.getStringExtra(EXTRA_DESCRIPTION),
     )
 
-    private fun send(action: String, alarmId: String?) {
+    /**
+     * Dismiss or snooze one alarm. The screen stays while others ring ([remaining] > 0), so
+     * no alarm is hidden by another's dismissal (Invariant 15); it closes with the last one.
+     */
+    private fun act(action: String, alarmId: String?, remaining: Int) {
         startService(serviceIntent(action).putExtra(TripService.EXTRA_ALARM, alarmId))
-        finish()
+        if (remaining <= 0) finish()
     }
 
     private fun ack(kind: AlertKind) {
@@ -209,209 +225,18 @@ class AlarmActivity : ComponentActivity() {
     }
 }
 
-private data class Shown(
-    val kind: AlertKind,
-    val alarmId: String?,
-    val radiusM: Double?,
-    val distanceM: Double?,
-    val title: String?,
-    val description: String?,
-)
-
 /** Kinds differ by ring shape and icon, not colour alone (STD-ACCESSIBILITY rule 3). */
-private data class KindStyle(val accent: Color, val icon: ImageVector)
+internal data class KindStyle(val accent: Color, val icon: ImageVector)
 
-private fun styleOf(kind: AlertKind): KindStyle = when (kind) {
+internal fun styleOf(kind: AlertKind): KindStyle = when (kind) {
     AlertKind.ARRIVAL -> KindStyle(Brand.Amber, KairosIcons.Alarm)
     AlertKind.LOCATION_LOST -> KindStyle(Brand.Coral, KairosIcons.LocationOff)
     AlertKind.TRIP_INTERRUPTED -> KindStyle(Brand.Coral, KairosIcons.RestartAlt)
     AlertKind.STALE_TRIP_PROMPT -> KindStyle(Brand.TealLight, KairosIcons.Schedule)
 }
 
-private const val TAP_GUARD_MS = 500L
-
 @Composable
-private fun AlarmScreen(
-    shown: Shown,
-    unlocked: Boolean,
-    tapGuardOff: Boolean,
-    onDismiss: () -> Unit,
-    onSnooze: () -> Unit,
-    onAck: () -> Unit,
-    onResume: () -> Unit,
-    onEndTrip: () -> Unit,
-) {
-    val kind = shown.kind
-    // Taps in the first 500 ms after the screen is drawn are ignored (pocket and wake-up
-    // mis-taps). TalkBack users are never delayed.
-    var shownAt by remember(shown) { mutableStateOf(0L) }
-    LaunchedEffect(shown) {
-        withFrameNanos { }
-        shownAt = SystemClock.uptimeMillis()
-    }
-    fun guarded(action: () -> Unit): () -> Unit = {
-        if (tapGuardOff || (shownAt != 0L && SystemClock.uptimeMillis() - shownAt >= TAP_GUARD_MS)) action()
-    }
-
-    val status by TripService.status.collectAsState()
-    val soundFailed by AlarmSound.soundFailed.collectAsState()
-    val title = shown.title?.takeIf { kind == AlertKind.ARRIVAL } ?: AlertText.title(kind)
-    val detail = when (kind) {
-        AlertKind.ARRIVAL -> {
-            val s = status
-            arrivalDetail(shown, s?.label, s?.armedRadiiM.orEmpty(), s?.allRadiiM.orEmpty()) ?: AlertText.body(kind)
-        }
-        else -> AlertText.body(kind)
-    }
-    val style = styleOf(kind)
-
-    Surface(Modifier.fillMaxSize(), color = Brand.AlarmBg, contentColor = Brand.AlarmOn) {
-        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            val minHeight = maxHeight
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                Column(
-                    Modifier.fillMaxWidth().heightIn(min = minHeight).padding(24.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Clock()
-                    Column(
-                        Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        MomentRing(kind, style)
-                        Spacer(Modifier.size(8.dp))
-                        Text(
-                            title,
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = Brand.AlarmOn,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().semantics {
-                                heading()
-                                liveRegion = LiveRegionMode.Polite
-                            },
-                        )
-                        // The alarm's description sits right under its name (FEAT-ALARM-CUSTOMISATION §3).
-                        shown.description?.takeIf { kind == AlertKind.ARRIVAL }?.let { description ->
-                            Text(
-                                description,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Brand.AlarmOn,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        Text(
-                            detail,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = Brand.AlarmMuted,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (soundFailed) {
-                            // R28: even the bundled tone failed; vibration and this screen continue.
-                            Text(
-                                "Sound failed: alarm still active",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Brand.Coral,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Assertive },
-                            )
-                        }
-                    }
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        when (kind) {
-                            AlertKind.ARRIVAL -> {
-                                AlarmButton(
-                                    text = "Dismiss",
-                                    icon = KairosIcons.AlarmOff,
-                                    description = "Dismiss arrival alarm",
-                                    container = Brand.Amber,
-                                    content = Brand.Ink,
-                                    minHeight = 64.dp,
-                                    onClick = guarded(onDismiss),
-                                )
-                                AlarmButton(
-                                    text = "Snooze 2 min",
-                                    icon = KairosIcons.Snooze,
-                                    description = "Snooze arrival alarm for 2 minutes",
-                                    container = Brand.AlarmTonal,
-                                    content = Brand.AlarmOn,
-                                    minHeight = 72.dp,
-                                    onClick = guarded(onSnooze),
-                                )
-                            }
-                            AlertKind.LOCATION_LOST -> AlarmButton(
-                                text = "I'm awake",
-                                icon = null,
-                                description = null,
-                                container = Brand.Coral,
-                                content = Brand.OnCoral,
-                                minHeight = 72.dp,
-                                onClick = guarded(onAck),
-                            )
-                            AlertKind.TRIP_INTERRUPTED -> AlarmButton(
-                                text = if (unlocked) "Open Kairos to resume" else "Unlock to resume",
-                                icon = null,
-                                description = null,
-                                container = Brand.Coral,
-                                content = Brand.OnCoral,
-                                minHeight = 72.dp,
-                                onClick = guarded(onResume),
-                            )
-                            AlertKind.STALE_TRIP_PROMPT -> {
-                                AlarmButton(
-                                    text = "End trip",
-                                    icon = null,
-                                    description = null,
-                                    container = Color.Transparent,
-                                    content = Brand.AlarmOn,
-                                    minHeight = 64.dp,
-                                    outlined = true,
-                                    onClick = guarded(onEndTrip),
-                                )
-                                AlarmButton(
-                                    text = "Keep trip",
-                                    icon = null,
-                                    description = null,
-                                    container = Brand.TealLight,
-                                    content = Brand.Ink,
-                                    minHeight = 72.dp,
-                                    onClick = guarded(onAck),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * "Within 10 km of <label>", plus "Now 9.6 km away" when known and the alarms still armed
- * (R2). The ringing radius comes from the intent when given; otherwise it is the smallest
- * radius that is no longer armed, which the traveller is inside by definition.
- */
-private fun arrivalDetail(shown: Shown, label: String?, armedM: List<Double>, allM: List<Double>): String? {
-    if (label == null) return null
-    val ringing = shown.radiusM ?: run {
-        val notArmed = allM.toMutableList()
-        armedM.forEach { notArmed.remove(it) }
-        notArmed.minOrNull()
-    } ?: return null
-    val lines = mutableListOf("Within ${DistanceFormat.radius(ringing)} of $label")
-    shown.distanceM?.let { lines += "Now ${DistanceFormat.remaining(it)} away" }
-    if (armedM.isNotEmpty()) {
-        val list = armedM.sortedDescending().joinToString(", ") { DistanceFormat.radius(it) }
-        lines += if (armedM.size == 1) "1 more alarm armed ($list)" else "${armedM.size} more alarms armed ($list)"
-    }
-    return lines.joinToString("\n")
-}
-
-@Composable
-private fun Clock() {
+internal fun Clock() {
     val context = LocalContext.current
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
@@ -433,7 +258,7 @@ private fun Clock() {
 
 /** The brand ring drawn large: solid, dashed or gapped per kind, pulsing unless motion is reduced. */
 @Composable
-private fun MomentRing(kind: AlertKind, style: KindStyle) {
+internal fun MomentRing(kind: AlertKind, style: KindStyle) {
     val pulse: State<Float>? = if (LocalReducedMotion.current) {
         null
     } else {
@@ -497,7 +322,7 @@ private fun MomentRing(kind: AlertKind, style: KindStyle) {
 }
 
 @Composable
-private fun AlarmButton(
+internal fun AlarmButton(
     text: String,
     icon: ImageVector?,
     description: String?,

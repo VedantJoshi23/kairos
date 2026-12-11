@@ -2,7 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>CyclomaticComplexMethod:AlarmActivity.kt$@Composable private fun AlarmScreen( shown: Shown, unlocked: Boolean, tapGuardOff: Boolean, onDismiss: () -&gt; Unit, onSnooze: () -&gt; Unit, onAck: () -&gt; Unit, onResume: () -&gt; Unit, onEndTrip: () -&gt; Unit, )</ID>
     <ID>CyclomaticComplexMethod:ArmAnywayPendingTest.kt$ArmAnywayPendingTest$@Test fun theInvariantHoldsOverRandomScripts()</ID>
     <ID>CyclomaticComplexMethod:ArmTripSheet.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ArmTripSheet( destinationLabel: String, context: ArmContext, initialMode: TravelMode?, onModeChange: (TravelMode) -&gt; Unit, onStart: (mode: TravelMode, radiiM: List&lt;Double&gt;, contents: List&lt;AlarmContent&gt;, triggerModes: List&lt;AlarmTriggerMode&gt;) -&gt; Unit, onFix: (PreflightItem) -&gt; Unit, onCancel: () -&gt; Unit, onBack: (() -&gt; Unit)? = null, )</ID>
     <ID>CyclomaticComplexMethod:KairosMap.kt$@Composable fun KairosMap( styleJson: String, overlays: List&lt;Overlay&gt;, showGrid: Boolean, tilted: Boolean, camera: CameraRequest?, animate: Boolean, topPaddingDp: Int, bottomPaddingPx: Int, attributionBottomPx: Int, attributionTint: Int, onLongPress: (lat: Double, lon: Double) -&gt; Unit, onBearingChange: (Float) -&gt; Unit, onUserPan: () -&gt; Unit, onError: (Throwable) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
@@ -14,8 +13,7 @@
     <ID>CyclomaticComplexMethod:TripSession.kt$TripSession$fun onFix(fix: Fix): List&lt;TripEffect&gt;</ID>
     <ID>CyclomaticComplexMethod:TripSession.kt$TripSession$fun onTick(nowElapsedMs: Long): List&lt;TripEffect&gt;</ID>
     <ID>ExplicitItLambdaParameter:TripRecords.kt$TripRecords${ i, it -&gt; ChecklistItemEntity(it.id.value, st.id.value, i, it.text, it.checked) }</ID>
-    <ID>LongMethod:AlarmActivity.kt$@Composable private fun AlarmScreen( shown: Shown, unlocked: Boolean, tapGuardOff: Boolean, onDismiss: () -&gt; Unit, onSnooze: () -&gt; Unit, onAck: () -&gt; Unit, onResume: () -&gt; Unit, onEndTrip: () -&gt; Unit, )</ID>
-    <ID>LongMethod:AlarmActivity.kt$@Composable private fun MomentRing(kind: AlertKind, style: KindStyle)</ID>
+    <ID>LongMethod:AlarmActivity.kt$@Composable internal fun MomentRing(kind: AlertKind, style: KindStyle)</ID>
     <ID>LongMethod:ArmTripSheet.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ArmTripSheet( destinationLabel: String, context: ArmContext, initialMode: TravelMode?, onModeChange: (TravelMode) -&gt; Unit, onStart: (mode: TravelMode, radiiM: List&lt;Double&gt;, contents: List&lt;AlarmContent&gt;, triggerModes: List&lt;AlarmTriggerMode&gt;) -&gt; Unit, onFix: (PreflightItem) -&gt; Unit, onCancel: () -&gt; Unit, onBack: (() -&gt; Unit)? = null, )</ID>
     <ID>LongMethod:DisclosureScreen.kt$@Composable fun DisclosureScreen(onAccept: () -&gt; Unit, onDecline: () -&gt; Unit)</ID>
     <ID>LongMethod:KairosMap.kt$@Composable fun KairosMap( styleJson: String, overlays: List&lt;Overlay&gt;, showGrid: Boolean, tilted: Boolean, camera: CameraRequest?, animate: Boolean, topPaddingDp: Int, bottomPaddingPx: Int, attributionBottomPx: Int, attributionTint: Int, onLongPress: (lat: Double, lon: Double) -&gt; Unit, onBearingChange: (Float) -&gt; Unit, onUserPan: () -&gt; Unit, onError: (Throwable) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
@@ -42,7 +40,6 @@
     <ID>MayBeConst:KairosMap.kt$private val Amber = "#FFB547"</ID>
     <ID>MayBeConst:KairosMap.kt$private val Ink = "#0E1A24"</ID>
     <ID>MayBeConst:KairosMap.kt$private val Teal = "#14A3AD"</ID>
-    <ID>ReturnCount:AlarmActivity.kt$private fun arrivalDetail(shown: Shown, label: String?, armedM: List&lt;Double&gt;, allM: List&lt;Double&gt;): String?</ID>
     <ID>ReturnCount:Alerts.kt$ToneCheck$fun isSilent(context: Context, tone: ToneRef.System): Boolean</ID>
     <ID>ReturnCount:ArmTripSheet.kt$fun pressStart()</ID>
     <ID>ReturnCount:BootstrapConfig.kt$ConfigResolver$fun isAcceptable(config: BootstrapConfig): Boolean</ID>

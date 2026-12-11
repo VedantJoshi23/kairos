@@ -1,10 +1,12 @@
 package io.github.vedantjoshi23.kairos.feature.trip.platform
 
+import android.app.Notification
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.vedantjoshi23.kairos.feature.trip.data.bootrecord.BootRecordStore
+import io.github.vedantjoshi23.kairos.feature.trip.domain.TripBootRecord
 import io.github.vedantjoshi23.kairos.feature.trip.platform.SafetyDevice.context
 import io.github.vedantjoshi23.kairos.feature.trip.platform.SafetyDevice.eventually
 import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.InterruptedNotifier
@@ -113,5 +115,39 @@ class DirectBootTest {
         assertTrue("The boot evaluation did not finish", done.await(15, TimeUnit.SECONDS))
         assertEquals("CE access on the direct-boot path:\n" + recording.ceAccess.joinToString("\n"), emptyList<String>(), recording.ceAccess.toList())
         assertTrue("The boot evaluation raised no R25 alert", eventually { SafetyDevice.activeNotification(InterruptedNotifier.ID) != null })
+    }
+
+    /**
+     * FEAT-ERRAND-TRIP §3 (slice E4): before unlock, the R25 alert of an errand names its armed
+     * stops from the TripBootRecord labels, and from nothing else: no CE access, so no notes,
+     * items or alarm names can reach it (Invariant 17).
+     */
+    @Test
+    fun beforeUnlockTheInterruptedAlertListsOnlyTheStopLabels() {
+        runBlocking {
+            BootRecordStore.write(
+                context,
+                TripBootRecord(
+                    tripId = "e4-trip",
+                    armed = true,
+                    destinationLabel = "Grocer A",
+                    alarmStates = listOf("ARMED", "ARMED"),
+                    heartbeat = SafetyDevice.freshHeartbeat(),
+                    armedStopLabels = listOf("Grocer A", "Pharmacy"),
+                    armedStopCount = 2,
+                ),
+            )
+        }
+        val recording = CeRecordingContext(context)
+        val done = CountDownLatch(1)
+        evaluateAndAlert(recording, afterBoot = true) { done.countDown() }
+        assertTrue("The boot evaluation did not finish", done.await(15, TimeUnit.SECONDS))
+        assertEquals("CE access on the direct-boot path:\n" + recording.ceAccess.joinToString("\n"), emptyList<String>(), recording.ceAccess.toList())
+        assertTrue("No R25 alert", eventually { SafetyDevice.activeNotification(InterruptedNotifier.ID) != null })
+        val n = SafetyDevice.activeNotification(InterruptedNotifier.ID)!!.notification
+        assertEquals("Trip alarm interrupted", n.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        val text = n.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        assertTrue("R25 text was: $text", text.startsWith("2 stops still armed: Grocer A, Pharmacy."))
+        assertTrue((n.flags and Notification.FLAG_INSISTENT) != 0)
     }
 }
