@@ -78,7 +78,17 @@ sealed interface CameraRequest {
 
     /** Bearing back to north; in 2D the tilt goes back to 0 too. */
     data class North(override val id: Long = System.nanoTime()) : CameraRequest
+
+    /**
+     * Keep a point in view above the bottom slot (a dropped pin under its card): the camera
+     * moves only while the point is hidden, centring it in the space left, at the same zoom.
+     * It is re-checked as the slot grows, for [REVEAL_WINDOW_MS] after the request.
+     */
+    data class Reveal(val lat: Double, val lon: Double, override val id: Long = System.nanoTime()) : CameraRequest
 }
+
+/** How long a [CameraRequest.Reveal] follows the bottom slot's height while its card opens. */
+private const val REVEAL_WINDOW_MS = 1_500L
 
 @Composable
 fun KairosMap(
@@ -232,7 +242,40 @@ fun KairosMap(
                     if (!tilted) builder.tilt(0.0)
                     move(map, CameraUpdateFactory.newCameraPosition(builder.build()), animate, 300)
                 }
+                // Handled below, as the bottom slot settles.
+                is CameraRequest.Reveal -> Unit
             }
+        }
+    }
+    RevealAboveSlot(mapView, camera as? CameraRequest.Reveal, topPaddingDp, bottomPaddingPx, animate)
+}
+
+/**
+ * Moves the camera so [request]'s point sits above the bottom slot, if the slot covers it.
+ * Keyed on the slot's height too, so a card that is still opening (or grows) is followed for
+ * [REVEAL_WINDOW_MS]; a point already in view never moves the map. Reduced motion jumps.
+ */
+@Composable
+private fun RevealAboveSlot(mapView: MapView, request: CameraRequest.Reveal?, topPaddingDp: Int, bottomPaddingPx: Int, animate: Boolean) {
+    val requestedAt = remember(request?.id) { android.os.SystemClock.uptimeMillis() }
+    LaunchedEffect(request?.id, bottomPaddingPx) {
+        val r = request ?: return@LaunchedEffect
+        if (android.os.SystemClock.uptimeMillis() - requestedAt > REVEAL_WINDOW_MS) return@LaunchedEffect
+        mapView.getMapAsync { map ->
+            val density = mapView.resources.displayMetrics.density
+            val top = topPaddingDp * density
+            val bottom = bottomPaddingPx.toFloat()
+            val side = 16 * density
+            // The pin's ring and its label below it.
+            val margin = 40 * density
+            val p = map.projection.toScreenLocation(LatLng(r.lat, r.lon))
+            val hidden = p.y > mapView.height - bottom - margin || p.y < top + margin || p.x < side || p.x > mapView.width - side
+            if (!hidden) return@getMapAsync
+            val position = CameraPosition.Builder(map.cameraPosition)
+                .target(LatLng(r.lat, r.lon))
+                .padding(side.toDouble(), top.toDouble(), side.toDouble(), bottom.toDouble())
+                .build()
+            move(map, CameraUpdateFactory.newCameraPosition(position), animate, 400)
         }
     }
 }

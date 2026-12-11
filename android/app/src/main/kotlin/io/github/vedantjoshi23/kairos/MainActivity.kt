@@ -476,6 +476,8 @@ class MainActivity : ComponentActivity() {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (!tripActive) {
                             destination = LatLng(lat, lon)
+                            // The pin card opens in the bottom slot: keep the pin above it.
+                            camera = CameraRequest.Reveal(lat, lon)
                             if (!welcomeSeen) scope.launch { settings.setWelcomeSeen() }
                         } else {
                             // FEAT-ERRAND-TRIP §3: during a trip a long-press asks "Add stop here?".
@@ -549,6 +551,7 @@ class MainActivity : ComponentActivity() {
                                     onAddStop = {
                                         errand.addPin(d)
                                         destination = null
+                                        camera = CameraRequest.Reveal(d.lat, d.lon)
                                     },
                                     // The first planning action asks once, inline (J1: never a wall).
                                     modeChooser = if (remembered != null && commuteMode == null) {
