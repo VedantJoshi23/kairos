@@ -19,7 +19,9 @@ import io.github.vedantjoshi23.kairos.core.kernel.TripId
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationSource
 import io.github.vedantjoshi23.kairos.feature.trip.api.TripLifecycle
 import io.github.vedantjoshi23.kairos.feature.trip.data.AlarmDefaultsStore
+import io.github.vedantjoshi23.kairos.feature.trip.data.LockScreenStore
 import io.github.vedantjoshi23.kairos.feature.trip.data.TripStore
+import io.github.vedantjoshi23.kairos.feature.trip.data.TripSummaryStore
 import io.github.vedantjoshi23.kairos.feature.trip.data.bootrecord.BootRecordStore
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmContent
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
@@ -35,6 +37,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.Fix
 import io.github.vedantjoshi23.kairos.feature.trip.domain.FixSource
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Heartbeat
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ItemId
+import io.github.vedantjoshi23.kairos.feature.trip.domain.RingingCard
 import io.github.vedantjoshi23.kairos.feature.trip.domain.StopId
 import io.github.vedantjoshi23.kairos.feature.trip.domain.StopPrompt
 import io.github.vedantjoshi23.kairos.feature.trip.domain.StopState
@@ -87,12 +90,24 @@ class TripService : LifecycleService() {
     /** The app's alarm defaults, kept current for fire time (FEAT-ALARM-CUSTOMISATION; R28). */
     @Volatile private var alarmDefaults = AlarmDefaults()
 
+    /** "Show stop details on the lock screen" (FEAT-ERRAND-TRIP §6), carried to the alarm screen in [status]. */
+    @Volatile private var showDetailsOnLockScreen = true
+
     override fun onCreate() {
         super.onCreate()
         Channels.ensure(this)
         alerts = PhoneAlertAdapter(this, AlarmSound(this)) { alarmDefaults }
         // Not on the guard: unreadable defaults are not a safety failure; the bundled tone rings (R28).
         lifecycleScope.launch { runCatching { AlarmDefaultsStore.flow(this@TripService).collect { alarmDefaults = it } } }
+        // Not on the guard either: an unreadable setting reads as the default (details shown).
+        lifecycleScope.launch {
+            runCatching {
+                LockScreenStore.flow(this@TripService).collect { show ->
+                    showDetailsOnLockScreen = show
+                    _status.value = _status.value?.copy(showDetailsOnLockScreen = show)
+                }
+            }
+        }
     }
 
     /**
@@ -108,7 +123,10 @@ class TripService : LifecycleService() {
             runCatching {
                 alerts.raise(io.github.vedantjoshi23.kairos.feature.trip.domain.Alert(AlertKind.TRIP_INTERRUPTED, s.tripId))
             }.isSuccess
-        if (!raised) InterruptedNotifier.raise(this, s?.destination?.label ?: "your destination")
+        if (!raised) {
+            val record = s?.let { runCatching { it.bootRecord(null) }.getOrNull() }
+            InterruptedNotifier.raise(this, s?.destination?.label ?: "your destination", record?.armedStopLabels.orEmpty(), record?.armedStopCount ?: 0)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -314,6 +332,8 @@ class TripService : LifecycleService() {
         mode = s.mode,
         errand = s.isErrand,
         nextStopId = s.nextStop.id.value,
+        ringing = s.ringing(),
+        showDetailsOnLockScreen = showDetailsOnLockScreen,
         stops = s.stops.filter { it.isLive }.map { st ->
             StopStatus(
                 id = st.id.value,
@@ -337,6 +357,9 @@ class TripService : LifecycleService() {
     }
 
     private fun finish() {
+        // The summary card's content (FEAT-ERRAND-TRIP §3), taken before the session goes. A
+        // one-stop trip without items has none, which also clears an older one.
+        val summary = runCatching { session?.summary() }.getOrNull()
         Watchdog.cancel(this)
         alerts.clearAll()
         jobs.forEach { it.cancel() }
@@ -345,6 +368,8 @@ class TripService : LifecycleService() {
         // record armed, so the watchdog or a reboot would raise a false R25 alert.
         val app = applicationContext
         CoroutineScope(Dispatchers.IO + NonCancellable).launch { runCatching { BootRecordStore.clear(app) } }
+        // A record of the ended trip only: writing it keeps nothing running (Law 3).
+        CoroutineScope(Dispatchers.IO + NonCancellable).launch { runCatching { TripSummaryStore.set(app, summary) } }
         session = null
         _active.value = false
         _status.value = null
@@ -438,7 +463,13 @@ class TripService : LifecycleService() {
             val nextStopId: String? = null,
             /** The live stops in the visit order. */
             val stops: List<StopStatus> = emptyList(),
-        )
+            /** Every arrival alarm ringing now, newest first: one alarm-screen card each (Invariant 15). */
+            val ringing: List<RingingCard> = emptyList(),
+            /** "Show stop details on the lock screen" (FEAT-ERRAND-TRIP §3), default on. */
+            val showDetailsOnLockScreen: Boolean = true,
+        ) {
+            override fun toString(): String = "Status(stops=${stops.size}, ringing=${ringing.size}, mode=$mode)"
+        }
 
         /**
          * One stop on the trip card and in the stop list: its state, its ticks, which alarm radii

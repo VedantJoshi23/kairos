@@ -77,7 +77,7 @@ internal fun evaluateAndAlert(context: Context, afterBoot: Boolean, done: () -> 
                 )
             }
             if (HeartbeatPolicy.shouldRaiseInterrupted(verdict) && record != null) {
-                InterruptedNotifier.raise(appContext, record.destinationLabel)
+                InterruptedNotifier.raise(appContext, record.destinationLabel, record.armedStopLabels, record.armedStopCount)
             }
             if (verdict != BootVerdict.NOT_ARMED) Watchdog.schedule(appContext)
         } catch (e: Exception) {

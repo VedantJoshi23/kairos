@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
-private val Context.tripSettings by preferencesDataStore(name = "trip_settings")
+internal val Context.tripSettings by preferencesDataStore(name = "trip_settings")
 
 /**
  * Settings `commuteMode` (DISC-DATA-MODEL v1.5.0; FEAT-COMMUTE-MODE §6): null until the user

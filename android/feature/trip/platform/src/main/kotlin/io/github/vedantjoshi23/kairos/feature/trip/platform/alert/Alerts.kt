@@ -19,6 +19,7 @@ import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
+import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmScreenText
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Alert
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertPort
@@ -150,6 +151,16 @@ class AlarmSound(private val context: Context) {
         val gen = ++generation
         if (!wasRinging || vibrationChanged) Vibration.start(context, ring.vibration)
         tryTone(gen, 0)
+    }
+
+    /**
+     * A fresh vibration burst for an alarm that joins while others ring (FEAT-ERRAND-TRIP §3):
+     * the current pattern restarts from its first pulse. The sound loop is untouched.
+     */
+    @Synchronized
+    fun burst() {
+        val ring = spec ?: return
+        Vibration.start(context, ring.vibration)
     }
 
     @Synchronized
@@ -344,9 +355,13 @@ class PhoneAlertAdapter(
             post(alert, Channels.PROMPT, fullScreen = false)
             return
         }
+        // An alarm joining others that ring keeps them all ringing (Invariant 15) and gets a
+        // fresh vibration burst, so it is felt as well as listed on the alarm screen.
+        val joining = ringing.isNotEmpty() && alert !in ringing
         ringing.remove(alert)
         ringing[alert] = ring
         sound.start(ring)
+        if (joining) sound.burst()
         post(alert, Channels.ALARM, fullScreen = true)
     }
 
@@ -373,17 +388,33 @@ class PhoneAlertAdapter(
             description = ring?.description,
         )
         val pi = PendingIntent.getActivity(context, notificationId(alert), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        // An arrival names its alarm and its stop: "<alarm name> · <stop name>", then the
+        // description or "Within 300 m of <stop>" (FEAT-ERRAND-TRIP §3; FEAT-ALARM-CUSTOMISATION §3).
+        val within = ring?.let { AlarmScreenText.within(it.radiusM, it.stopLabel) }
         val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_kairos)
             .setColor(Notifications.BRAND_AMBER)
             .setContentTitle(ring?.title ?: AlertText.title(alert.kind))
-            .setContentText(ring?.description ?: AlertText.body(alert.kind))
+            .setContentText(ring?.description ?: within ?: AlertText.body(alert.kind))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(alert.kind != AlertKind.STALE_TRIP_PROMPT)
             .setContentIntent(pi)
         if (fullScreen) builder.setFullScreenIntent(pi, true)
+        if (ring != null) {
+            // The lock-screen version: the alarm and its stop only. It never shows the stop's
+            // items or note (they are never in a notification), nor the description.
+            builder.setPublicVersion(
+                NotificationCompat.Builder(context, channel)
+                    .setSmallIcon(R.drawable.ic_stat_kairos)
+                    .setColor(Notifications.BRAND_AMBER)
+                    .setContentTitle(ring.title)
+                    .setContentText(within)
+                    .setCategory(NotificationCompat.CATEGORY_ALARM)
+                    .build(),
+            )
+        }
         NotificationManagerCompat.from(context).notifySafely(notificationId(alert)) { builder.build() }
     }
 
@@ -415,15 +446,22 @@ object AlertText {
 object InterruptedNotifier {
     const val ID = 0x4B41
 
-    fun raise(context: Context, destinationLabel: String) {
+    /**
+     * [stopLabels] and [stopCount] come from the TripBootRecord (labels only, Invariant 17):
+     * an errand reads "2 stops still armed: Grocer A, Pharmacy" (FEAT-ERRAND-TRIP §3).
+     */
+    fun raise(context: Context, destinationLabel: String, stopLabels: List<String> = emptyList(), stopCount: Int = 0) {
         Channels.ensure(context)
-        val open = AlarmActivity.intent(context, AlertKind.TRIP_INTERRUPTED, null)
+        val stops = AlarmScreenText.interrupted(stopLabels, stopCount)
+        val lead = if (stops != null) "$stops." else "Trip to $destinationLabel."
+        // The alarm screen shows the same labels from the intent: it reads no storage before unlock.
+        val open = AlarmActivity.intent(context, AlertKind.TRIP_INTERRUPTED, null, description = stops)
         val pi = PendingIntent.getActivity(context, ID, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(context, Channels.INTERRUPTED)
             .setSmallIcon(R.drawable.ic_stat_kairos)
             .setColor(Notifications.BRAND_AMBER)
             .setContentTitle(AlertText.title(AlertKind.TRIP_INTERRUPTED))
-            .setContentText("Trip to $destinationLabel. " + AlertText.body(AlertKind.TRIP_INTERRUPTED))
+            .setContentText("$lead " + AlertText.body(AlertKind.TRIP_INTERRUPTED))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
