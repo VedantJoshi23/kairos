@@ -1,0 +1,156 @@
+# Kairos manual QA plan
+
+For the owner to run by hand on the phone (Nothing A142) or an emulator, with no agent involved.
+
+**Build under test:** E4, commit `7144518` (CI run 48741436830, all jobs green). Installed on the phone 2026-12-11.
+
+**After a newer build:** re-run the sections its changes touch, plus §0 and §13.
+
+**How to report:** for each check, mark **P** (pass), **F** (fail) or **S** (skipped). For every F, write one line: what you did, what you expected, what happened, plus a screenshot.
+
+**Crash reports:** if a crash happens, Settings › Diagnostics › Crash reports › Copy. Paste the text into the issue or message.
+
+## Known issues in this build
+
+Being fixed now. Don't report these again, but note it if they behave differently from this list.
+
+| ID | Issue | Workaround |
+|---|---|---|
+| F1 | After the app is killed mid-trip, "Open Kairos to resume" on the "Trip alarm interrupted" screen crashes the app and the trip is lost. A false "interrupted" alarm can follow minutes later. | Start a new trip instead of tapping resume. |
+| V1 | The alarm vibration may not be marked as an alarm, so silent mode or DND might mute it. | Check §8 and record what you feel. |
+| F2 | With stops reached out of order, the alarm detail line can name the wrong stop ("Within 500 m of B" while C rings). | none |
+| F3 | The "Kairos closed unexpectedly" sheet reappears after Dismiss when you come back from Settings. | Cold start clears it. |
+| F4 | Status-bar icons are invisible on Settings in light theme. | none |
+| F5 | Landscape during a trip: cards overlap the top row. | Use portrait. |
+| K1 | The debug simulator stops at the first or next stop. | Press simulate again after each stop. |
+| K2 | With Kairos open on screen, an alarm shows only a banner; tap it to open the alarm screen. Locked or screen off, it opens full screen. | Tap the banner. |
+| K3 | "End trip" on the trip notification ends the trip without asking. | Avoid it; use End trip on the card. |
+| K4 | After a snooze the trip card says "All alarms have rung". | none |
+
+## Before you start
+
+1. Battery above 30%. Settings › Apps › Kairos › Battery: note whether it's "Unrestricted" or "Optimised" (record it; test both if you can).
+2. Alarm volume above 0. Note the ringer mode (sound, vibrate or silent).
+3. For trips without travelling, use **Developer · simulate** on the trip card, at 30, 100 or 300 km/h. It's debug-build only.
+4. Use pins near you, a few hundred metres apart. You don't need to move for simulated trips.
+
+## 0. Launch (2 min)
+
+- [ ] 0.1 Cold start: the Ink splash with the ring icon appears, then the map within about 2 s. No white flash.
+- [ ] 0.2 No onboarding wall: the map is usable at once.
+- [ ] 0.3 Top row: skin pill, mode button, Settings. Nothing overlaps.
+- [ ] 0.4 No crash sheet appears (unless a crash really happened).
+
+## 1. Map and skins (5 min)
+
+- [ ] 1.1 Skin pill › picker shows 4 cards; each one switches the map live without moving the camera.
+- [ ] 1.2 Swipe the skin pill left and right: it cycles skins.
+- [ ] 1.3 Cube 3D and Vertical Night: the 2D/3D button tilts and flattens the map. Terrain Sepia and Tactical Grid have no 2D/3D button.
+- [ ] 1.4 Zoom in as far as possible in a city: the map never goes blank.
+- [ ] 1.5 No country or state border lines at any zoom.
+- [ ] 1.6 The "i" plus "© OpenStreetMap" are visible at the bottom left in every state (idle, pin card, trip, picker).
+- [ ] 1.7 Rotate the map: a compass appears; tapping it returns to north.
+
+## 2. Travel mode (3 min)
+
+- [ ] 2.1 If no mode was ever chosen, the first long-press shows "How are you travelling?" with 4 chips, none preselected.
+- [ ] 2.2 After choosing, the mode button shows that mode, and its menu changes it.
+- [ ] 2.3 The arm form opens on your mode, with hints: "Suggested … for rail …", "Counts as arrived within 500 m …" (100 m for Walk and Cycle), and an info icon explaining GPS-loss speeds.
+
+## 3. Location notice and permissions (2 min)
+
+Withdraw consent first: Settings › Privacy › Location consent › Withdraw.
+
+- [ ] 3.1 Locate-me shows the full-screen "Kairos uses your location" notice, which names arrival alarms, locate me, parking and exploration. Continue and Not now are both visible without scrolling.
+- [ ] 3.2 Not now: the map stays usable and the "Location off · Enable" chip appears.
+- [ ] 3.3 Continue: Android's permission prompt appears next, then notifications. Grant both.
+
+## 4. Single-stop trip with a custom alarm (5 min)
+
+- [ ] 4.1 Long-press a spot about 600 m away; the pin card shows distance and coordinates.
+- [ ] 4.2 Wake me here › the alarm card's details row: set a name ("Home station") and a note ("Grab the bag"), pick Beacon, and preview it. The preview plays and stops by itself.
+- [ ] 4.3 Choose an alarm distance of 300 m, then Start. The trip card shows distance and next alarm. The notification reads "Trip to …" with the distance.
+- [ ] 4.4 Simulate at 30 km/h and lock the phone: the full-screen alarm turns the screen on with "Home station · …", the note, and the Beacon tone looping.
+- [ ] 4.5 Dismiss: the sound stops, and the trip ends (it was the last alarm).
+- [ ] 4.6 Repeat, choosing Snooze: silence, then it re-rings about 2 min later.
+
+## 5. "Arm anyway" (3 min)
+
+- [ ] 5.1 Walk mode: pin about 300 m away with a 1 km alarm. The "You're already within 1 km" dialog appears; choose **Arm anyway**.
+- [ ] 5.2 It does **not** ring straight away while you're standing still.
+- [ ] 5.3 Simulate toward the pin: it rings at about 100 m (about 500 m in Road or Rail mode).
+
+## 6. Your shopping errand (10 min)
+
+- [ ] 6.1 Long-press A › **Add stop**: name "A", items x and y, one 300 m alarm. Repeat for B (z) and C (w, g), with the stops about 400–800 m apart.
+- [ ] 6.2 Plan sheet: numbered stops (also numbered on the map). Reorder works, edit works, and remove asks to confirm when the stop has items.
+- [ ] 6.3 Start: the notification reads "Errand · 3 stops · next: A, …".
+- [ ] 6.4 Simulate to A, locked or screen off. The alarm screen shows A's name, "Within 300 m of A", and x and y as checkboxes. Tick x on the alarm screen.
+- [ ] 6.5 Dismiss A: **the trip continues** and B is still armed (trip card and notification).
+- [ ] 6.6 Simulate again (K1) toward the next stop. Go to C before B if you can, by long-pressing to move or by simulating from a different side: C rings while B stays armed.
+- [ ] 6.7 Two stops about 150 m apart, both 300 m alarms: standing between them shows "2 alarms ringing" with a card each. Dismissing one keeps the other ringing.
+- [ ] 6.8 Stops and checklists (trip card): ticking items and "Done here" (with its confirmation) work during the trip.
+- [ ] 6.9 Long-press the map during a trip: "Add stop here?" adds a stop.
+- [ ] 6.10 When the last alarm is dismissed, the trip ends and a "Trip ended" card lists anything still to get. Close removes it.
+
+## 7. Mid-trip mode change (2 min)
+
+- [ ] 7.1 During a Rail trip, the trip card shows "Switch to walking". Tapping it changes the mode, and the trip continues.
+- [ ] 7.2 The mode button during a trip changes the running trip's mode, and no alarm is lost.
+
+## 8. Alarm reliability (the most important section, 30–45 min)
+
+Use real settings: PIN lock on, battery as normal.
+
+- [ ] 8.1 **Background:** start a trip with simulation, then press Home. The alarm still rings (full screen or banner, record which).
+- [ ] 8.2 **Swiped away:** start a trip, swipe Kairos from Recents, then simulate before you swipe, or travel for real. The trip notification stays, and the alarm still rings.
+- [ ] 8.3 **Killed by Android:** start a trip, then Settings › Developer options › "Background process limit" = "No background processes" and open other apps, or restart the phone. Within about 15 min, "Trip alarm interrupted" rings and repeats. **Don't tap Open Kairos to resume** (F1). Record the minutes it took.
+- [ ] 8.4 **Restart before unlock:** start a trip, restart the phone, and don't unlock. "Trip alarm interrupted" rings before unlock, listing the stop names.
+- [ ] 8.5 **Silent mode:** with the ringer set to silent, an arrival alarm still sounds on the alarm stream. Record whether it **vibrates** (V1).
+- [ ] 8.6 **Do Not Disturb** (with alarms allowed): the alarm rings and vibrates. Record the vibration (V1).
+- [ ] 8.7 **Lock screen:** with the screen off and PIN-locked, the alarm turns the screen on over the lock screen. Checklist items can be ticked without unlocking. Dismiss and Snooze work.
+- [ ] 8.8 **Lock-screen privacy:** turn off Settings › Alarms › "Show stop details on the lock screen". While locked, only the stop, alarm and "Unlock to see N items" show; no note and no items.
+- [ ] 8.9 **Alarm volume 0:** Start shows a warning, but the trip still starts. Vibration and the screen still fire.
+- [ ] 8.10 **Notifications off for Kairos:** Start is blocked with a "Fix" button.
+- [ ] 8.11 **Force stop** (Settings › Apps › Kairos › Force stop) during a trip: there is no alert. This is a known Android limit (TD6); just confirm and note it.
+
+## 9. Settings (5 min)
+
+- [ ] 9.1 Theme System, Light and Dark each apply everywhere (note F4 on Settings in light).
+- [ ] 9.2 Reduce motion: camera moves jump instead of flying, and nothing animates.
+- [ ] 9.3 Default alarm sound and vibration apply to new alarms.
+- [ ] 9.4 Location consent: Withdraw shows a dialog and the row reads "Not agreed". It is disabled during a trip ("End your trip to withdraw").
+- [ ] 9.5 Map data and credits: OSM/ODbL, OpenFreeMap, OpenMapTiles, Terrain Tiles, "Concept inspired by MapShifter", fonts and icons.
+- [ ] 9.6 Open-source licences, Version, and Crash reports (Copy, Share, Delete) all work.
+
+## 10. Accessibility (Law 14, needs you, 15 min)
+
+- [ ] 10.1 With TalkBack on, arm a trip by touch exploration only. Every control is announced with a useful name.
+- [ ] 10.2 With TalkBack on, the alarm on the lock screen: Dismiss and Snooze are reachable and work, and checklist items read "x, not got" and toggle.
+- [ ] 10.3 At the largest font and display size, the arm form, alarm screen and Settings scroll, nothing is cut off, and Dismiss and Snooze stay visible.
+- [ ] 10.4 Developer options › Animator duration scale = off: no animations anywhere, and camera moves jump.
+
+## 11. Robustness (5 min)
+
+- [ ] 11.1 Airplane mode with an area browsed earlier: the cached map shows, and the trip and alarm still work.
+- [ ] 11.2 Switch skin mid-trip: the trip and pins stay.
+- [ ] 11.3 Portrait only is fine (F5 covers landscape).
+
+## 12. Real-world trip (when you next travel)
+
+- [ ] 12.1 A real bus or train ride with a 2 km and a 500 m alarm: both ring at sensible points. Note how early or late they felt.
+- [ ] 12.2 A real errand with 2–3 shops: each shop's list shows when you arrive.
+
+## 13. End of session
+
+- [ ] 13.1 Settings › Crash reports: "No crash reports" (or copy any you find).
+- [ ] 13.2 No trip left running (no "Trip to…" or "Errand…" notification).
+
+## Reporting back
+
+Send:
+- the list of F items, with one line each;
+- the section 8 answers: the minutes for 8.3, the vibration result for 8.5 and 8.6, and the 8.4 result;
+- your phone's battery setting for Kairos.
+
+That's all an agent needs to fix the issues without re-running QA.
