@@ -60,6 +60,10 @@ class TripSession private constructor(
     var lastProgressElapsedMs: Long = startedElapsedMs
         private set
 
+    /** When each alarm last rang, as a raise count, so the alarm screen lists the newest first. */
+    private val raisedSeq = HashMap<AlarmId, Long>()
+    private var raises = 0L
+
     private val startedElapsedMs = startedElapsedMs
     private val lastDistanceM = HashMap<StopId, Double>()
     private val progressDistanceM = HashMap<StopId, Double>()
@@ -587,8 +591,19 @@ class TripSession private constructor(
     }
 
     /** An arrival alert carrying the alarm's resolved content and its stop (FEAT-ALARM-CUSTOMISATION §4). */
-    private fun arrivalAlert(stop: Stop, alarm: Alarm): Alert =
-        Alert(AlertKind.ARRIVAL, tripId, alarm.id).withRing(AlarmRing.of(alarm, stop.name)).atStop(stop.id)
+    private fun arrivalAlert(stop: Stop, alarm: Alarm): Alert {
+        raisedSeq[alarm.id] = ++raises
+        return Alert(AlertKind.ARRIVAL, tripId, alarm.id).withRing(AlarmRing.of(alarm, stop.name)).atStop(stop.id)
+    }
+
+    /**
+     * Every arrival alarm ringing now, one card each, newest first (FEAT-ERRAND-TRIP §3;
+     * Invariant 15): none is merged into another or left out. Snoozed alarms are not ringing.
+     */
+    fun ringing(): List<RingingCard> = if (ended) emptyList() else ringingCards(stops, raisedSeq)
+
+    /** The end-of-trip summary card's content, or null for a one-stop trip without items. */
+    fun summary(): TripSummary? = TripSummary.of(tripId.value, stops, isErrand)
 
     private fun arrivalClear(stopId: StopId, alarmId: AlarmId): Alert = Alert(AlertKind.ARRIVAL, tripId, alarmId).atStop(stopId)
 
