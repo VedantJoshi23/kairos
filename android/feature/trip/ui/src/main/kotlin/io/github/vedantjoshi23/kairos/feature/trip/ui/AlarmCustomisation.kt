@@ -1,5 +1,6 @@
 package io.github.vedantjoshi23.kairos.feature.trip.ui
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -28,6 +30,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -85,11 +92,12 @@ fun AlarmDetailsDialog(
 ) {
     var draft by remember { mutableStateOf(initial) }
     DisposableEffect(Unit) { onDispose { services?.stopPreview() } }
+    val scroll = rememberScrollState()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Alarm $alarmNumber") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.scrollHint(scroll, AlertDialogDefaults.containerColor).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = draft.name,
                     onValueChange = { draft = draft.copy(name = it.take(AlarmContent.NAME_MAX)) },
@@ -130,8 +138,8 @@ fun AlarmDetailsDialog(
 }
 
 /**
- * Sound options: the default (when [defaultLabel] is given), the bundled tones, and the phone's
- * alarm sounds through the system picker. There is no "None" or "Silent" entry (R28).
+ * Sound options: the default (when [defaultLabel] is given), the phone's alarm sounds through
+ * the system picker, and the bundled tones. There is no "None" or "Silent" entry (R28).
  */
 @Composable
 fun ToneChoices(
@@ -153,17 +161,7 @@ fun ToneChoices(
                     onPreview = services?.let { s -> { s.previewTone(null) } },
                 )
             }
-            BundledTone.choices.forEach { tone ->
-                val ref = ToneRef.Bundled(tone)
-                ChoiceRow(
-                    title = tone.label,
-                    supporting = if (tone == BundledTone.FALLBACK) "Kairos's own tone" else null,
-                    selected = selected == ref,
-                    onClick = { onSelect(ref) },
-                    previewLabel = "Preview ${tone.label}",
-                    onPreview = services?.let { s -> { s.previewTone(ref) } },
-                )
-            }
+            // The phone's sounds come before the bundled tones, so the row is not below the fold (QA).
             if (services != null) {
                 val system = selected as? ToneRef.System
                 ChoiceRow(
@@ -173,6 +171,17 @@ fun ToneChoices(
                     onClick = { services.pickSystemTone(system) { picked -> onSelect(picked) } },
                     previewLabel = "Preview the phone alarm sound",
                     onPreview = if (system != null) ({ services.previewTone(system) }) else null,
+                )
+            }
+            BundledTone.choices.forEach { tone ->
+                val ref = ToneRef.Bundled(tone)
+                ChoiceRow(
+                    title = tone.label,
+                    supporting = if (tone == BundledTone.FALLBACK) "Kairos's own tone" else null,
+                    selected = selected == ref,
+                    onClick = { onSelect(ref) },
+                    previewLabel = "Preview ${tone.label}",
+                    onPreview = services?.let { s -> { s.previewTone(ref) } },
                 )
             }
         }
@@ -214,11 +223,12 @@ fun VibrationChoices(selected: VibrationPatternId, services: AlarmToneServices?,
 fun DefaultToneDialog(current: ToneRef?, services: AlarmToneServices?, onDismiss: () -> Unit, onSelect: (ToneRef?) -> Unit) {
     var choice by remember { mutableStateOf(current ?: ToneRef.FALLBACK) }
     DisposableEffect(Unit) { onDispose { services?.stopPreview() } }
+    val scroll = rememberScrollState()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Default alarm sound") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.scrollHint(scroll, AlertDialogDefaults.containerColor).verticalScroll(scroll)) {
                 ToneChoices(selected = choice, defaultLabel = null, services = services, onSelect = { choice = it ?: ToneRef.FALLBACK })
             }
         },
@@ -237,11 +247,12 @@ fun DefaultVibrationDialog(
 ) {
     var choice by remember { mutableStateOf(current) }
     DisposableEffect(Unit) { onDispose { services?.stopPreview() } }
+    val scroll = rememberScrollState()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Default vibration") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.scrollHint(scroll, AlertDialogDefaults.containerColor).verticalScroll(scroll)) {
                 VibrationChoices(selected = choice, services = services, onSelect = { choice = it })
             }
         },
@@ -249,6 +260,23 @@ fun DefaultVibrationDialog(
         dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
     )
 }
+
+/**
+ * A scroll hint for a dialog's list (QA: a row cut off at the edge looked like the end): while
+ * more lies below or above, the edge fades into the dialog's colour, so the list visibly goes on.
+ * Put it before verticalScroll, so it draws over the viewport.
+ */
+internal fun Modifier.scrollHint(state: ScrollState, fade: Color): Modifier =
+    drawWithContent {
+        drawContent()
+        val h = 32.dp.toPx().coerceAtMost(size.height / 3)
+        if (state.canScrollForward) {
+            drawRect(Brush.verticalGradient(listOf(Color.Transparent, fade), startY = size.height - h, endY = size.height), Offset(0f, size.height - h), Size(size.width, h))
+        }
+        if (state.canScrollBackward) {
+            drawRect(Brush.verticalGradient(listOf(fade, Color.Transparent), startY = 0f, endY = h), Offset.Zero, Size(size.width, h))
+        }
+    }
 
 @Composable
 private fun SectionTitle(text: String) {
