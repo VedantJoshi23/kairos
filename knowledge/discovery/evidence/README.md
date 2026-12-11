@@ -4238,6 +4238,36 @@ claims:
       proxy: the order's label on Rail, and done stops kept first mid-trip.
       Not built: the gateway order and road line (R1), an undo for Suggest order
       (no spec asks for one), and a fixed-last control in the UI (the API has it).
+  - id: KC-235
+    statement: >
+      DIV-010 is code-fixed per the owner-proxy ruling of 2026-12-11 (commit
+      d478c3f; records ce0f396; CI run 48794832074 green on ce0f396, every
+      job). The straight-line order is labelled by cause, with the same text
+      for TalkBack: Rail "Straight-line order"; Walk, Cycle or Road with no
+      network "Straight-line order (offline)"; online with the gateway
+      throttled, failing or timed out "Straight-line order (road route
+      unavailable)". The last is carried by StraightLineCause for R1 and tested
+      now through the cause value in a table-driven test. Legs stay straight
+      and carry no ETA. Mid-trip, Suggest order reorders only pending and
+      arrived stops. It starts from the last held fix, else the most recently
+      done stop (by doneAtElapsedMs, now on StopStatus), else the first stop
+      left. Done stops stay first, in their relative order, dimmed with a check
+      mark and read "Stop N, name, done". FEAT-ERRAND-TRIP v0.2.1 records the
+      clarification as a patch note. The order-shuffle tests are unchanged and
+      green.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-078]
+    investigation: hidden-business-rules
+    notes: >
+      Covered by StraightLineOrderTest (13 JVM tests), ErrandPathTest (app JVM,
+      including done stops in place, only pending and arrived stops permuted,
+      and the starting-point chain) and SuggestOrderSemanticsTest (Compose on
+      the CI emulator, the done-stop TalkBack text). Done stops go to the front
+      even when one was listed after a pending stop, so its number then
+      follows its new place. The device screenshots are still pending: the
+      owner's phone was disconnected, and the owner's Mac emulator
+      (emulator-5554) was not attached to the tunnel when checked.
 ```
 
 ---
