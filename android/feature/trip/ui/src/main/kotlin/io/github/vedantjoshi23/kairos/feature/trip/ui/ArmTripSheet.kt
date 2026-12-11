@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -59,6 +61,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
@@ -609,8 +612,12 @@ internal fun DistanceDialog(index: Int, initialM: Double, onDismiss: () -> Unit,
     }
     val km = text.trim().replace(',', '.').toDoubleOrNull()
     val inRange = km != null && RadiusPolicy.isValid(km * 1_000.0)
+    val confirm = { km?.takeIf { it > 0 }?.let { onConfirm(it * 1_000.0) } }
     AlertDialog(
         onDismissRequest = onDismiss,
+        // QA: the keyboard covered Done. The dialog keeps above the keyboard, and the keyboard's
+        // own Done key confirms too.
+        modifier = Modifier.imePadding(),
         title = { Text("Distance for alarm ${index + 1}") },
         text = {
             OutlinedTextField(
@@ -620,14 +627,15 @@ internal fun DistanceDialog(index: Int, initialM: Double, onDismiss: () -> Unit,
                 supportingText = { Text("Between 0.2 and 50 km") },
                 isError = !inRange,
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { confirm() }),
                 modifier = Modifier.fillMaxWidth(),
             )
         },
         confirmButton = {
-            TextButton(onClick = { km?.let { onConfirm(it * 1_000.0) } }, enabled = km != null && km > 0) { Text("Done") }
+            TextButton(onClick = { confirm() }, enabled = km != null && km > 0, modifier = Modifier.heightIn(min = 48.dp)) { Text("Done") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
     )
 }
 
