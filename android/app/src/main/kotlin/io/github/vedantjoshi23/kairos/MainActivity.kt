@@ -84,6 +84,7 @@ import io.github.vedantjoshi23.kairos.feature.map.platform.Overlay
 import io.github.vedantjoshi23.kairos.feature.map.platform.SkinAssets
 import io.github.vedantjoshi23.kairos.feature.map.ui.LocateState
 import io.github.vedantjoshi23.kairos.feature.map.ui.MapScreen
+import io.github.vedantjoshi23.kairos.feature.routing.api.RoutingApi
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Preflight
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightFinding
@@ -127,6 +128,9 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var consent: ConsentApi
 
     @Inject lateinit var simulator: DevMovementSimulator
+
+    /** BC7 routing (slice E5): the stop order and the errand path, offline until the gateway. */
+    @Inject lateinit var routing: RoutingApi
 
     // Lazy: built inside the style error boundary, never during injection; its last-known-good
     // store is in CE storage (STD-CODE rule 3).
@@ -454,6 +458,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // The errand path (slice E5; ADR-0012 point 3): in the plan, and during an errand trip
+        // through the stops still to visit. Straight segments, no request, no camera move.
+        val runningErrand = trip?.takeIf { tripActive && it.errand }
+        val pathStops = when {
+            runningErrand != null -> tripPathStops(runningErrand)
+            !tripActive -> planPathStops(errand.plan)
+            else -> emptyList()
+        }
+        val pathMode = (runningErrand?.mode ?: commuteMode ?: TravelMode.WALK).routeMode()
+        val errandRoute = rememberErrandPath(routing, me?.position, pathStops, pathMode)
+        val errandPath = pathView(errandRoute, me != null, pathStops)
         val locateState = when {
             locating -> LocateState.SEARCHING
             declined -> LocateState.DENIED
@@ -478,7 +493,7 @@ class MainActivity : ComponentActivity() {
                         mapError = e
                     },
                     styleJson = style,
-                    overlays = overlays,
+                    overlays = if (errandPath != null) pathOverlays(errandRoute) + overlays else overlays,
                     camera = camera,
                     onCameraRequest = { camera = it },
                     onLongPress = { lat, lon ->
@@ -676,6 +691,8 @@ class MainActivity : ComponentActivity() {
             },
             onFix = { item -> openPreflightFix(item, ctx) { withLocation {} } },
             sheetBars = { SheetBarsFollowTheme() },
+            routing = routing,
+            path = errandPath,
         )
         // The disclosure gets its own full-screen window, so it is always on top, even over the
         // arm-trip sheet (STD-COMPLIANCE rule 2; EVD-057). Back or outside = "Not now".

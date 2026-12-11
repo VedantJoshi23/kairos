@@ -15,6 +15,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import io.github.vedantjoshi23.kairos.core.kernel.Geo
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.map.platform.Overlay
+import io.github.vedantjoshi23.kairos.feature.routing.api.RoutingApi
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ChecklistItem
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ItemId
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PlanRules
@@ -36,12 +38,14 @@ import io.github.vedantjoshi23.kairos.feature.trip.ui.AddStopHereDialog
 import io.github.vedantjoshi23.kairos.feature.trip.ui.AddStopSheet
 import io.github.vedantjoshi23.kairos.feature.trip.ui.AlarmDraft
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ItemDraft
+import io.github.vedantjoshi23.kairos.feature.trip.ui.PathView
 import io.github.vedantjoshi23.kairos.feature.trip.ui.PlanContext
 import io.github.vedantjoshi23.kairos.feature.trip.ui.PlanSheet
 import io.github.vedantjoshi23.kairos.feature.trip.ui.StopDraft
 import io.github.vedantjoshi23.kairos.feature.trip.ui.StopEditor
 import io.github.vedantjoshi23.kairos.feature.trip.ui.TripStopView
 import io.github.vedantjoshi23.kairos.feature.trip.ui.TripStopsSheet
+import kotlinx.coroutines.launch
 
 /** Which errand sheet is open (FEAT-ERRAND-TRIP §3; slice E3). */
 sealed interface ErrandSheet {
@@ -71,6 +75,21 @@ class ErrandUiState {
     var sheet by mutableStateOf<ErrandSheet?>(null)
     var addHere by mutableStateOf<LatLng?>(null)
 
+    /** The suggested order the user last applied, by stop id; its label shows while the order still matches. */
+    var applied by mutableStateOf<AppliedOrder?>(null)
+
+    /** The label of the applied suggestion, if [ids] (the stops still to visit, in order) are still in it. */
+    fun orderLabel(ids: List<String>): String? = applied?.takeIf { it.ids == ids }?.label
+
+    /** "Suggest order" in the plan: the stops in [order] (indexes into the plan as it was asked about). */
+    fun applyPlanOrder(order: List<Int>, label: String) {
+        val stops = plan.toList()
+        if (order.sorted() != stops.indices.toList()) return // the plan changed meanwhile: keep the user's order
+        plan.clear()
+        plan.addAll(order.map { stops[it] })
+        applied = AppliedOrder(plan.map { it.id }, label)
+    }
+
     /** "Add stop" on a dropped pin: the stop editor for a new stop at it. */
     fun addPin(p: LatLng) {
         sheet = ErrandSheet.EditPlanStop(null, StopDraft.at(p.lat, p.lon))
@@ -94,8 +113,15 @@ class ErrandUiState {
     fun clear() {
         plan.clear()
         sheet = null
+        applied = null
     }
 }
+
+/** A stop on the errand path: its id, the name the sheets show, and its position. */
+data class PathStop(val id: String, val name: String, val position: LatLng)
+
+/** A suggested order as applied: the stop ids in it and its label ("Straight-line order (offline)"). */
+data class AppliedOrder(val ids: List<String>, val label: String)
 
 /** The running errand's stops for the trip card and the stop list; distances are straight-line from [me] (Law 2). */
 fun tripStopViews(t: TripService.Companion.Status, me: LatLng?): List<TripStopView> = t.stops.map { s ->
@@ -144,6 +170,8 @@ fun ErrandSheets(
     onStartPlan: (TravelMode, List<StopPlan>) -> Unit,
     onFix: (PreflightItem) -> Unit,
     sheetBars: @Composable () -> Unit,
+    routing: RoutingApi,
+    path: PathView?,
 ) {
     state.addHere?.let { at ->
         AddStopHereDialog(
@@ -170,12 +198,15 @@ fun ErrandSheets(
     ) {
         sheetBars()
         if (trip == null) {
-            PlanSheets(sheet, state, context, commuteMode, onModeChange, onStartPlan, onFix)
+            PlanSheets(sheet, state, context, commuteMode, onModeChange, onStartPlan, onFix, PathInput(routing, me, path))
         } else {
-            TripSheets(sheet, state, trip, me, context, onFix)
+            TripSheets(sheet, state, trip, me, context, onFix, PathInput(routing, me, path))
         }
     }
 }
+
+/** What the sheets need for "Suggest order" and the path panel. */
+private class PathInput(val routing: RoutingApi, val me: LatLng?, val path: PathView?)
 
 @Composable
 private fun PlanSheets(
@@ -186,7 +217,9 @@ private fun PlanSheets(
     onModeChange: (TravelMode) -> Unit,
     onStartPlan: (TravelMode, List<StopPlan>) -> Unit,
     onFix: (PreflightItem) -> Unit,
+    order: PathInput,
 ) {
+    val scope = rememberCoroutineScope()
     when (sheet) {
         is ErrandSheet.EditPlanStop -> StopEditor(
             number = sheet.index?.let { it + 1 } ?: (state.plan.size + 1),
@@ -211,6 +244,11 @@ private fun PlanSheets(
             onStart = onStartPlan,
             onFix = onFix,
             onBack = { state.sheet = null },
+            path = order.path,
+            orderLabel = state.orderLabel(state.plan.map { it.id }),
+            onSuggestOrder = {
+                scope.launch { suggestPlanOrder(state, order.routing, order.me, (commuteMode ?: TravelMode.WALK).routeMode()) }
+            },
         )
     }
 }
@@ -223,9 +261,9 @@ private fun TripSheets(
     me: LatLng?,
     context: PlanContext,
     onFix: (PreflightItem) -> Unit,
+    order: PathInput,
 ) {
     val ctx = LocalContext.current
-    val views = tripStopViews(trip, me)
     when (sheet) {
         is ErrandSheet.AddTripStop -> AddStopSheet(
             number = trip.stops.size + 1,
@@ -269,14 +307,32 @@ private fun TripSheets(
                 )
             }
         }
-        else -> TripStopsSheet(
-            stops = views,
-            onTick = { stop, item, checked -> sendToTrip(ctx, ErrandIntents.tick(ctx, stop, item, checked)) },
-            onMove = { from, to -> sendToTrip(ctx, ErrandIntents.reorder(ctx, PlanRules.moved(trip.stops.map { it.id }, from, to))) },
-            onEdit = { id -> state.sheet = ErrandSheet.EditTripStop(id) },
-            onDone = { id -> sendToTrip(ctx, ErrandIntents.stopDone(ctx, id)) },
-            onRemove = { id -> sendToTrip(ctx, ErrandIntents.removeStop(ctx, id)) },
-            onBack = { state.sheet = null },
-        )
+        else -> TripStopList(state, trip, me, order)
     }
+}
+
+/** The running trip's stop list, with "Suggest order" and the path still to go (slice E5). */
+@Composable
+private fun TripStopList(state: ErrandUiState, trip: TripService.Companion.Status, me: LatLng?, order: PathInput) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    TripStopsSheet(
+        stops = tripStopViews(trip, me),
+        onTick = { stop, item, checked -> sendToTrip(ctx, ErrandIntents.tick(ctx, stop, item, checked)) },
+        onMove = { from, to -> sendToTrip(ctx, ErrandIntents.reorder(ctx, PlanRules.moved(trip.stops.map { it.id }, from, to))) },
+        onEdit = { id -> state.sheet = ErrandSheet.EditTripStop(id) },
+        onDone = { id -> sendToTrip(ctx, ErrandIntents.stopDone(ctx, id)) },
+        onRemove = { id -> sendToTrip(ctx, ErrandIntents.removeStop(ctx, id)) },
+        onBack = { state.sheet = null },
+        path = order.path,
+        orderLabel = state.orderLabel(tripPathStops(trip).map { it.id }),
+        onSuggestOrder = {
+            scope.launch {
+                suggestTripOrder(trip, order.routing, order.me)?.let { (ids, applied) ->
+                    sendToTrip(ctx, ErrandIntents.reorder(ctx, ids))
+                    state.applied = applied
+                }
+            }
+        },
+    )
 }

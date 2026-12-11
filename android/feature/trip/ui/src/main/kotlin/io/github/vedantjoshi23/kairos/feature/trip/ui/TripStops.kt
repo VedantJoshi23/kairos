@@ -98,6 +98,9 @@ fun TripStopsSheet(
     onDone: (stopId: String) -> Unit,
     onRemove: (stopId: String) -> Unit,
     onBack: () -> Unit,
+    path: PathView? = null,
+    orderLabel: String? = null,
+    onSuggestOrder: (() -> Unit)? = null,
 ) {
     var pending by remember { mutableStateOf<Pending?>(null) }
     Column(
@@ -122,6 +125,8 @@ fun TripStopsSheet(
                 onRemove = { if (s.prompt == StopPrompt.NONE) onRemove(s.id) else pending = Pending(s, remove = true) },
             )
         }
+        // Reaching a stop out of order never reorders: "Suggest order" is offered again (FEAT-ERRAND-TRIP §7).
+        onSuggestOrder?.let { PathPanel(path, orderLabel, canSuggest = stops.count { it.state != StopState.DONE } >= 2, onSuggestOrder = it) }
     }
     pending?.let { p ->
         ConfirmStopDialog(p, onDismiss = { pending = null }) {

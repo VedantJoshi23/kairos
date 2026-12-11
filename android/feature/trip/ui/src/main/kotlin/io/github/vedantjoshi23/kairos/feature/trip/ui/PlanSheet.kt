@@ -52,7 +52,8 @@ import kotlin.math.abs
  * The errand plan sheet (FEAT-ERRAND-TRIP §3; slice E3): the travel mode for the whole trip
  * (R22), the stops in the order of visit with their numbers, alarms and items, reordered by
  * drag or by Move up and Move down (the TalkBack path), edited and removed; "Add a stop"
- * (disabled at 10 with the reason); and Start, which runs pre-flight (R26) and the R4 dialog
+ * (disabled at 10 with the reason); "Suggest order" and the straight-line path (slice E5,
+ * [PathPanel]); and Start, which runs pre-flight (R26) and the R4 dialog
  * per stop before [onStart] gets the stops to arm (ADR-0011 point 2). Looks per UX-BRIEF §3.5.
  */
 @Composable
@@ -68,6 +69,9 @@ fun PlanSheet(
     onStart: (TravelMode, List<StopPlan>) -> Unit,
     onFix: (PreflightItem) -> Unit,
     onBack: () -> Unit,
+    path: PathView? = null,
+    orderLabel: String? = null,
+    onSuggestOrder: (() -> Unit)? = null,
 ) {
     var mode by remember { mutableStateOf(initialMode) }
     val latest by rememberUpdatedState(context)
@@ -102,6 +106,7 @@ fun PlanSheet(
                 Text("Add a stop")
             }
             Text(if (canAdd) "Long-press the map where the next stop is." else PlanRules.STOPS_CAP_TEXT, style = MaterialTheme.typography.bodySmall)
+            onSuggestOrder?.let { PathPanel(path, orderLabel, canSuggest = stops.size >= 2, onSuggestOrder = it) }
             if (flow.gate.findings.isNotEmpty()) {
                 SectionHeading("Before you go")
                 val f = flow.gate.findings

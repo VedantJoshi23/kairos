@@ -28,6 +28,7 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
@@ -45,7 +46,13 @@ import kotlin.math.pow
  * by colour alone (STD-ACCESSIBILITY rule 3).
  */
 data class Overlay(val id: String, val kind: Kind, val lat: Double, val lon: Double, val label: String) {
-    enum class Kind { ME, DESTINATION }
+    enum class Kind {
+        ME,
+        DESTINATION,
+
+        /** A point of the errand path (slice E5): the PATH points, in list order, draw one line with no marker or label. */
+        PATH,
+    }
 }
 
 object SkinAssets {
@@ -296,8 +303,65 @@ private val Teal = "#14A3AD"
 private fun kind(k: Overlay.Kind) =
     org.maplibre.android.style.expressions.Expression.eq(org.maplibre.android.style.expressions.Expression.get("kind"), k.name)
 
+/** The bottom marker layer: the path goes below it, so numbers and "You" stay on top. */
+internal const val MARKER_BASE_LAYER = "kairos-destination-edge"
+internal const val PATH_SOURCE = "kairos-path"
+internal const val PATH_CASING_LAYER = "kairos-path-casing"
+internal const val PATH_LAYER = "kairos-path"
+
+/** One straight [LineString] through [path] ((lat, lon) pairs) in the given order; nothing for fewer than 2 points. */
+internal fun pathCollection(path: List<Pair<Double, Double>>): FeatureCollection =
+    if (path.size < 2) {
+        FeatureCollection.fromFeatures(emptyList())
+    } else {
+        FeatureCollection.fromFeature(Feature.fromGeometry(LineString.fromLngLats(path.map { Point.fromLngLat(it.second, it.first) })))
+    }
+
+/**
+ * The errand path (DOM-MAP v1.1.0 §4, "the multi-stop route line"; ADR-0012 point 3): straight
+ * segments in the planned order. A fixed brand colour with an Ink casing, like the markers, so
+ * it reads on every skin (UX-BRIEF §1.3 rule 5); dashed, because it is a straight line and not
+ * a road. Its own GeoJSON source, so it never uses the skin's `boundary` source-layer (Law 12).
+ */
+internal fun drawPath(style: Style, path: List<Pair<Double, Double>>) {
+    val collection = pathCollection(path)
+    val existing = style.getSourceAs<GeoJsonSource>(PATH_SOURCE)
+    if (existing != null) {
+        existing.setGeoJson(collection)
+        return
+    }
+    style.addSource(GeoJsonSource(PATH_SOURCE, collection))
+    val casing = LineLayer(PATH_CASING_LAYER, PATH_SOURCE).withProperties(
+        PropertyFactory.lineColor(Ink),
+        PropertyFactory.lineWidth(7f),
+        PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+        PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+    )
+    val line = LineLayer(PATH_LAYER, PATH_SOURCE).withProperties(
+        PropertyFactory.lineColor(Amber),
+        PropertyFactory.lineWidth(4f),
+        PropertyFactory.lineDasharray(arrayOf(2f, 1.5f)),
+        PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+    )
+    if (style.getLayer(MARKER_BASE_LAYER) != null) {
+        style.addLayerBelow(casing, MARKER_BASE_LAYER)
+        style.addLayerBelow(line, MARKER_BASE_LAYER)
+    } else {
+        style.addLayer(casing)
+        style.addLayer(line)
+    }
+}
+
+/** [drawOverlays] for the instrumented tests. */
+internal fun drawOverlaysForTest(style: Style, overlays: List<Overlay>) = drawOverlays(style, overlays)
+
+/**
+ * Markers, and the errand path from the [Overlay.Kind.PATH] points in list order. Redrawing
+ * never moves the camera: only the user, locate-me and a trip's follow do (EVD-077).
+ */
 private fun drawOverlays(style: Style, overlays: List<Overlay>) {
-    val features = overlays.map { o ->
+    drawPath(style, overlays.filter { it.kind == Overlay.Kind.PATH }.map { it.lat to it.lon })
+    val features = overlays.filter { it.kind != Overlay.Kind.PATH }.map { o ->
         Feature.fromGeometry(Point.fromLngLat(o.lon, o.lat)).also {
             it.addStringProperty("kind", o.kind.name)
             it.addStringProperty("label", o.label)
@@ -314,7 +378,7 @@ private fun drawOverlays(style: Style, overlays: List<Overlay>) {
     // "You": a filled teal dot. Destination: an open amber ring around a dot. Both are labelled,
     // so shape and label, not colour alone, tell them apart (STD-ACCESSIBILITY rule 3).
     style.addLayer(
-        CircleLayer("kairos-destination-edge", OVERLAY_SOURCE).withProperties(
+        CircleLayer(MARKER_BASE_LAYER, OVERLAY_SOURCE).withProperties(
             PropertyFactory.circleRadius(14f),
             PropertyFactory.circleOpacity(0f),
             PropertyFactory.circleStrokeColor(Ink),
