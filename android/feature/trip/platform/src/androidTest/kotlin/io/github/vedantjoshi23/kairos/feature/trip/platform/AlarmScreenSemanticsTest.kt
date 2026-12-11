@@ -1,7 +1,10 @@
 package io.github.vedantjoshi23.kairos.feature.trip.platform
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -132,6 +135,31 @@ class AlarmScreenSemanticsTest {
         rule.onNodeWithContentDescription("Snooze arrival alarm at A for 2 minutes").performScrollTo().performClick()
         assertEquals(listOf<String?>("B-alarm"), dismissed)
         assertEquals(listOf<String?>("A-alarm"), snoozed)
+    }
+
+    /** QA: Snooze was below the fold on a short screen. On a landscape-short window both stay pinned and in view. */
+    @Test
+    fun onAShortLandscapeWindowDismissAndSnoozeStayInView() {
+        val shown = AlarmShown(AlertKind.ARRIVAL, "A-alarm", null, null, null, null)
+        rule.setContent {
+            Scaled(1.3f) {
+                Box(Modifier.size(width = 320.dp, height = 300.dp)) {
+                    AlarmScreen(
+                        shown = shown,
+                        cards = listOf(card("A", "x", "y", "z", note = "Ask at the counter")),
+                        legacyDetail = legacyDetail(shown, null),
+                        showDetailsOnLockScreen = true,
+                        locked = false,
+                        unlocked = true,
+                        tapGuardOff = true,
+                        soundFailed = false,
+                        actions = actions,
+                    )
+                }
+            }
+        }
+        rule.onNode(hasContentDescription("Dismiss arrival alarm") and hasAncestorTag(AlarmTags.ACTIONS)).assertIsDisplayed().assertHeightIsAtLeast(64.dp)
+        rule.onNode(hasContentDescription("Snooze arrival alarm for 2 minutes") and hasAncestorTag(AlarmTags.ACTIONS)).assertIsDisplayed().assertHeightIsAtLeast(72.dp)
     }
 
     @Test
