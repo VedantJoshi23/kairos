@@ -380,7 +380,7 @@ documents:
     title: "Kairos — Feature: Errand Trip (Multi-Stop, Per-Stop Alarms and Checklists)"
     path: knowledge/features/FEAT-ERRAND-TRIP.md
     status: Frozen
-    version: 0.2.0
+    version: 0.2.1
     milestone: M6
   - id: FEAT-ALARM-CUSTOMISATION
     title: "Kairos — Feature: Alarm Customisation (Name, Description, Sound, Vibration)"

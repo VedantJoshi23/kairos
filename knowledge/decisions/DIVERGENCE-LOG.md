@@ -72,7 +72,7 @@ rule 1).
 
 | ID | Spec § | Spec says | Code does | Found in | Status | Due | Resolved |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| DIV-010 | `FEAT-ERRAND-TRIP` §3 "Order and line", §7; `FEAT-ROUTE-PREVIEW` v1.2.0 §3; `ADR-0012` point 3 | The order on Rail is always the straight-line nearest neighbour (v0.2.0), and the only order label given is "Straight-line order (offline)". A mid-trip "Suggest order" is offered again (§7), with no rule for stops already done | Slice E5 follows the text: every mode, Rail included, labels the order "Straight-line order (offline)". The line on Rail uses FEAT-ROUTE-PREVIEW's "Rail: straight line (no rail routing)". Mid-trip, only stops not done are ordered; done stops keep the front, in their order. See Notes | `m8/slice-1` (E5) | open | 2027-01-15 |  |
+| DIV-010 | `FEAT-ERRAND-TRIP` §3 "Order and line", §7; `FEAT-ROUTE-PREVIEW` v1.2.0 §3; `ADR-0012` point 3 | The order on Rail is always the straight-line nearest neighbour (v0.2.0), and the only order label given is "Straight-line order (offline)". A mid-trip "Suggest order" is offered again (§7), with no rule for stops already done | Was: every mode labelled the order "Straight-line order (offline)", and the mid-trip handling of done stops was unstated. Now, per the owner-proxy ruling 2026-12-11: three order labels by cause (`StraightLineCause`: Rail "Straight-line order"; no network "(offline)"; gateway 429, 5xx, NoTrips or timeout "(road route unavailable)", wired for R1); done stops stay first, in place, dimmed with a check mark and read "Stop N, name, done"; only pending and arrived stops are ordered, from the fix, else the most recently done stop, else the first stop left. FEAT-ERRAND-TRIP v0.2.1 records it. See Notes | `m8/slice-1` (E5) | code-fixed | 2027-01-15 | 2026-12-11 |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -97,6 +97,15 @@ code follows their text and this row asks the owner proxy to decide:
   line.
 The ordering itself follows the specs as written: nearest neighbour only, with
 no improvement pass (ADR-0012 point 3; DOM-ROUTING Invariant 2).
+
+*Update 2026-12-11.* Owner-proxy ruling 2026-12-11: three order labels by cause; done stops stay first, in place.
+Code-fixed in d478c3f. The labels come from `StraightLineCause` (a
+table-driven test, `StraightLineOrderTest.theOrderLabelFollowsItsCause`, covers
+all three, including ROAD_UNAVAILABLE ahead of the gateway). The mid-trip rules
+are covered by `ErrandPathTest` (done stops in place, only pending and arrived
+stops permuted, the starting-point chain), and the done-stop TalkBack text by
+`SuggestOrderSemanticsTest`. FEAT-ERRAND-TRIP v0.2.1 adds the clarification
+note (KC-235).
 
 #### DIV-005
 

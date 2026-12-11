@@ -1,13 +1,13 @@
 ---
 id: FEAT-ERRAND-TRIP
 title: "Kairos — Feature: Errand Trip (Multi-Stop, Per-Stop Alarms and Checklists)"
-version: 0.2.0
+version: 0.2.1
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 milestone: M6
 category: Features
 priority: High
@@ -229,6 +229,22 @@ add no module dependency.
   - offline, throttled or failing, it uses the straight-line
     nearest-neighbour order, labelled "Straight-line order (offline)",
     with no ETA.
+- [ ] *(v0.2.1, clarified per DIV-010 ruling)* The straight-line order's
+  label follows its cause, and the visible and TalkBack text are the same:
+  - Rail: "Straight-line order";
+  - Walk, Cycle or Road with no network: "Straight-line order (offline)";
+  - Walk, Cycle or Road online, with the gateway throttled (429), failing
+    (5xx or NoTrips) or timed out: "Straight-line order (road route
+    unavailable)".
+
+  Legs stay straight-line distances, with no ETA.
+- [ ] *(v0.2.1, clarified per DIV-010 ruling)* "Suggest order" during a
+  trip reorders only pending and arrived stops. Removed stops aren't listed.
+  Done stops stay at the front, in their relative order, keep their numbers,
+  and are drawn dimmed with a check mark ("Stop 1, Grocer A, done"). The
+  order starts from the last held trip fix; with none, from the most
+  recently done stop; with neither, from the first remaining stop in the
+  current order.
 - [ ] The user can always reorder by drag or by "Move up" and "Move down"
   actions (the TalkBack-friendly path). A user order is never
   overwritten without a tap.
@@ -341,3 +357,5 @@ add no module dependency.
 - [ ] The owner's go-ahead for these slices (ADR-0001 rule 6).
 
 *Revision 0.2.0 (2026-12-10): the order per mode (Rail uses straight-line nearest neighbour), and mode changes raise the per-stop arrival defaults (EVD-062; ADR-0014; FEAT-COMMUTE-MODE). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).*
+
+*Revision 0.2.1 (2026-12-11, patch): clarified per DIV-010 ruling. Adds the three order labels by cause and the mid-trip handling of done stops for "Suggest order". No other change (EVD-078, KC-235).*

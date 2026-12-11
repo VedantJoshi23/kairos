@@ -115,8 +115,8 @@ New in build `3a98658` (slice E5; CI run 48789797369, all jobs green). Plan in a
 - [ ] E5.3 The sheet lists each leg ("A → B · 1.2 km") and the total, with no time estimate.
 - [ ] E5.4 Move a stop by hand: the label goes, and your order stays until you tap Suggest order again.
 - [ ] E5.5 With one stop, Suggest order is greyed out with "Add a second stop to get a suggested order."
-- [ ] E5.6 Start the trip. The line runs from "You" through the stops still to visit. "Done here" on a stop takes it off the line. Stops and checklists › Suggest order reorders the stops left; the alarms are unchanged.
-- [ ] E5.7 Rail mode: the same straight line, labelled "Rail: straight line (no rail routing)".
+- [ ] E5.6 Start the trip. The line runs from "You" through the stops still to visit. "Done here" on a stop takes it off the line, and in Stops and checklists it stays in its place, dimmed with a check mark. Suggest order there reorders only the stops left (done stops stay first); the alarms are unchanged.
+- [ ] E5.7 Rail mode: the same straight line, labelled "Rail: straight line (no rail routing)". Suggest order says "Straight-line order", without "(offline)".
 
 ## 8. Alarm reliability (the most important section, 30–45 min)
 
