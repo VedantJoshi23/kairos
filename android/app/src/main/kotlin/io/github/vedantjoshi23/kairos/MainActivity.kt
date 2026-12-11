@@ -254,7 +254,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
+        // Not setIntent: the launch intent stays the activity's own, so a recreation never re-asks.
         if (asksToConfirmEnd(intent)) confirmEndFromNotification = true
     }
 

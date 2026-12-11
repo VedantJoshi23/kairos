@@ -1,6 +1,7 @@
 package io.github.vedantjoshi23.kairos.feature.trip.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -89,7 +90,8 @@ class CommuteModeSemanticsTest {
 
     @Test
     fun chooserIsOneRowAtNormalFontAnd2x2AtLargeFont() {
-        show(fontScale = 1f) { CommuteModeChooser(onSelect = {}) }
+        // A typical phone's card width (the CI emulator's screen is only 320 dp, where one row would wrap "Cycle").
+        show(fontScale = 1f) { Box(Modifier.requiredWidth(400.dp)) { CommuteModeChooser(onSelect = {}) } }
         val tops = labels.map { rule.onNodeWithText(it).getUnclippedBoundsInRoot().top }
         assertEquals("one row", 1, tops.distinct().size)
     }

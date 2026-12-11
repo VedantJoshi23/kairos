@@ -151,8 +151,8 @@ internal fun ModeChips(selected: TravelMode?, onSelect: (TravelMode) -> Unit) {
 
 private val CHIP_GAP = 8.dp
 
-/** A chip's width besides its label: 6 dp padding each side, the 18 dp icon, the 4 dp gap and the 1 dp border. */
-private val CHIP_CHROME = 36.dp
+/** A chip's width besides its label: 6 dp padding each side, the 18 dp icon and the 4 dp gap. */
+private val CHIP_CHROME = 34.dp
 
 @Composable
 private fun ModeChip(mode: TravelMode, selected: Boolean, onClick: () -> Unit, modifier: Modifier, singleLine: Boolean) {
