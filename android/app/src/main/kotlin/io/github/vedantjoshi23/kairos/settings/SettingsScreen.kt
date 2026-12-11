@@ -48,6 +48,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
 import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmActivity
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripAlarmDefaults
+import io.github.vedantjoshi23.kairos.feature.trip.platform.TripLockScreen
 import io.github.vedantjoshi23.kairos.feature.trip.ui.DefaultToneDialog
 import io.github.vedantjoshi23.kairos.feature.trip.ui.DefaultVibrationDialog
 import io.github.vedantjoshi23.kairos.rememberAlarmToneServices
@@ -88,6 +89,8 @@ internal fun SettingsScreen(deps: SettingsDeps, onBack: () -> Unit, onNavigate: 
     val alarmDefaultsFlow = remember { TripAlarmDefaults.flow(context) }
     val alarmDefaults by alarmDefaultsFlow.collectAsState(initial = AlarmDefaults())
     var editTone by remember { mutableStateOf(false) }
+    val lockScreenFlow = remember { TripLockScreen.flow(context) }
+    val showStopDetails by lockScreenFlow.collectAsState(initial = true)
     var editVibration by remember { mutableStateOf(false) }
 
     SettingsScaffold(title = "Settings", onBack = onBack, snackbar = snackbar) {
@@ -157,6 +160,14 @@ internal fun SettingsScreen(deps: SettingsDeps, onBack: () -> Unit, onNavigate: 
             modifier = Modifier.clickable(onClickLabel = "Change the default vibration") { editVibration = true },
         )
         SettingRow(headline = "Snooze", supporting = "2 minutes", leading = KairosIcons.Snooze)
+        // FEAT-ERRAND-TRIP §3 "Lock-screen privacy", default on. Dismiss and Snooze work either way.
+        SwitchRow(
+            headline = "Show stop details on the lock screen",
+            supporting = "Notes and checklists on the alarm screen before you unlock. When off, it shows the stop and alarm only.",
+            checked = showStopDetails,
+            leading = KairosIcons.Policy,
+            onChange = { on -> scope.launch { TripLockScreen.set(context, on) } },
+        )
 
         // 4. Privacy
         SectionHeader("Privacy")

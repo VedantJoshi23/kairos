@@ -99,6 +99,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.platform.ErrandIntents
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripAlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripCommuteMode
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
+import io.github.vedantjoshi23.kairos.feature.trip.platform.TripSummaries
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmContext
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmTripSheet
 import io.github.vedantjoshi23.kairos.feature.trip.ui.CommuteModeChooser
@@ -107,6 +108,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.ui.PlanContext
 import io.github.vedantjoshi23.kairos.feature.trip.ui.PlanSlotCard
 import io.github.vedantjoshi23.kairos.feature.trip.ui.TravelModeButton
 import io.github.vedantjoshi23.kairos.feature.trip.ui.TripModeSection
+import io.github.vedantjoshi23.kairos.feature.trip.ui.TripSummaryCard
 import io.github.vedantjoshi23.kairos.settings.CrashReportSheetContent
 import io.github.vedantjoshi23.kairos.settings.SettingsDeps
 import io.github.vedantjoshi23.kairos.settings.SettingsRoutes
@@ -302,6 +304,9 @@ class MainActivity : ComponentActivity() {
         val tripActive by TripService.active.collectAsState()
         val trip by TripService.status.collectAsState()
         val simulating by simulator.active.collectAsState()
+        // FEAT-ERRAND-TRIP §3: the end-of-trip summary, shown until the user closes it (Law 3: it starts nothing).
+        val endSummaryFlow = remember { TripSummaries.flow(applicationContext) }
+        val endSummary by endSummaryFlow.collectAsState(initial = null)
         val welcomeSeen by settings.welcomeSeen.collectAsState(initial = true)
         val pinHintDone by settings.pinHintDone.collectAsState(initial = true)
         val alarmTones = rememberAlarmToneServices()
@@ -428,6 +433,7 @@ class MainActivity : ComponentActivity() {
             tripActive -> "trip"
             destination != null -> "pin"
             errand.plan.isNotEmpty() -> "plan"
+            endSummary != null -> "summary"
             !welcomeSeen -> "welcome"
             !pinHintDone -> "hint"
             else -> null
@@ -536,6 +542,11 @@ class MainActivity : ComponentActivity() {
                             }
                             "plan" -> ChromeSurface(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
                                 PlanSlotCard(count = errand.plan.size, onOpen = { errand.sheet = ErrandSheet.Plan }, onDiscard = { errand.clear() })
+                            }
+                            "summary" -> endSummary?.let { summary ->
+                                ChromeSurface(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+                                    TripSummaryCard(summary, onClose = { scope.launch { TripSummaries.close(applicationContext) } })
+                                }
                             }
                             "welcome" -> WelcomeCard { scope.launch { settings.setWelcomeSeen() } }
                             "hint" -> PinHintCard { scope.launch { settings.setPinHintDone() } }
