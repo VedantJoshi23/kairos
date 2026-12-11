@@ -29,6 +29,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.TonePolicy
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ToneRef
 import io.github.vedantjoshi23.kairos.feature.trip.domain.VibrationPatternId
 import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmActivity
+import io.github.vedantjoshi23.kairos.feature.trip.platform.AppForeground
 import io.github.vedantjoshi23.kairos.feature.trip.platform.R
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -416,9 +417,24 @@ class PhoneAlertAdapter(
             )
         }
         NotificationManagerCompat.from(context).notifySafely(notificationId(alert)) { builder.build() }
+        if (fullScreen) openOverTheApp(open)
+    }
+
+    /**
+     * With Kairos itself in front (screen on, unlocked), Android shows the full-screen intent
+     * only as a heads-up, so the alarm screen is opened directly: a visible app may start its
+     * own activity. Locked or screen-off phones keep the full-screen intent path unchanged.
+     * A failure here leaves the notification and the ring as they are (Law 1).
+     */
+    private fun openOverTheApp(open: Intent) {
+        runCatching {
+            if (AppForeground.isInFront(context)) context.startActivity(open)
+        }.onFailure { android.util.Log.w(TAG, "could not open the alarm screen over the app: ${it::class.java.simpleName}") }
     }
 
     companion object {
+        private const val TAG = "KairosTrip"
+
         fun notificationId(alert: Alert): Int = (alert.kind.name + (alert.alarmId?.value ?: "")).hashCode()
     }
 }

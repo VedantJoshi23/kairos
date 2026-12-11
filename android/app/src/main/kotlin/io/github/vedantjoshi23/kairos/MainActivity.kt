@@ -95,6 +95,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightInput
 import io.github.vedantjoshi23.kairos.feature.trip.domain.RadiusPolicy
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmActivity
+import io.github.vedantjoshi23.kairos.feature.trip.platform.AppForeground
 import io.github.vedantjoshi23.kairos.feature.trip.platform.ErrandIntents
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripAlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripCommuteMode
@@ -238,6 +239,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    // The alert adapter opens the alarm screen itself while the app is in front (AppForeground).
+    override fun onResume() {
+        super.onResume()
+        AppForeground.onResume()
+    }
+
+    override fun onPause() {
+        AppForeground.onPause()
+        super.onPause()
     }
 
     /** Error boundary: a bad style or asset shows an error state, never a crash. */
