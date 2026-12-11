@@ -3856,6 +3856,86 @@ claims:
 
 ---
 
+## EVD-074
+
+```yaml
+id: EVD-074
+type: repository
+source: Slice E4 on m8/slice-1, commits b23099a, 8e68f9f, 96e52db, d54ce7c and 0239328; CI run 48739738862 on 0239328 (every job green: specs, lint and boundaries, JVM tests and Kover, Android build with Lint and the denylist, emulator, secret scan). Run 48733558015 on d54ce7c failed in the emulator job on two test faults (a missing import, and ticks on items below the fold), fixed in 0239328
+received: 2026-12-11
+summary: >
+  Slice E4 ships the errand alarm screen, the lock-screen checklist and the
+  end-of-trip summary (FEAT-ERRAND-TRIP §3). The alarm screen shows one card per
+  ringing alarm, newest first (TripSession.ringing; Invariant 15): each card
+  has the stop name, the alarm's name and description, "Within 300 m of B",
+  the note (3 lines, expandable) and the checklist. The content scrolls; the
+  action area is pinned at the bottom and first in focus order (traversalIndex),
+  holding the newest card's Dismiss (64 dp) and Snooze (72 dp); older cards
+  carry their own Dismiss and Snooze above their checklist. One ringing alarm
+  keeps the slice-1 layout, with its checklist added. Dismissing one alarm
+  keeps the screen and the ring for the others; the screen closes with the
+  last. An alarm that joins while others ring gets a fresh vibration burst,
+  and the headline is a polite live region announcing "2 alarms ringing.
+  Arriving at B. 1 item: z". Items are checkboxes ("x, not got") ticked
+  through the service's tick action, over the keyguard too. Settings › Alarms
+  has "Show stop details on the lock screen" (default on, CE DataStore); the
+  service carries it in memory to the alarm screen, which reads no storage.
+  Off and locked, a card shows the stop, the alarm and its radius line, plus
+  "Unlock to see 2 items"; the description, note and items are hidden;
+  Dismiss and Snooze work either way. The arrival notification is titled
+  "<alarm name> · <stop name>" with "Within 300 m of <stop>" (or the
+  description), and its public version shows the title and radius line only.
+  The R25 alert names an errand's armed stops from the TripBootRecord labels
+  only: "2 stops still armed: Grocer A, Pharmacy." (and "and N more" past five);
+  the alarm screen gets the same line from the intent. When a trip ends, its
+  summary (each live stop's state and unticked items) is written to CE storage
+  off the service's scope and shown as a "Trip ended" card on the map until
+  the user closes it; a one-stop trip without items writes none. Neither
+  writing nor closing it starts or keeps anything running (Law 3). No alarm
+  logic changed: firing, snooze and the end of the trip are as before. Tests:
+  AlarmScreenTest (JVM: cards newest first, snooze re-ring order, detail lines,
+  announcement, unlock hint, lock-screen rule, R25 text, summary);
+  AlarmScreenSemanticsTest (Compose, CI emulator: two cards with their own
+  buttons, checkboxes, ticks, 2x font with 30 items and pinned 64/72 dp
+  buttons, 48 dp items, focus order, hidden details, R25 screen before
+  unlock, the no-trip preview); DirectBootTest (R25 labels with no CE access);
+  ErrandAlarmScreenTest (the real service with the debug simulator: two stops
+  150 m apart ring as two cards, a tick from the alarm screen reaches the trip,
+  dismissing one keeps the other ringing, the notification names alarm and
+  stop, the summary lists y and z and closes; over the keyguard, items tick
+  without unlocking, and with the setting off "Unlock to see 2 items" shows
+  and Dismiss ends the trip). Trip-domain branch coverage is 95.2% (gate 90%).
+pipeline: repository
+processed: true
+claims:
+  - id: KC-229
+    statement: >
+      E4's done-when is met in CI: two close stops ring as two cards on one
+      screen and keep ringing until each is dismissed (Invariant 15), items
+      tick from the alarm screen, including over the keyguard, as TalkBack
+      checkboxes, the lock-screen details setting hides the stop's details
+      over the keyguard while Dismiss and Snooze still work, the R25 alert
+      before unlock lists only the TripBootRecord stop labels, and the
+      end-of-trip summary lists unticked items and keeps nothing alive (Law 3).
+      Law 14 holds at 2x font: Dismiss and Snooze stay pinned at 64 and 72 dp
+      over a 30-item list, with 48 dp items. Every job is green.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-074]
+    investigation: hidden-business-rules
+    notes: >
+      Confidence is 85: covered by emulator and JVM tests only. The device check
+      on the owner's phone (two close stops ringing together, a checklist card
+      on the lock screen) is pending: the phone was away and the Mac emulator
+      was in use by QA, so no adb was run; the coordinator does the phone check.
+      The manual Law 14 pass (TalkBack, a PIN keyguard, 200% font on the device)
+      stays queued. Not built here: "Done here" on the alarm screen (the stop
+      list has it), and changing a stop's alarms during a trip (editAlarms).
+      The summary is shown on the map's bottom slot only, not in a notification.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |
