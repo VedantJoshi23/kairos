@@ -3936,6 +3936,183 @@ claims:
 
 ---
 
+## EVD-075
+
+```yaml
+id: EVD-075
+type: repository
+source: >-
+  Follow-up fixes from the owner's device test and a QA run on the emulator,
+  on m8/slice-1, commits 2caafa4, 1f8baeb, 92276ff, 9a468e8, 744edfc, 54de1d1
+  and a9cba0d, with the test fixes cec7a87 and 89650ac; CI run 48748878733 on
+  89650ac (every job green: specs, lint and boundaries, JVM tests and Kover,
+  Android build with Lint and the denylist, emulator, secret scan), and run
+  48750971957 on c5b2944 with the QA fixes of EVD-076 on top. Run 48745006093
+  on 92276ff hit the KSP plugin-resolution flake; run 48745523325 on a9cba0d
+  failed in the emulator job on three faults fixed in cec7a87 and 89650ac: two
+  alarms raised on one fix started AlarmActivity twice, stacking two screens
+  (now one start per 2 s), setIntent on CONFIRM_END made ActivityScenario lose
+  MainActivity (removed), and the one-row chip test assumed more than the CI
+  screen's 320 dp
+received: 2026-12-11
+summary: >
+  Four fixes. (1) The debug movement simulator (KC-176; inert in release) now
+  drives through every remaining stop of the trip (live, not done) in the
+  planned order, not only to the next stop: it waits at each stop at least
+  5 s, then for as long as one of that stop's alarms rings, and once that
+  alarm is dismissed drives on to the next; it stays at the last. The route
+  logic is SimulatedRoute in feature/location/domain (JVM-tested), and every
+  collector of the fixes shares one journey. The 30/100/300 km/h chips and
+  Stop are unchanged. (2) When an alert rings while Kairos's map activity is
+  resumed on an interactive, unlocked screen, Android shows the full-screen
+  intent only as a heads-up; the phone alert adapter now also starts
+  AlarmActivity itself after posting the same notification (a visible app may
+  start its own activity), once for alerts raised within 2 s of each other,
+  since the one screen lists every ringing alarm. MainActivity reports
+  onResume and onPause to AppForeground; a failure to start is logged and leaves the notification and
+  the ring as they are (Law 1). Locked and screen-off phones keep the
+  full-screen intent path unchanged. (3) "End trip" in the trip notification
+  no longer ends the trip from the shade while any stop has an armed or
+  ringing alarm (TripSession.endNeedsConfirmation): it opens MainActivity
+  (action CONFIRM_END, reordered to the front, so a ringing alarm screen is
+  not closed) on the trip card's "End this trip?" dialog; with no active
+  alarm left it still sends ACTION_END. This supersedes UX-BRIEF UX-16's
+  "an End trip action that ends the trip" at the owner's request; no Frozen
+  spec defines the action, so no divergence is logged. (4) QA polish: the
+  mode chips measure their widest label and go 2 x 2 when one row would wrap
+  it ("Cycl/e"), as well as at 1.5x font, with single-line labels in one row
+  and 48 dp targets kept; the skin picker keeps staying open after a pick
+  (UX-BRIEF §3.3) and gains a visible 48 dp "Done" beside Close; a dropped
+  pin (and a pin added as a stop) asks the camera to reveal it, which eases
+  it, at the same zoom and through the existing camera padding, into the
+  space above the bottom slot only while it is hidden, following the slot's
+  height for 1.5 s and jumping under reduced motion; the alarm editor lists
+  "Phone alarm sound" right after Default, and the editor and the default
+  sound and vibration dialogs fade the list's edge while more lies beyond.
+  No alarm logic changed. Tests: SimulatedRouteTest (JVM: straight line at
+  the speed, dwell, hold while ringing and drive on after dismissal, every
+  stop in order, a stop at the start, one stop, shared journey, clock
+  going backwards); ErrandTripTest.endTripAsksFirstWhileAnyStopHasAnActiveAlarm
+  (JVM); ForegroundAlarmTest (CI emulator: with the full-screen intent denied
+  and MainActivity resumed, an arrival brings AlarmActivity to the front);
+  TripNotificationEndTest (CI emulator: the notification's End trip is an
+  activity intent, opens "End this trip?", Keep trip keeps both alarms armed,
+  End trip ends the trip); ErrandAlarmScreenTest now relies on the adapter
+  opening exactly one alarm screen for two alarms; CommuteModeSemanticsTest
+  (a 240 dp chooser goes 2 x 2 with every label on one line).
+pipeline: repository
+processed: true
+claims:
+  - id: KC-230
+    statement: >
+      The follow-up fixes are met in CI: the debug simulator follows every
+      remaining stop in order and drives on after each stop's alarm is
+      dismissed (JVM-tested route logic); an alert raised with Kairos in front
+      brings AlarmActivity to the front without the full-screen intent, while
+      the locked and screen-off paths and every existing safety test are
+      unchanged and green (Law 1); the trip notification's End trip asks for
+      confirmation while an alarm is armed or ringing; and the QA polish items
+      (mode chip layout, skin picker Done, pin revealed above the bottom slot,
+      alarm editor scroll hint) are in. Every job is green.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-075]
+    investigation: hidden-business-rules
+    notes: >
+      Confidence is 85: covered by emulator and JVM tests only. No device was
+      used: the Mac emulator was in use by QA and the phone is the owner's, so
+      no adb was run; the coordinator does the device check (the simulator
+      through stops A, B and C, the alarm screen over the open app, End trip
+      from the shade, the four QA items). The pin reveal, the skin picker Done
+      and the editor's scroll hint have no automated test. The no-active-alarm
+      branch of the notification's End trip is reachable only in principle
+      (a trip ends when its last alarm is dismissed), so it is covered by the
+      JVM rule only.
+```
+
+---
+
+## EVD-076
+
+```yaml
+id: EVD-076
+type: repository
+source: >-
+  QA report on the Mac emulator (build 3943dbc, slice E3; Android 17, API 37)
+  and its fixes on m8/slice-1, commits 28828d4 (F1), ce1bf2d (vibration),
+  d0e828a (F2), 8526449 (F3), b7f4850 (F4), 8490e9d (F5), ae91667, b36845c
+  abc0a8c and c5b2944; CI run 48750971957 on c5b2944 (every job green: specs,
+  lint and boundaries, JVM tests and Kover, Android build with Lint and the
+  denylist, emulator, secret scan). Run 48749556738 on abc0a8c failed to
+  compile (CardAlarms internal in a public composable), fixed in c5b2944
+received: 2026-12-11
+summary: >
+  QA found a Law 1 crash and smaller faults; each is fixed and, where it can
+  be, tested. F1 (high): "Open Kairos to resume" after a process kill crashed
+  with ForegroundServiceDidNotStartInTimeException and lost the trip:
+  TripService.resume() launched a coroutine and returned, onStartCommand then
+  saw no session and stopped the service before startForeground, and the
+  empty-resume paths stopped without it too. The service now promotes itself
+  synchronously (a "Resuming trip…" placeholder) for START, START_PLAN and
+  RESUME before any async work, never stops while a resume restores, and a
+  resume with nothing armed cancels the watchdog, disarms the boot record and
+  clears the interrupted alert before leaving the foreground. A failed
+  restore stays loud (Law 1). A new trip's begin() resets the watchdog and
+  supersedes an old interrupted alert, so the stale watchdog that rang a
+  false "Trip alarm interrupted" during a healthy trip cannot recur; an abrupt
+  onDestroy no longer leaves the status claiming a running trip; End trip from
+  the app uses startService. Vibration (Law 14): the ring's vibration played
+  with usage UNKNOWN; it now uses VibrationAttributes USAGE_ALARM (API 33+)
+  or the alarm AudioAttributes. F2: an errand alarm's detail lines named the
+  trip's next stop; they now come from the ringing alarm's own card (an errand
+  alarm without one names no stop). F3: the crash sheet came back on every
+  return from Settings; its state belongs to the activity and survives
+  recreation, a deleted report closes it, and it opens fully expanded so
+  Dismiss needs no drag. F4: Settings' status-bar icons follow the app theme.
+  F5: the bottom slot is capped (screen less about 300 dp, at most half the
+  screen in landscape) and scrolls, so it and the rail clear the top row.
+  Also: the trip card shows a snoozed alarm ("Snoozed · rings again soon")
+  rather than "All alarms have rung", and "Rings near the stop (about X m)"
+  while an armed alarm was armed inside its radius (R4, R17); the distance
+  dialog keeps above the keyboard and its IME Done confirms. Snooze below the
+  fold was seen before E4's pinned bar; a test now holds Dismiss and Snooze
+  pinned and displayed on a short window. No alarm logic changed. Tests:
+  ResumeAfterKillTest (CI emulator: the service stopped without ending its
+  trip, as a kill leaves trip.db and the boot record; MainActivity with
+  EXTRA_RESUME restores the trip in the foreground and is still running past
+  the startForeground deadline; a resume with nothing stored stops, leaves no
+  watchdog and disarms the record); AlarmRingTest (the vibration's usage is
+  ALARM in dumpsys vibrator_manager); AlarmDetailTest (F2); CrashSheetTest
+  (F3); AlarmScreenSemanticsTest (short window); TripCardTextTest (JVM).
+pipeline: repository
+processed: true
+claims:
+  - id: KC-231
+    statement: >
+      The QA findings are fixed in CI: resuming an interrupted trip no longer
+      crashes or loses the trip, an empty resume leaves no watchdog or armed
+      boot record, and a new trip resets the watchdog (Law 1); the alarm
+      vibration plays as an alarm (Law 14); the alarm screen's detail names
+      the ringing stop; the crash sheet stays dismissed; Settings' bar icons
+      are legible; the landscape slot no longer covers the top row; the trip
+      card words snoozed and "Arm anyway" alarms; the distance dialog's Done
+      is reachable. Every job is green.
+    status: fact
+    confidence: 80
+    evidence_ids: [EVD-076]
+    investigation: hidden-business-rules
+    notes: >
+      Confidence is 80: emulator and JVM tests only, and the instrumented
+      "kill" is the service stopped without ending its trip, not a real
+      process kill (an instrumented app cannot kill its own process). QA should
+      repeat the kill-and-resume scenario, the vibration in silent mode and DND,
+      and the landscape layout on the Mac emulator; no adb was run here. F4,
+      F5 and the distance dialog have no automated test. Not a DIV: no Frozen
+      spec defined the faulty behaviour.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |
