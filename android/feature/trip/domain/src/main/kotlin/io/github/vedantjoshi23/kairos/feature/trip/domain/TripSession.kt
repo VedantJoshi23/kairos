@@ -575,6 +575,17 @@ class TripSession private constructor(
     /** Whether "Done here" or "Remove" needs a confirmation: the stop still has an active alarm. */
     fun needsConfirmation(stopId: StopId): Boolean = liveStop(stopId)?.hasActiveAlarm == true
 
+    /**
+     * What "Remove" or "Done here" on [stopId] asks first (FEAT-ERRAND-TRIP §3): nothing
+     * without an active alarm; otherwise a confirmation, or [StopPrompt.END_TRIP] when it is
+     * the last live stop with an active alarm, because acting on it ends the trip (R2).
+     */
+    fun promptFor(stopId: StopId): StopPrompt = when {
+        !needsConfirmation(stopId) -> StopPrompt.NONE
+        byId.values.count { it.isLive && it.hasActiveAlarm } == 1 -> StopPrompt.END_TRIP
+        else -> StopPrompt.CONFIRM
+    }
+
     /** An arrival alert carrying the alarm's resolved content and its stop (FEAT-ALARM-CUSTOMISATION §4). */
     private fun arrivalAlert(stop: Stop, alarm: Alarm): Alert =
         Alert(AlertKind.ARRIVAL, tripId, alarm.id).withRing(AlarmRing.of(alarm, stop.name)).atStop(stop.id)
