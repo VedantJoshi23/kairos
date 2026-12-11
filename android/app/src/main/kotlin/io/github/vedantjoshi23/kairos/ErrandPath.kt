@@ -23,9 +23,9 @@ import io.github.vedantjoshi23.kairos.feature.trip.ui.StopDraft
 /** The plan's stops in the planned order. */
 fun planPathStops(plan: List<StopDraft>): List<PathStop> = plan.mapIndexed { i, s -> PathStop(s.id, s.displayName(i + 1), LatLng(s.lat, s.lon)) }
 
-/** A running errand's stops still to visit, in order: a stop marked done leaves the path. */
+/** A running errand's stops still to visit (pending or arrived), in order: a stop marked done leaves the path. */
 fun tripPathStops(t: TripService.Companion.Status): List<PathStop> =
-    t.stops.filter { it.state != StopState.DONE }.map { PathStop(it.id, it.name, LatLng(it.lat, it.lon)) }
+    t.stops.filter { it.state == StopState.PENDING || it.state == StopState.ARRIVED }.map { PathStop(it.id, it.name, LatLng(it.lat, it.lon)) }
 
 /** The routing profile for the trip's mode (FEAT-COMMUTE-MODE; DOM-ROUTING v1.2.0): the mapping lives in app/. */
 fun TravelMode.routeMode(): RouteMode = when (this) {
@@ -65,14 +65,23 @@ suspend fun suggestPlanOrder(state: ErrandUiState, routing: RoutingApi, me: LatL
 }
 
 /**
- * "Suggest order" during a trip: the stops still to visit are ordered from the held fix (or the
- * first of them); done stops keep the front, in their order. The result goes to the trip only
- * as a reorder (DOM-ROUTING Invariant 1), never into alarm evaluation (Law 2).
+ * Where a mid-trip order starts (DIV-010 owner-proxy ruling, 2026-12-11): the last held trip
+ * fix; with none, the most recently done stop; with neither, null, so the first remaining stop
+ * in the current order starts.
+ */
+fun tripOrderOrigin(t: TripService.Companion.Status, me: LatLng?): LatLng? =
+    me ?: t.stops.filter { it.state == StopState.DONE }.maxByOrNull { it.doneAtElapsedMs ?: Long.MIN_VALUE }?.let { LatLng(it.lat, it.lon) }
+
+/**
+ * "Suggest order" during a trip (DIV-010 ruling): only pending and arrived stops are reordered,
+ * from [tripOrderOrigin]; done stops stay at the front in their relative order; removed stops
+ * aren't listed. The result goes to the trip only as a reorder (DOM-ROUTING Invariant 1),
+ * never into alarm evaluation (Law 2).
  */
 suspend fun suggestTripOrder(t: TripService.Companion.Status, routing: RoutingApi, me: LatLng?): Pair<List<String>, AppliedOrder>? {
     val open = tripPathStops(t)
     if (open.size < 2) return null
-    val s = routing.suggestOrder(me, open.map { it.position }, t.mode.routeMode())
+    val s = routing.suggestOrder(tripOrderOrigin(t, me), open.map { it.position }, t.mode.routeMode())
     val ordered = s.order.map { open[it].id }
     val done = t.stops.filter { it.state == StopState.DONE }.map { it.id }
     return (done + ordered) to AppliedOrder(ordered, s.label)

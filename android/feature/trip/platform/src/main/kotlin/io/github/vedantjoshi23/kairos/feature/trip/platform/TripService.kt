@@ -431,6 +431,7 @@ class TripService : LifecycleService() {
                 armedRadiiM = st.alarms.filter { it.state == AlarmState.ARMED }.map { it.radiusM },
                 alarmCount = st.alarms.size,
                 prompt = s.promptFor(st.id),
+                doneAtElapsedMs = st.doneAtElapsedMs,
             )
         },
     )
@@ -600,6 +601,8 @@ class TripService : LifecycleService() {
             val armedRadiiM: List<Double>,
             val alarmCount: Int,
             val prompt: StopPrompt,
+            /** When "Done here" was applied (monotonic); the most recent one starts a mid-trip Suggest order with no fix (DIV-010 ruling). */
+            val doneAtElapsedMs: Long? = null,
         ) {
             override fun toString(): String = "StopStatus(id=$id, state=$state, items=${items.size})"
         }

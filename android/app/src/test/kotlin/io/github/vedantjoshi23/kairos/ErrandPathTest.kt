@@ -74,10 +74,53 @@ class ErrandPathTest {
         val (ids, applied) = suggestTripOrder(t, routing, at(0.0))!!
         assertEquals(listOf("B", "C", "D", "A"), ids)
         assertEquals(listOf("C", "D", "A"), applied.ids)
-        // With no fix, the first stop still to visit starts.
-        assertEquals(listOf("B", "A", "D", "C"), suggestTripOrder(t, routing, null)!!.first)
+        assertEquals("Straight-line order (offline)", applied.label)
         // One stop left to visit: nothing to suggest.
         assertNull(suggestTripOrder(trip(stop("A", 3.0, StopState.DONE), stop("B", 1.0, StopState.PENDING)), routing, null))
+    }
+
+    @Test fun doneStopsKeepTheFrontInTheirOrderAndOnlyPendingAndArrivedStopsMove() = runBlocking {
+        // DIV-010 ruling: done stops stay first, in their relative order, so they keep their numbers.
+        val t = trip(
+            stop("P", 5.0, StopState.DONE, doneAt = 9),
+            stop("Q", 4.0, StopState.DONE, doneAt = 2),
+            stop("A", 3.0, StopState.PENDING),
+            stop("C", 1.0, StopState.ARRIVED),
+            stop("D", 2.0, StopState.PENDING),
+        )
+        for (me in listOf(at(0.0), at(2.4), null)) {
+            val ids = suggestTripOrder(t, routing, me)!!.first
+            assertEquals(listOf("P", "Q"), ids.take(2), "done stops in place")
+            assertEquals(setOf("A", "C", "D"), ids.drop(2).toSet(), "only pending and arrived stops are permuted")
+            assertEquals(5, ids.size)
+        }
+        assertEquals(listOf("P", "Q", "C", "D", "A"), suggestTripOrder(t, routing, at(0.0))!!.first)
+    }
+
+    @Test fun aMidTripOrderStartsFromTheFixThenTheLastDoneStopThenTheFirstStopLeft() = runBlocking {
+        val open = arrayOf(stop("A", 3.0, StopState.PENDING), stop("C", 1.0, StopState.ARRIVED), stop("D", 2.0, StopState.PENDING))
+        // Done at 0.5 km long ago, and at 3.2 km most recently.
+        val t = trip(stop("Q", 0.5, StopState.DONE, doneAt = 1), stop("P", 3.2, StopState.DONE, doneAt = 7), *open)
+        // 1. The last held trip fix.
+        assertEquals(at(0.0), tripOrderOrigin(t, at(0.0)))
+        assertEquals(listOf("C", "D", "A"), suggestTripOrder(t, routing, at(0.0))!!.second.ids)
+        // 2. No fix: the most recently done stop (P, at 3.2 km), not the one listed first.
+        assertEquals(at(3.2), tripOrderOrigin(t, null))
+        assertEquals(listOf("A", "D", "C"), suggestTripOrder(t, routing, null)!!.second.ids)
+        // 3. Neither: the first remaining stop in the current order (A) starts.
+        val fresh = trip(*open)
+        assertNull(tripOrderOrigin(fresh, null))
+        assertEquals(listOf("A", "D", "C"), suggestTripOrder(fresh, routing, null)!!.first)
+        val freshC = trip(open[1], open[0], open[2])
+        assertEquals(listOf("C", "D", "A"), suggestTripOrder(freshC, routing, null)!!.first)
+    }
+
+    @Test fun railLabelsTheOrderWithoutOffline() = runBlocking {
+        val t = trip(stop("A", 3.0, StopState.PENDING), stop("C", 1.0, StopState.PENDING)).copy(mode = TravelMode.RAIL)
+        assertEquals("Straight-line order", suggestTripOrder(t, routing, at(0.0))!!.second.label)
+        val s = state(draft("A", 3.0), draft("B", 1.0))
+        suggestPlanOrder(s, routing, at(0.0), RouteMode.RAIL)
+        assertEquals("Straight-line order", s.orderLabel(s.plan.map { it.id }))
     }
 
     @Test fun thePathRunsFromYouThroughTheStopsStillToVisitInOrder() = runBlocking {
@@ -117,8 +160,8 @@ class ErrandPathTest {
         )
     }
 
-    private fun stop(id: String, km: Double, state: StopState) = at(km).let {
-        TripService.Companion.StopStatus(id, id, it.lat, it.lon, state, null, emptyList(), listOf(500.0), 1, StopPrompt.NONE)
+    private fun stop(id: String, km: Double, state: StopState, doneAt: Long? = null) = at(km).let {
+        TripService.Companion.StopStatus(id, id, it.lat, it.lon, state, null, emptyList(), listOf(500.0), 1, StopPrompt.NONE, doneAt)
     }
 
     private fun trip(vararg stops: TripService.Companion.StopStatus) = TripService.Companion.Status(

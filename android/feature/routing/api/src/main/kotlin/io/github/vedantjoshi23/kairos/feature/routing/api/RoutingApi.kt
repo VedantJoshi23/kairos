@@ -15,11 +15,27 @@ enum class RouteSource {
 }
 
 /**
- * A suggested order of visit. [order] lists indexes into the stops that were passed in, each
- * once. [label] is shown with it ("Straight-line order (offline)"). A suggestion carries no
- * ETA: it is never an alarm promise (Law 2; DOM-ROUTING Invariant 1).
+ * Why an order is the straight-line one (DIV-010 owner-proxy ruling, 2026-12-11). The label
+ * follows the cause; the visible text and the TalkBack text are the same.
  */
-data class OrderSuggestion(val order: List<Int>, val source: RouteSource, val label: String)
+enum class StraightLineCause(val label: String) {
+    /** Rail never asks a road router (ADR-0014). */
+    RAIL("Straight-line order"),
+
+    /** Walk, Cycle or Road with no network. */
+    OFFLINE("Straight-line order (offline)"),
+
+    /** Walk, Cycle or Road online, but the gateway throttled (429), failed (5xx, NoTrips) or timed out (slice R1). */
+    ROAD_UNAVAILABLE("Straight-line order (road route unavailable)"),
+}
+
+/**
+ * A suggested order of visit. [order] lists indexes into the stops that were passed in, each
+ * once. [label] is shown with it, and [cause] says why a straight-line order was given (null
+ * only for a road order, from slice R1). A suggestion carries no ETA: it is never an alarm
+ * promise (Law 2; DOM-ROUTING Invariant 1).
+ */
+data class OrderSuggestion(val order: List<Int>, val source: RouteSource, val label: String, val cause: StraightLineCause? = null)
 
 /** One leg of a [MultiRoute]: straight-line metres, and a duration only from a road route (none offline). */
 data class RouteLeg(val distanceM: Double, val durationS: Double?)

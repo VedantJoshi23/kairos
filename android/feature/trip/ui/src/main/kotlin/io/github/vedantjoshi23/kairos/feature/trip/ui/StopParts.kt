@@ -114,6 +114,20 @@ internal fun StopNumber(number: Int, modifier: Modifier = Modifier) {
     }
 }
 
+/** How a done stop is dimmed in the stop list (DIV-010 ruling). */
+internal const val DONE_ALPHA = 0.6f
+
+/** A done stop's mark in place of its number: a check in the same 32 dp circle. The row carries the TalkBack text. */
+@Composable
+internal fun DoneMark(modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(32.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(KairosIcons.CheckCircleFilled, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
+    }
+}
+
 /**
  * The sheet's sticky primary action (UX-BRIEF §3.5): full width, 56 dp, above the navigation
  * bar, with a divider on top. [description] is what TalkBack reads.

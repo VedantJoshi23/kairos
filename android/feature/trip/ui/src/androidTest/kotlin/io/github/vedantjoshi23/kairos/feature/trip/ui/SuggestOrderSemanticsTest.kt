@@ -157,10 +157,14 @@ class SuggestOrderSemanticsTest {
                 onSuggestOrder = { taps += Unit },
             )
         }
+        // A done stop keeps its number and reads as done (DIV-010 ruling); the others keep "Stop N".
+        rule.onNodeWithContentDescription("Stop 1, A, done").performScrollTo()
+        rule.onNodeWithContentDescription("Stop 2").performScrollTo()
         rule.onNodeWithText("Suggest order").performScrollTo().assertIsEnabled().assertHeightIsAtLeast(48.dp).performClick()
         rule.waitForIdle()
         assertEquals(1, taps.size)
         stops = stops.map { if (it.id == "B") it.copy(state = StopState.DONE) else it }
+        rule.onNodeWithContentDescription("Stop 2, B, done").performScrollTo()
         rule.onNodeWithText("Suggest order").performScrollTo().assertIsNotEnabled()
     }
 

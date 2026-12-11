@@ -8,6 +8,7 @@ import io.github.vedantjoshi23.kairos.feature.routing.api.RouteLeg
 import io.github.vedantjoshi23.kairos.feature.routing.api.RouteMode
 import io.github.vedantjoshi23.kairos.feature.routing.api.RouteSource
 import io.github.vedantjoshi23.kairos.feature.routing.api.RoutingApi
+import io.github.vedantjoshi23.kairos.feature.routing.api.StraightLineCause
 
 /**
  * The on-device order of visit (ADR-0012 point 3; DOM-ROUTING Invariant 2): nearest neighbour
@@ -37,6 +38,14 @@ object StraightLineOrder {
         if (last != null) out += last
         return out
     }
+
+    /** The straight-line suggestion for [cause], labelled by it (DIV-010 ruling). R1's fallback calls this with ROAD_UNAVAILABLE. */
+    fun suggestion(origin: LatLng?, stops: List<LatLng>, cause: StraightLineCause, fixedLast: Int? = null): OrderSuggestion =
+        OrderSuggestion(order(origin, stops, fixedLast), RouteSource.STRAIGHT_LINE, cause.label, cause)
+
+    /** The cause with no gateway answer: Rail always, otherwise no network (DIV-010 ruling). */
+    fun causeWithoutGateway(mode: RouteMode): StraightLineCause =
+        if (mode == RouteMode.RAIL) StraightLineCause.RAIL else StraightLineCause.OFFLINE
 }
 
 /** Straight segments through points in order, each with its straight-line distance and no ETA. */
@@ -55,15 +64,12 @@ object StraightLinePath {
  */
 class OfflineRouting : RoutingApi {
     override suspend fun suggestOrder(origin: LatLng?, stops: List<LatLng>, mode: RouteMode, fixedLast: Int?): OrderSuggestion =
-        OrderSuggestion(StraightLineOrder.order(origin, stops, fixedLast), RouteSource.STRAIGHT_LINE, ORDER_LABEL)
+        StraightLineOrder.suggestion(origin, stops, StraightLineOrder.causeWithoutGateway(mode), fixedLast)
 
     override suspend fun multiRoute(origin: LatLng?, orderedStops: List<LatLng>, mode: RouteMode): MultiRoute =
         StraightLinePath.route(origin, orderedStops, if (mode == RouteMode.RAIL) RAIL_LINE_LABEL else LINE_LABEL)
 
     companion object {
-        /** FEAT-ERRAND-TRIP §3 and FEAT-ROUTE-PREVIEW v1.1.0 §3, word for word. */
-        const val ORDER_LABEL = "Straight-line order (offline)"
-
         /** The line's label off the road router: straight segments, straight-line distances, no ETA (ADR-0012 point 3). */
         const val LINE_LABEL = "Straight line (offline)"
 

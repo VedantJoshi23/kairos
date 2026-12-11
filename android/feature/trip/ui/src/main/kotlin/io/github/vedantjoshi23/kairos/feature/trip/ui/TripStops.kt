@@ -30,8 +30,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -149,8 +151,11 @@ private fun TripStopCard(
 ) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StopNumber(index + 1)
+            // A done stop keeps its place and number, dimmed with a check mark (DIV-010 ruling).
+            val done = stop.state == StopState.DONE
+            val header = if (done) Modifier.alpha(DONE_ALPHA).clearAndSetSemantics { contentDescription = "Stop ${index + 1}, ${stop.name}, done" } else Modifier
+            Row(header, verticalAlignment = Alignment.CenterVertically) {
+                if (done) DoneMark() else StopNumber(index + 1)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(stop.name, style = MaterialTheme.typography.titleMedium)

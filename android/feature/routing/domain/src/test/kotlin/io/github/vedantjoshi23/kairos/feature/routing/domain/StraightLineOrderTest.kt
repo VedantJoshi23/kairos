@@ -4,6 +4,7 @@ import io.github.vedantjoshi23.kairos.core.kernel.Geo
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.routing.api.RouteMode
 import io.github.vedantjoshi23.kairos.feature.routing.api.RouteSource
+import io.github.vedantjoshi23.kairos.feature.routing.api.StraightLineCause
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
@@ -106,9 +107,35 @@ class StraightLineOrderTest {
             val s = routing.suggestOrder(km(2.9), stops, mode)
             assertEquals(listOf(1, 2, 0), s.order, "$mode")
             assertEquals(RouteSource.STRAIGHT_LINE, s.source)
-            assertEquals("Straight-line order (offline)", s.label)
+            val cause = if (mode == RouteMode.RAIL) StraightLineCause.RAIL else StraightLineCause.OFFLINE
+            assertEquals(cause, s.cause, "$mode")
+            assertEquals(cause.label, s.label, "$mode")
         }
         assertEquals(listOf(0, 2, 3, 1), routing.suggestOrder(km(-1.0), stops + km(2.0), RouteMode.WALK, fixedLast = 1).order)
+    }
+
+    @Test fun theOrderLabelFollowsItsCause() {
+        // DIV-010 owner-proxy ruling (2026-12-11): one label per cause, the same text for TalkBack.
+        val table = listOf(
+            StraightLineCause.RAIL to "Straight-line order",
+            StraightLineCause.OFFLINE to "Straight-line order (offline)",
+            StraightLineCause.ROAD_UNAVAILABLE to "Straight-line order (road route unavailable)",
+        )
+        assertEquals(StraightLineCause.entries.toSet(), table.map { it.first }.toSet(), "every cause has a row")
+        val stops = listOf(km(0.0), km(3.0), km(1.0))
+        for ((cause, label) in table) {
+            val s = StraightLineOrder.suggestion(km(2.9), stops, cause)
+            assertEquals(label, s.label, "$cause")
+            assertEquals(cause, s.cause)
+            assertEquals(RouteSource.STRAIGHT_LINE, s.source)
+            // The cause changes only the words, never the order.
+            assertEquals(listOf(1, 2, 0), s.order, "$cause")
+        }
+        // With no gateway: Rail is RAIL; Walk, Cycle and Road are OFFLINE. ROAD_UNAVAILABLE comes from R1's fallback.
+        assertEquals(
+            listOf(StraightLineCause.OFFLINE, StraightLineCause.OFFLINE, StraightLineCause.OFFLINE, StraightLineCause.RAIL),
+            listOf(RouteMode.WALK, RouteMode.CYCLE, RouteMode.DRIVE, RouteMode.RAIL).map { StraightLineOrder.causeWithoutGateway(it) },
+        )
     }
 
     @Test fun theLineRunsFromTheFixThroughTheStopsInOrderWithNoEta() = runBlocking {
