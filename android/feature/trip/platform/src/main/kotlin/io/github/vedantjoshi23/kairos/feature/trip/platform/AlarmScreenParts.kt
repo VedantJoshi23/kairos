@@ -32,18 +32,23 @@ internal fun rememberKeyguardLocked(): Boolean {
 }
 
 /**
- * The arrival text when the trip service has no ringing card to give (the design preview, or
- * an alert raised before the status caught up): "Within 10 km of <label>", as slice 1 had it.
+ * The arrival text when the screen has no card for the alarm: the ringing alarm's own card from
+ * the trip status if it has one, so the lines name the stop that rings, not the trip's next stop
+ * (QA F2). Otherwise a one-stop trip reads "Within 10 km of <label>", as slice 1 had it, and an
+ * errand, whose next stop may not be the one ringing, names no stop.
  */
 internal fun legacyDetail(shown: AlarmShown, status: TripService.Companion.Status?): String {
     val body = AlertText.body(shown.kind)
+    val own = status?.ringing?.firstOrNull { it.alarmId.value == shown.alarmId }
     val ringing = status?.let { st ->
         shown.radiusM ?: st.allRadiiM.toMutableList().apply { st.armedRadiiM.forEach { remove(it) } }.minOrNull()
     }
     return when {
         // R25 before unlock: the stop labels came in the intent (FEAT-ERRAND-TRIP §3).
         shown.kind == AlertKind.TRIP_INTERRUPTED -> listOfNotNull(shown.description, body).joinToString("\n")
-        shown.kind != AlertKind.ARRIVAL || status == null || ringing == null -> body
+        shown.kind != AlertKind.ARRIVAL || status == null -> body
+        own != null -> AlarmScreenText.detail(own, shown.distanceM)
+        status.errand || ringing == null -> body
         else -> AlarmScreenText.detail(
             RingingCard(
                 alarmId = AlarmId(shown.alarmId.orEmpty()),
