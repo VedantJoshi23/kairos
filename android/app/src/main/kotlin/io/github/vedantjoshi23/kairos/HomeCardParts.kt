@@ -92,7 +92,7 @@ internal fun EndTripDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
 }
 
 /** What the trip card says about the alarms (UX-BRIEF §3.6): waiting, snoozed, and "rings near the stop". */
-internal data class CardAlarms(val armedRadiiM: List<Double>, val snoozed: Int = 0, val ringsNearM: Double? = null) {
+data class CardAlarms(val armedRadiiM: List<Double>, val snoozed: Int = 0, val ringsNearM: Double? = null) {
     companion object {
         fun of(t: TripService.Companion.Status) = CardAlarms(t.armedRadiiM, t.snoozed, t.ringsNearM)
     }
