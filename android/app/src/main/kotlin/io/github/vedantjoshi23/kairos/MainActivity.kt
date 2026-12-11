@@ -247,6 +247,7 @@ class MainActivity : ComponentActivity() {
                         }
                         settingsGraph(nav, deps)
                     }
+                    SystemBarsOffTheMap(nav, window, mapRoute = "map")
                 }
             }
         }
