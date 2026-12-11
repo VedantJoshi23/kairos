@@ -140,6 +140,9 @@ class MainActivity : ComponentActivity() {
 
     private val settings by lazy { MapSettings(applicationContext) }
 
+    /** The trip notification's "End trip" asked for the "End this trip?" dialog (TripService.ACTION_CONFIRM_END). */
+    private var confirmEndFromNotification by mutableStateOf(false)
+
     /** The splash stays until the first style is produced, capped at 1 s (UX-BRIEF §2.3; STD-PERFORMANCE). */
     @Volatile private var styleReady = false
 
@@ -158,6 +161,7 @@ class MainActivity : ComponentActivity() {
         }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        confirmEndFromNotification = savedInstanceState == null && asksToConfirmEnd(intent)
         if (intent.getBooleanExtra(AlarmActivity.EXTRA_RESUME, false)) {
             // Resume after an interruption is always a foreground user action (R25, R5).
             startTripService(Intent(this, TripService::class.java).setAction(TripService.ACTION_RESUME))
@@ -239,6 +243,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (asksToConfirmEnd(intent)) confirmEndFromNotification = true
     }
 
     // The alert adapter opens the alarm screen itself while the app is in front (AppForeground).
@@ -682,6 +692,11 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        }
+
+        NotificationEndTripDialog(confirmEndFromNotification, tripActive, onClose = { confirmEndFromNotification = false }) {
+            startTripService(Intent(ctx, TripService::class.java).setAction(TripService.ACTION_END))
+            simulator.stop()
         }
 
         if (showCredits) {

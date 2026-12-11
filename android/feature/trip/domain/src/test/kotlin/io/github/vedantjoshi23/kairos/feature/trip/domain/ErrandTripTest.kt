@@ -203,6 +203,23 @@ class ErrandTripTest {
         assertTrue(s.onFix(fix(0.0, 5_000)).isEmpty())
     }
 
+    /** "End trip" from the card or the trip notification asks first while any alarm is armed or ringing. */
+    @Test
+    fun endTripAsksFirstWhileAnyStopHasAnActiveAlarm() {
+        val s = start(stop("A", 0.0, 300.0), stop("B", 2.0, 300.0))
+        assertTrue(s.endNeedsConfirmation) // both armed
+        s.onFix(fix(0.0, 1_000))
+        assertTrue(s.endNeedsConfirmation) // A rings, B armed
+        s.dismiss(AlarmId("A0"), 2_000)
+        assertTrue(s.endNeedsConfirmation) // B still armed
+        s.removeStop(StopId("B"), 3_000)
+        assertTrue(s.ended)
+        assertFalse(s.endNeedsConfirmation)
+        val t = start(stop("C", 0.0, 300.0))
+        t.end()
+        assertFalse(t.endNeedsConfirmation)
+    }
+
     @Test
     fun dismissingTheLastAlarmOfAStopWithNothingLeftToGetMarksItDone() {
         val s = start(stop("A", 0.0, 300.0, 1_000.0, items = listOf("milk")), stop("B", 2.0, 300.0))

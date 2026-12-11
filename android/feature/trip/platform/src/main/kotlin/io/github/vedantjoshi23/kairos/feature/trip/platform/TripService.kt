@@ -380,11 +380,29 @@ class TripService : LifecycleService() {
     /** The last text shown in the trip notification, so a fix only re-posts it when it changed. */
     private var ongoingText: String? = null
 
+    /** Whether the notification's "End trip" asks first, as last posted. */
+    private var ongoingAsks: Boolean? = null
+
     /** J3 step 6: live distance and next alarm, at most one update per fix, never alerting. */
     private fun refreshOngoing() {
         val s = session ?: return
-        if (s.ended || ongoingTextFor(s) == ongoingText) return
+        if (s.ended || (ongoingTextFor(s) == ongoingText && s.endNeedsConfirmation == ongoingAsks)) return
         NotificationManagerCompat.from(this).notifySafely(FOREGROUND_ID) { ongoing(s) }
+    }
+
+    /**
+     * The notification's "End trip". While any stop still has an armed or ringing alarm it opens
+     * the app to the trip card's "End this trip?" dialog (UX-BRIEF §3.6), so one stray tap in the
+     * shade never silently turns the alarms off (Law 1). With none left it ends the trip (R2).
+     */
+    private fun endAction(s: TripSession): PendingIntent {
+        val confirm = if (s.endNeedsConfirmation) confirmEndIntent(this) else null
+        ongoingAsks = confirm != null
+        return if (confirm != null) {
+            PendingIntent.getActivity(this, 2, confirm, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        } else {
+            PendingIntent.getService(this, 1, serviceIntent(ACTION_END), PendingIntent.FLAG_IMMUTABLE)
+        }
     }
 
     private fun ongoingTextFor(s: TripSession): String {
@@ -396,7 +414,7 @@ class TripService : LifecycleService() {
     }
 
     private fun ongoing(s: TripSession): Notification {
-        val end = PendingIntent.getService(this, 1, serviceIntent(ACTION_END), PendingIntent.FLAG_IMMUTABLE)
+        val end = endAction(s)
         val text = ongoingTextFor(s)
         ongoingText = text
         return NotificationCompat.Builder(this, Channels.TRIP)
@@ -428,6 +446,9 @@ class TripService : LifecycleService() {
         const val ACTION_REORDER = "kairos.trip.REORDER"
         const val ACTION_TICK = "kairos.trip.TICK"
         const val ACTION_STOP_DONE = "kairos.trip.STOP_DONE"
+
+        /** Sent to the app's map activity, not to the service: show the "End this trip?" dialog. */
+        const val ACTION_CONFIRM_END = "kairos.trip.CONFIRM_END"
         const val EXTRA_STOPS = "stops"
         const val EXTRA_STOP = "stop"
         const val EXTRA_DETAILS = "details"
@@ -519,6 +540,18 @@ class TripService : LifecycleService() {
                 .putExtra(EXTRA_TONES, contents.map { it.tone?.encoded ?: "" }.toTypedArray())
                 .putExtra(EXTRA_VIBRATIONS, contents.map { it.vibration.name }.toTypedArray())
                 .putExtra(EXTRA_TRIGGER_MODES, triggerModes.map { it.name }.toTypedArray())
+
+        /**
+         * Opens the app's map activity on the "End this trip?" dialog: a distinct action, so an
+         * existing task is not just brought forward, and REORDER_TO_FRONT so the running map gets
+         * it in onNewIntent without closing a ringing alarm screen. Null without a launcher activity.
+         */
+        fun confirmEndIntent(context: Context): Intent? =
+            context.packageManager.getLaunchIntentForPackage(context.packageName)?.component?.let { main ->
+                Intent(ACTION_CONFIRM_END)
+                    .setComponent(main)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            }
 
         /** Changes the running trip's mode (FEAT-COMMUTE-MODE §3: `changeTripMode`). No trip: nothing happens. */
         fun changeModeIntent(context: Context, mode: TravelMode): Intent = context.serviceIntent(ACTION_CHANGE_MODE).putExtra(EXTRA_MODE, mode.name)

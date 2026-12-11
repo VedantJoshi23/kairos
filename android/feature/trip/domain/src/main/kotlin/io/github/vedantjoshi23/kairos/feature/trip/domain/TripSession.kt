@@ -576,6 +576,12 @@ class TripSession private constructor(
         return emptyList()
     }
 
+    /**
+     * Whether "End trip" asks first (UX-BRIEF §3.6), from the trip card or the trip notification:
+     * some stop still has an armed or ringing alarm. With none left it may end at once (R2).
+     */
+    val endNeedsConfirmation: Boolean get() = !ended && stops.any { it.isLive && it.hasActiveAlarm }
+
     /** Whether "Done here" or "Remove" needs a confirmation: the stop still has an active alarm. */
     fun needsConfirmation(stopId: StopId): Boolean = liveStop(stopId)?.hasActiveAlarm == true
 

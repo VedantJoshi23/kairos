@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -25,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
 import io.github.vedantjoshi23.kairos.core.designsystem.tabular
+import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
 
 /**
  * The pin's actions. Without a plan: "Wake me here" (the one-stop arm form, unchanged) and
@@ -91,4 +93,24 @@ internal fun EndTripDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
         confirmButton = { TextButton(onClick = onConfirm) { Text("End trip") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Keep trip") } },
     )
+}
+
+/** The trip notification's "End trip" opened the app (TripService.ACTION_CONFIRM_END). */
+internal fun asksToConfirmEnd(intent: android.content.Intent?): Boolean = intent?.action == TripService.ACTION_CONFIRM_END
+
+/**
+ * The trip notification's "End trip" (TripService.endAction): the trip card's "End this trip?"
+ * dialog. With no trip running any more, the request is dropped.
+ */
+@Composable
+internal fun NotificationEndTripDialog(requested: Boolean, tripActive: Boolean, onClose: () -> Unit, onEnd: () -> Unit) {
+    if (!requested) return
+    if (!tripActive) {
+        SideEffect { onClose() }
+        return
+    }
+    EndTripDialog(onDismiss = onClose) {
+        onClose()
+        onEnd()
+    }
 }
