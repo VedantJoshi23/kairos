@@ -31,7 +31,6 @@ import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.location.api.DevMovementSimulator
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmContent
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmPlan
-import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ChecklistItem
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ItemId
 import io.github.vedantjoshi23.kairos.feature.trip.domain.StopId
@@ -112,6 +111,15 @@ class ErrandAlarmScreenTest {
         return out
     }
 
+    private fun alarmScreens(): Int {
+        var n = 0
+        instrumentation.runOnMainSync {
+            n = listOf(Stage.RESUMED, Stage.PAUSED, Stage.STARTED, Stage.CREATED, Stage.STOPPED)
+                .sumOf { ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(it).count { a -> a is AlarmActivity } }
+        }
+        return n
+    }
+
     private fun finishAlarmScreens() = instrumentation.runOnMainSync {
         for (stage in listOf(Stage.RESUMED, Stage.PAUSED, Stage.STARTED, Stage.CREATED, Stage.STOPPED)) {
             ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(stage).filterIsInstance<AlarmActivity>().forEach { it.finish() }
@@ -185,9 +193,11 @@ class ErrandAlarmScreenTest {
             assertEquals("Shop bell · B", public.getCharSequence(NotificationCompat.EXTRA_TITLE).toString())
             assertTrue(!public.getCharSequence(NotificationCompat.EXTRA_TEXT).toString().contains("z"))
 
-            // The alarm screen, as the heads-up notification opens it on an unlocked phone.
-            context.startActivity(AlarmActivity.intent(context, AlertKind.ARRIVAL, ringing.first().alarmId.value))
+            // The alarm screen: with the map in front, the alert adapter opens it itself, once
+            // for both alarms (one screen lists every ringing alarm).
+            assertTrue("The alarm screen did not open over the app", eventually { resumed().any { it is AlarmActivity } })
             waitFor(hasText("2 alarms ringing"))
+            assertEquals("one alarm screen", 1, alarmScreens())
             compose.onNode(hasContentDescription("Dismiss arrival alarm at B")).assertExists()
             compose.onNode(hasContentDescription("Dismiss arrival alarm at A")).assertExists()
 

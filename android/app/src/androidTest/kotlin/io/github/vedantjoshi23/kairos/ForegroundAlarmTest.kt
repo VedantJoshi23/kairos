@@ -95,8 +95,8 @@ class ForegroundAlarmTest {
     @Test
     fun anArrivalWithTheMapInFrontBringsTheAlarmScreenToTheFront() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            assertTrue("The screen is off", context.getSystemService(PowerManager::class.java).isInteractive)
-            assertFalse("The phone is locked", context.getSystemService(KeyguardManager::class.java).isKeyguardLocked)
+            assertTrue("The screen is off", eventually { context.getSystemService(PowerManager::class.java).isInteractive })
+            assertTrue("The phone is locked", eventually { !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked })
             val stop = StopPlan(
                 id = StopId("Home"),
                 name = "Home",

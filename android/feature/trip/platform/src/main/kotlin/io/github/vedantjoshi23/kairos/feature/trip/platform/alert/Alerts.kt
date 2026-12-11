@@ -440,7 +440,7 @@ class PhoneAlertAdapter(
      */
     private fun openOverTheApp(open: Intent) {
         runCatching {
-            if (AppForeground.isInFront(context)) context.startActivity(open)
+            if (AppForeground.isInFront(context) && AppForeground.claimAlarmScreenStart()) context.startActivity(open)
         }.onFailure { android.util.Log.w(TAG, "could not open the alarm screen over the app: ${it::class.java.simpleName}") }
     }
 

@@ -3,7 +3,9 @@ package io.github.vedantjoshi23.kairos.feature.trip.platform
 import android.app.KeyguardManager
 import android.content.Context
 import android.os.PowerManager
+import android.os.SystemClock
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Whether Kairos's own map activity is resumed: the app is in front, so the screen is on and
@@ -13,6 +15,20 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 object AppForeground {
     private val resumed = AtomicInteger(0)
+    private val lastStartMs = AtomicLong(Long.MIN_VALUE / 2)
+
+    /**
+     * Alerts raised together (two stops' alarms on one fix) open one alarm screen: it lists every
+     * ringing alarm from the trip's status. A second start before the first screen is up would
+     * stack a second screen, so starts within [START_DEBOUNCE_MS] of the last are skipped; each
+     * alert's notification is still posted.
+     */
+    fun claimAlarmScreenStart(nowMs: Long = SystemClock.elapsedRealtime()): Boolean {
+        val last = lastStartMs.get()
+        return nowMs - last >= START_DEBOUNCE_MS && lastStartMs.compareAndSet(last, nowMs)
+    }
+
+    private const val START_DEBOUNCE_MS = 2_000L
 
     fun onResume() {
         resumed.incrementAndGet()
