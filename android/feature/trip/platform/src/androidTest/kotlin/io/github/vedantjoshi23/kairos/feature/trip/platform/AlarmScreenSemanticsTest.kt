@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -141,8 +142,8 @@ class AlarmScreenSemanticsTest {
         rule.onNodeWithTag(AlarmTags.HEADLINE).assert(
             SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("300 m alarm · A. Arriving at A. 2 items: x, y")),
         )
-        checkbox("x, not got").assertIsOff().assertHeightIsAtLeast(48.dp).performClick()
-        checkbox("y, not got").assertIsOff().assertHeightIsAtLeast(48.dp)
+        checkbox("x, not got").performScrollTo().assertIsOff().assertHeightIsAtLeast(48.dp).performClick()
+        checkbox("y, not got").performScrollTo().assertIsOff().assertHeightIsAtLeast(48.dp)
         assertEquals(listOf(Triple("A", "A-0", true)), ticks)
         rule.onNodeWithContentDescription("Dismiss arrival alarm").assertHeightIsAtLeast(64.dp)
     }
@@ -151,9 +152,9 @@ class AlarmScreenSemanticsTest {
     fun aTickedItemReadsGotAndEverythingTickedIsSaid() {
         val done = card("A", "x").let { it.copy(items = it.items.map { i -> i.copy(checked = true) }) }
         show(listOf(done))
-        checkbox("x, got").assertIsOn().performClick()
+        checkbox("x, got").performScrollTo().assertIsOn().performClick()
         assertEquals(listOf(Triple("A", "A-0", false)), ticks)
-        rule.onNodeWithText("Everything here is ticked.").assertExists()
+        rule.onNodeWithText("Everything here is ticked.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -172,6 +173,9 @@ class AlarmScreenSemanticsTest {
         snooze.assertIsDisplayed()
         rule.onAllNodesWithContentDescription("Item 1, not got").assertCountEquals(1)
         for (i in 1..29) checkbox("Item $i, not got").assertHeightIsAtLeast(48.dp)
+        // Back at the first item, the buttons are still there.
+        checkbox("Item 1, not got").performScrollTo().assertIsDisplayed()
+        dismiss.assertIsDisplayed()
         // The action area comes before the list in TalkBack's focus order.
         rule.onNodeWithTag(AlarmTags.ACTIONS).assert(SemanticsMatcher.expectValue(SemanticsProperties.TraversalIndex, -1f))
         rule.onNodeWithTag(AlarmTags.CONTENT).assert(SemanticsMatcher.expectValue(SemanticsProperties.TraversalIndex, 0f))
@@ -197,7 +201,7 @@ class AlarmScreenSemanticsTest {
     @Test
     fun withDetailsOnTheLockedScreenShowsTheChecklist() {
         show(listOf(card("A", "x")), showOnLockScreen = true, locked = true)
-        checkbox("x, not got").assertIsDisplayed().performClick()
+        checkbox("x, not got").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, ticks.size)
     }
 

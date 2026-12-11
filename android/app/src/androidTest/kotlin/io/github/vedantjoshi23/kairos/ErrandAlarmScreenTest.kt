@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.test.core.app.ActivityScenario
@@ -191,7 +192,7 @@ class ErrandAlarmScreenTest {
             compose.onNode(hasContentDescription("Dismiss arrival alarm at A")).assertExists()
 
             // A tick on the alarm screen goes through the trip service's tick action.
-            checkbox("x, not got").assertIsOff().performClick()
+            checkbox("x, not got").performScrollTo().assertIsOff().performClick()
             assertTrue("The tick did not reach the trip", eventually { status()!!.stops.first { it.id == "A" }.items.first { it.text == "x" }.checked })
             waitFor(hasContentDescription("x, got"))
 
@@ -219,7 +220,7 @@ class ErrandAlarmScreenTest {
             waitFor(hasText("Trip ended"))
             compose.onNode(hasText("Still to get: y")).assertExists()
             compose.onNode(hasText("Still to get: z")).assertExists()
-            compose.onNode(hasContentDescription("Close the trip summary")).performClick()
+            compose.onNode(hasContentDescription("Close the trip summary")).performScrollTo().performClick()
             assertTrue(eventually { runBlocking { TripSummaries.flow(context).first() } == null })
             assertTrue("Closing the summary started something", !TripService.active.value)
         }
@@ -243,7 +244,7 @@ class ErrandAlarmScreenTest {
 
             // Each item is a checkbox, ticked without unlocking; trip.db gets the tick through the service.
             waitFor(hasContentDescription("x, not got"))
-            checkbox("x, not got").assertIsOff().performClick()
+            checkbox("x, not got").performScrollTo().assertIsOff().performClick()
             assertTrue(eventually { status()!!.stops.single().items.first { it.text == "x" }.checked })
             assertTrue("Ticking unlocked the phone", keyguard.isKeyguardLocked)
 
