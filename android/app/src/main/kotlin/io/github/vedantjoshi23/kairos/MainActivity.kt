@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -49,15 +48,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -740,53 +736,6 @@ class MainActivity : ComponentActivity() {
             )
         }
     }
-
-    /**
-     * Makes the enclosing Dialog window cover the whole screen, edge-to-edge, so its content's
-     * safeDrawing insets keep the sticky buttons above the gesture bar (EVD-057).
-     */
-    @Composable
-    private fun FullScreenDialogWindow() {
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
-        val light = !isSystemInDarkThemeFor(MaterialTheme.colorScheme.background)
-        SideEffect {
-            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-            window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
-            window.attributes = window.attributes.apply {
-                if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                // Dialog windows fit the status bar by default: the window then starts below it while
-                // the content keeps full height, pushing the bottom buttons off-screen (EVD-057).
-                if (Build.VERSION.SDK_INT >= 30) {
-                    fitInsetsTypes = 0
-                    fitInsetsSides = 0
-                }
-            }
-            @Suppress("DEPRECATION")
-            window.statusBarColor = android.graphics.Color.TRANSPARENT
-            @Suppress("DEPRECATION")
-            window.navigationBarColor = android.graphics.Color.TRANSPARENT
-            WindowCompat.getInsetsController(window, window.decorView).apply {
-                isAppearanceLightStatusBars = light
-                isAppearanceLightNavigationBars = light
-            }
-        }
-    }
-
-    /** A sheet is its own window: its status-bar icons follow the app theme, not the skin below. */
-    @Composable
-    private fun SheetBarsFollowTheme() {
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
-        val light = !isSystemInDarkThemeFor(MaterialTheme.colorScheme.background)
-        SideEffect {
-            WindowCompat.getInsetsController(window, window.decorView).apply {
-                isAppearanceLightStatusBars = light
-                isAppearanceLightNavigationBars = light
-            }
-        }
-    }
-
-    private fun isSystemInDarkThemeFor(background: androidx.compose.ui.graphics.Color): Boolean = background.luminance() < 0.5f
 
     /** R26 inputs, read fresh on every start. A running simulation stands in for a fix source. */
     private fun preflightInput(ctx: Context, smallestRadiusM: Double, disclosed: Boolean): PreflightInput {
