@@ -14,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.vedantjoshi23.kairos.core.eventbus.EventBus
 import io.github.vedantjoshi23.kairos.core.kernel.AlarmId
+import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.core.kernel.TripId
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationSource
 import io.github.vedantjoshi23.kairos.feature.trip.api.TripLifecycle
@@ -26,6 +27,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmState
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmTriggerMode
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ChecklistItem
+import io.github.vedantjoshi23.kairos.feature.trip.domain.Destination
 import io.github.vedantjoshi23.kairos.feature.trip.domain.DistanceFormat
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ElapsedClock
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ErrandText
@@ -192,6 +194,28 @@ class TripService : LifecycleService() {
             ACTION_STOP_DONE -> s.markStopDone(stopId, now)
             else -> null
         }
+    }
+
+    private fun start(intent: Intent) {
+        if (session != null) return
+        val dest = Destination(LatLng(intent.getDoubleExtra(EXTRA_LAT, 0.0), intent.getDoubleExtra(EXTRA_LON, 0.0)), intent.getStringExtra(EXTRA_LABEL) ?: "destination")
+        val mode = TravelMode.valueOf(intent.getStringExtra(EXTRA_MODE) ?: TravelMode.RAIL.name)
+        val radii = intent.getDoubleArrayExtra(EXTRA_RADII)?.toList().orEmpty()
+        if (radii.isEmpty()) return
+        val alarms = radii.map { AlarmId(UUID.randomUUID().toString()) to it }
+        val contents = alarms.indices.associate { i -> alarms[i].first to contentExtra(intent, i) }
+        val triggers = alarms.indices.associate { i -> alarms[i].first to triggerModeExtra(intent, i) }
+        val (s, effects) = TripSession.start(
+            TripId(UUID.randomUUID().toString()),
+            dest,
+            mode,
+            alarms,
+            SystemClock.elapsedRealtime(),
+            contents,
+            triggers,
+            elapsedClock,
+        )
+        begin(s, effects)
     }
 
     private fun resume() {
