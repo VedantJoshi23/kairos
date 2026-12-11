@@ -14,7 +14,6 @@ import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.vedantjoshi23.kairos.core.eventbus.EventBus
 import io.github.vedantjoshi23.kairos.core.kernel.AlarmId
-import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.core.kernel.TripId
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationSource
 import io.github.vedantjoshi23.kairos.feature.trip.api.TripLifecycle
@@ -26,12 +25,17 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmState
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmTriggerMode
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
-import io.github.vedantjoshi23.kairos.feature.trip.domain.Destination
+import io.github.vedantjoshi23.kairos.feature.trip.domain.ChecklistItem
 import io.github.vedantjoshi23.kairos.feature.trip.domain.DistanceFormat
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ElapsedClock
+import io.github.vedantjoshi23.kairos.feature.trip.domain.ErrandText
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Fix
 import io.github.vedantjoshi23.kairos.feature.trip.domain.FixSource
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Heartbeat
+import io.github.vedantjoshi23.kairos.feature.trip.domain.ItemId
+import io.github.vedantjoshi23.kairos.feature.trip.domain.StopId
+import io.github.vedantjoshi23.kairos.feature.trip.domain.StopPrompt
+import io.github.vedantjoshi23.kairos.feature.trip.domain.StopState
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ToneRef
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TripEffect
@@ -126,29 +130,67 @@ class TripService : LifecycleService() {
             ACTION_ACK -> intent.getStringExtra(EXTRA_KIND)?.let { applyEffects(session?.acknowledge(AlertKind.valueOf(it)).orEmpty()) }
             ACTION_END -> applyEffects(session?.end().orEmpty())
             ACTION_CHANGE_MODE -> changeMode(intent)
+            ACTION_START_PLAN -> startPlan(intent)
+            else -> if (intent != null) editErrand(intent)
         }
     }
 
-    private fun start(intent: Intent) {
+    /**
+     * Arms a plan of stops (FEAT-ERRAND-TRIP §4 `arm(plan)`): every alarm of every stop at once
+     * (ADR-0011 point 2). The plan sheet has run pre-flight and the R4 dialog per stop, so the
+     * alarms the user armed inside their radius come as PENDING_ARRIVAL (DIV-009).
+     */
+    private fun startPlan(intent: Intent) {
         if (session != null) return
-        val dest = Destination(LatLng(intent.getDoubleExtra(EXTRA_LAT, 0.0), intent.getDoubleExtra(EXTRA_LON, 0.0)), intent.getStringExtra(EXTRA_LABEL) ?: "destination")
-        val mode = TravelMode.valueOf(intent.getStringExtra(EXTRA_MODE) ?: TravelMode.RAIL.name)
-        val radii = intent.getDoubleArrayExtra(EXTRA_RADII)?.toList().orEmpty()
-        if (radii.isEmpty()) return
-        val alarms = radii.map { AlarmId(UUID.randomUUID().toString()) to it }
-        val contents = alarms.indices.associate { i -> alarms[i].first to contentExtra(intent, i) }
-        val triggers = alarms.indices.associate { i -> alarms[i].first to triggerModeExtra(intent, i) }
-        val (s, effects) = TripSession.start(
-            TripId(UUID.randomUUID().toString()),
-            dest,
-            mode,
-            alarms,
-            SystemClock.elapsedRealtime(),
-            contents,
-            triggers,
-            elapsedClock,
-        )
+        val stops = PlanExtras.stops(intent, EXTRA_STOPS)
+        if (stops.isEmpty()) return
+        val mode = TravelMode.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_MODE) } ?: TravelMode.RAIL
+        val (s, effects) = TripSession.start(TripId(UUID.randomUUID().toString()), mode, stops, SystemClock.elapsedRealtime(), elapsedClock)
         begin(s, effects)
+    }
+
+    /**
+     * A stop edit during a trip (FEAT-ERRAND-TRIP §3): add, edit, remove, reorder, tick, done.
+     * Each goes through the session, which keeps every other alarm armed and evaluated (Law 2;
+     * Invariant 14). An edit the session refuses (a cap, a stale order) changes nothing, and the
+     * trip runs on: it is not a safety failure, so it raises no alert (Law 1).
+     */
+    private fun editErrand(intent: Intent) {
+        val s = session ?: return
+        val effects = try {
+            errandEdit(s, intent, SystemClock.elapsedRealtime())
+        } catch (e: IllegalArgumentException) {
+            android.util.Log.w(TAG, "errand edit refused", e)
+            null
+        }
+        if (effects != null) {
+            applyEffects(effects)
+            refreshOngoing()
+        }
+    }
+
+    /** One errand edit through the session, or null when the intent lacks what it needs. */
+    private fun errandEdit(s: TripSession, intent: Intent, now: Long): List<TripEffect>? {
+        val stopId = intent.getStringExtra(EXTRA_STOP)?.let { StopId(it) }
+        val order = intent.getStringArrayExtra(EXTRA_ORDER)?.map { StopId(it) }
+        return when {
+            intent.action == ACTION_ADD_STOP -> PlanExtras.stops(intent, EXTRA_STOPS).firstOrNull()?.let { s.addStop(it, now) }
+            intent.action == ACTION_REORDER && order != null -> s.reorderStops(order, now)
+            stopId == null -> null
+            else -> stopEdit(s, stopId, intent, now)
+        }
+    }
+
+    private fun stopEdit(s: TripSession, stopId: StopId, intent: Intent, now: Long): List<TripEffect>? {
+        val details = intent.getBundleExtra(EXTRA_DETAILS)
+        val item = intent.getStringExtra(EXTRA_ITEM)
+        return when (intent.action) {
+            ACTION_EDIT_STOP -> if (details == null) null else s.editStop(stopId, PlanExtras.details(details), now)
+            ACTION_REMOVE_STOP -> s.removeStop(stopId, now)
+            ACTION_TICK -> if (item == null) null else s.setItemChecked(stopId, ItemId(item), intent.getBooleanExtra(EXTRA_CHECKED, true), now)
+            ACTION_STOP_DONE -> s.markStopDone(stopId, now)
+            else -> null
+        }
     }
 
     private fun resume() {
@@ -233,20 +275,35 @@ class TripService : LifecycleService() {
     private fun persist(s: TripSession) {
         val stored = TripRecords.toStored(s, System.currentTimeMillis(), SystemClock.elapsedRealtime())
         lifecycleScope.launch(guard) { TripStore.save(this@TripService, stored) }
-        _status.value = if (s.ended) {
-            null
-        } else {
-            Status(
-                s.destination.position.lat,
-                s.destination.position.lon,
-                s.destination.label,
-                armedRadiiM = s.alarms.filter { it.state == AlarmState.ARMED }.map { it.radiusM },
-                allRadiiM = s.alarms.map { it.radiusM },
-                mode = s.mode,
-            )
-        }
+        _status.value = if (s.ended) null else statusOf(s)
         writeHeartbeat()
     }
+
+    /** What the trip card shows; for an errand, every stop in the visit order with its state and ticks. */
+    private fun statusOf(s: TripSession): Status = Status(
+        s.destination.position.lat,
+        s.destination.position.lon,
+        s.destination.label,
+        armedRadiiM = s.alarms.filter { it.state == AlarmState.ARMED }.map { it.radiusM },
+        allRadiiM = s.alarms.map { it.radiusM },
+        mode = s.mode,
+        errand = s.isErrand,
+        nextStopId = s.nextStop.id.value,
+        stops = s.stops.filter { it.isLive }.map { st ->
+            StopStatus(
+                id = st.id.value,
+                name = st.name,
+                lat = st.position.lat,
+                lon = st.position.lon,
+                state = st.state,
+                note = st.note,
+                items = st.items,
+                armedRadiiM = st.alarms.filter { it.state == AlarmState.ARMED }.map { it.radiusM },
+                alarmCount = st.alarms.size,
+                prompt = s.promptFor(st.id),
+            )
+        },
+    )
 
     private fun writeHeartbeat() {
         val s = session ?: return
@@ -281,6 +338,8 @@ class TripService : LifecycleService() {
     }
 
     private fun ongoingTextFor(s: TripSession): String {
+        // FEAT-ERRAND-TRIP §3: "Errand · 3 stops · next: Grocer A, 1.2 km", straight-line (Law 2).
+        if (s.isErrand) return ErrandText.notification(s.stops.count { it.isLive }, s.nextStop.name, s.lastKnownDistanceM)
         val distance = s.lastKnownDistanceM?.let { "${DistanceFormat.remaining(it)} to go" } ?: "Waiting for location"
         val next = s.alarms.filter { it.state == AlarmState.ARMED }.maxOfOrNull { it.radiusM }
         return if (next == null) distance else "$distance · next alarm at ${DistanceFormat.radius(next)}"
@@ -293,7 +352,7 @@ class TripService : LifecycleService() {
         return NotificationCompat.Builder(this, Channels.TRIP)
             .setSmallIcon(R.drawable.ic_stat_kairos)
             .setColor(Notifications.BRAND_AMBER)
-            .setContentTitle("Trip to ${s.destination.label}")
+            .setContentTitle(if (s.isErrand) "Errand trip" else "Trip to ${s.destination.label}")
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -312,6 +371,19 @@ class TripService : LifecycleService() {
         const val ACTION_ACK = "kairos.trip.ACK"
         const val ACTION_END = "kairos.trip.END"
         const val ACTION_CHANGE_MODE = "kairos.trip.CHANGE_MODE"
+        const val ACTION_START_PLAN = "kairos.trip.START_PLAN"
+        const val ACTION_ADD_STOP = "kairos.trip.ADD_STOP"
+        const val ACTION_EDIT_STOP = "kairos.trip.EDIT_STOP"
+        const val ACTION_REMOVE_STOP = "kairos.trip.REMOVE_STOP"
+        const val ACTION_REORDER = "kairos.trip.REORDER"
+        const val ACTION_TICK = "kairos.trip.TICK"
+        const val ACTION_STOP_DONE = "kairos.trip.STOP_DONE"
+        const val EXTRA_STOPS = "stops"
+        const val EXTRA_STOP = "stop"
+        const val EXTRA_DETAILS = "details"
+        const val EXTRA_ORDER = "order"
+        const val EXTRA_ITEM = "item"
+        const val EXTRA_CHECKED = "checked"
         const val EXTRA_LAT = "lat"
         const val EXTRA_LON = "lon"
         const val EXTRA_LABEL = "label"
@@ -335,7 +407,33 @@ class TripService : LifecycleService() {
             val armedRadiiM: List<Double>,
             val allRadiiM: List<Double>,
             val mode: TravelMode,
+            /** The trip holds, or held, more than one stop (FEAT-ERRAND-TRIP). */
+            val errand: Boolean = false,
+            /** The first stop in the visit order that is not done or removed. */
+            val nextStopId: String? = null,
+            /** The live stops in the visit order. */
+            val stops: List<StopStatus> = emptyList(),
         )
+
+        /**
+         * One stop on the trip card and in the stop list: its state, its ticks, which alarm radii
+         * can still ring, and what Remove and Done here ask first ([TripSession.promptFor]).
+         * Device-only, in memory (Law 5).
+         */
+        data class StopStatus(
+            val id: String,
+            val name: String,
+            val lat: Double,
+            val lon: Double,
+            val state: StopState,
+            val note: String?,
+            val items: List<ChecklistItem>,
+            val armedRadiiM: List<Double>,
+            val alarmCount: Int,
+            val prompt: StopPrompt,
+        ) {
+            override fun toString(): String = "StopStatus(id=$id, state=$state, items=${items.size})"
+        }
 
         private val _status = MutableStateFlow<Status?>(null)
         val status: StateFlow<Status?> = _status
