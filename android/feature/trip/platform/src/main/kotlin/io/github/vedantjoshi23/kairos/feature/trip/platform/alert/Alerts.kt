@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -72,9 +73,20 @@ object Vibration {
     /** The default repeating pattern: the alarm is perceivable without sound (Law 14). */
     val PATTERN: LongArray = VibrationPatternId.DEFAULT.timingsMs.toLongArray()
 
-    /** Repeats from [VibrationPatternId.REPEAT_INDEX] until [stop]; there is no "off" (Law 14). */
+    /**
+     * Repeats from [VibrationPatternId.REPEAT_INDEX] until [stop]; there is no "off" (Law 14).
+     * Played as an alarm (usage ALARM), so silent mode and DND with alarms allowed keep it, as
+     * they keep the alarm-stream sound; with no usage it played as UNKNOWN (QA).
+     */
     fun start(context: Context, pattern: VibrationPatternId = VibrationPatternId.DEFAULT) {
-        vibrator(context).vibrate(VibrationEffect.createWaveform(pattern.timingsMs.toLongArray(), VibrationPatternId.REPEAT_INDEX))
+        val effect = VibrationEffect.createWaveform(pattern.timingsMs.toLongArray(), VibrationPatternId.REPEAT_INDEX)
+        val vibrator = vibrator(context)
+        if (Build.VERSION.SDK_INT >= 33) {
+            vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(effect, alarmAudio)
+        }
     }
 
     /** One pass of [pattern], for the picker preview. */

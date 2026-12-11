@@ -121,6 +121,9 @@ class AlarmRingTest {
 
         sound.start()
         assertTrue("No vibration while ringing:\n" + SafetyDevice.currentVibration(), eventually { SafetyDevice.vibratingForUs() })
+        // Played as an alarm, so silent mode and DND (alarms allowed) keep it (Law 14; QA saw usage UNKNOWN).
+        val current = SafetyDevice.currentVibration()
+        assertTrue("The vibration is not an alarm vibration:\n$current", Regex("usage\\W*(usage_)?alarm", RegexOption.IGNORE_CASE).containsMatchIn(current))
         // After more than one full pattern a one-shot waveform would have ended.
         Thread.sleep(cycleMs + 1_500)
         assertTrue("The vibration stopped after one pattern:\n" + SafetyDevice.currentVibration(), SafetyDevice.vibratingForUs())
