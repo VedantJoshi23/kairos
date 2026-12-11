@@ -151,7 +151,7 @@ fun DestinationCard(
 fun TripCard(
     label: String,
     distanceM: Double?,
-    armedRadiiM: List<Double>,
+    alarms: CardAlarms,
     onEnd: () -> Unit,
     developer: (@Composable () -> Unit)?,
     /** The trip's mode controls: advisory pre-flight warnings and, on Rail, "Switch to walking" (FEAT-COMMUTE-MODE). */
@@ -170,7 +170,7 @@ fun TripCard(
             if (errand != null) {
                 errand()
             } else {
-                DestinationRows(distanceM, armedRadiiM)
+                DestinationRows(distanceM, alarms)
             }
             modeSection?.invoke()
             Spacer(Modifier.height(4.dp))

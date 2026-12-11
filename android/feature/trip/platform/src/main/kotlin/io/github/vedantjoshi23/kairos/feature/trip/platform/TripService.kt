@@ -416,6 +416,9 @@ class TripService : LifecycleService() {
         nextStopId = s.nextStop.id.value,
         ringing = s.ringing(),
         showDetailsOnLockScreen = showDetailsOnLockScreen,
+        snoozed = s.alarms.count { it.state == AlarmState.SNOOZED },
+        ringsNearM = s.nextStop.takeIf { st -> st.alarms.any { it.state == AlarmState.ARMED && it.triggerMode != AlarmTriggerMode.RADIUS } }
+            ?.let { s.arrivalDistanceM(it.id) },
         stops = s.stops.filter { it.isLive }.map { st ->
             StopStatus(
                 id = st.id.value,
@@ -573,6 +576,10 @@ class TripService : LifecycleService() {
             val ringing: List<RingingCard> = emptyList(),
             /** "Show stop details on the lock screen" (FEAT-ERRAND-TRIP §3), default on. */
             val showDetailsOnLockScreen: Boolean = true,
+            /** Alarms snoozed now: they ring again (Invariant 12), so they have not "all rung". */
+            val snoozed: Int = 0,
+            /** The next stop's arrival distance when one of its armed alarms was armed inside its radius (R4, R17). */
+            val ringsNearM: Double? = null,
         ) {
             override fun toString(): String = "Status(stops=${stops.size}, ringing=${ringing.size}, mode=$mode)"
         }

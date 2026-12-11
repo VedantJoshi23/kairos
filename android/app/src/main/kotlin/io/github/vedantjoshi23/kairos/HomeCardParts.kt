@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
 import io.github.vedantjoshi23.kairos.core.designsystem.tabular
+import io.github.vedantjoshi23.kairos.feature.trip.domain.TripCardText
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
 
 /**
@@ -60,7 +61,7 @@ internal fun PinActions(label: String, planCount: Int, onWakeMe: () -> Unit, onA
 
 /** The one-destination rows: straight-line distance (Law 2) and the next alarm, no ETA (§3.6). */
 @Composable
-internal fun DestinationRows(distanceM: Double?, armedRadiiM: List<Double>) {
+internal fun DestinationRows(distanceM: Double?, alarms: CardAlarms) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (distanceM != null) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -73,12 +74,7 @@ internal fun DestinationRows(distanceM: Double?, armedRadiiM: List<Double>) {
                 Text("Waiting for location…", style = MaterialTheme.typography.titleMedium)
             }
         }
-        val next = armedRadiiM.maxOrNull()
-        val line = when {
-            next == null -> "All alarms have rung"
-            distanceM != null && distanceM > next -> "Next alarm at ${formatRadius(next)} · rings in about ${formatDistance(distanceM - next)}"
-            else -> "Next alarm at ${formatRadius(next)}"
-        }
+        val line = TripCardText.nextAlarm(distanceM, alarms.armedRadiiM, alarms.snoozed, alarms.ringsNearM)
         Text(line, style = MaterialTheme.typography.bodyMedium.tabular)
     }
 }
@@ -93,6 +89,13 @@ internal fun EndTripDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
         confirmButton = { TextButton(onClick = onConfirm) { Text("End trip") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Keep trip") } },
     )
+}
+
+/** What the trip card says about the alarms (UX-BRIEF §3.6): waiting, snoozed, and "rings near the stop". */
+internal data class CardAlarms(val armedRadiiM: List<Double>, val snoozed: Int = 0, val ringsNearM: Double? = null) {
+    companion object {
+        fun of(t: TripService.Companion.Status) = CardAlarms(t.armedRadiiM, t.snoozed, t.ringsNearM)
+    }
 }
 
 /** The trip notification's "End trip" opened the app (TripService.ACTION_CONFIRM_END). */

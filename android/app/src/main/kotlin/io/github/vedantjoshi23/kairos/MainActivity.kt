@@ -526,7 +526,7 @@ class MainActivity : ComponentActivity() {
                                 TripCard(
                                     label = if (t.errand) "Errand trip" else t.label,
                                     distanceM = me?.let { Geo.distanceMeters(it.position, LatLng(t.lat, t.lon)) },
-                                    armedRadiiM = t.armedRadiiM,
+                                    alarms = CardAlarms.of(t),
                                     modeSection = tripModeSection,
                                     errand = errandSummary,
                                     onEnd = {
@@ -594,7 +594,7 @@ class MainActivity : ComponentActivity() {
                             TripCard(
                                 label = if (t.errand) "Errand trip" else t.label,
                                 distanceM = me?.let { Geo.distanceMeters(it.position, LatLng(t.lat, t.lon)) },
-                                armedRadiiM = t.armedRadiiM,
+                                alarms = CardAlarms.of(t),
                                 modeSection = tripModeSection,
                                 errand = errandSummary,
                                 onEnd = { endTrip() },
