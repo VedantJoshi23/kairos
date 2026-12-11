@@ -209,3 +209,5 @@ Resolution note: stale-fix refinement: pending confirmation (EVD-069 follow-up).
 The owner proxy ruled on the stale-arming-fix edge: "Arm anyway" stores
 `PENDING_ARRIVAL` until a qualifying fix confirms it (EVD-070, KC-224;
 DISC-DATA-MODEL v1.5.2).
+
+Resolution note: pending state resolves on the first fix; R4 never later than RADIUS except once confirmed (owner-proxy ruling, EVD-070 follow-up).
