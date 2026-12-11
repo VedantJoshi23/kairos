@@ -122,7 +122,8 @@ class TripService : LifecycleService() {
     }
 
     private fun handle(intent: Intent?) {
-        when (intent?.action) {
+        if (intent == null) return
+        when (intent.action) {
             ACTION_START -> start(intent)
             ACTION_RESUME -> resume()
             ACTION_DISMISS -> intent.getStringExtra(EXTRA_ALARM)?.let { applyEffects(session?.dismiss(AlarmId(it), SystemClock.elapsedRealtime()).orEmpty()) }
@@ -131,7 +132,7 @@ class TripService : LifecycleService() {
             ACTION_END -> applyEffects(session?.end().orEmpty())
             ACTION_CHANGE_MODE -> changeMode(intent)
             ACTION_START_PLAN -> startPlan(intent)
-            else -> if (intent != null) editErrand(intent)
+            else -> editErrand(intent)
         }
     }
 
