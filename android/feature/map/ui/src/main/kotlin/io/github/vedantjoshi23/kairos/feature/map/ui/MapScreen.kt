@@ -38,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -344,6 +345,8 @@ private fun SkinPickerCard(skins: List<SkinMeta>, selectedId: String, onSelect: 
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Map style", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                // The picker stays open after a pick so skins can be compared (§3.3); "Done" says how to leave.
+                TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text("Done") }
                 IconButton(onClick = onClose, modifier = Modifier.semantics { contentDescription = "Close map styles" }) {
                     Icon(KairosIcons.Close, null)
                 }
