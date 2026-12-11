@@ -6,7 +6,7 @@ status: Draft
 owner: Vedant Joshi
 reviewers: []
 created: 2026-11-02
-updated: 2026-12-10
+updated: 2026-12-11
 milestone: M8
 category: Decision
 priority: High
@@ -67,7 +67,7 @@ rule 1).
 | DIV-005 | `FEAT-LOCATION-CONSENT` §3 (withdrawal) | Consent can be withdrawn in Settings, with defined effects per kind | Was: withdrawal supported by `ConsentApi` but no Settings screen. Now: Settings › Privacy › Location consent has "Withdraw" (confirm dialog), calling `ConsentApi.withdraw(LOCATION_DISCLOSURE)`; effects unchanged (UX-11). See Notes | `m8/slice-1` | code-fixed | 2026-11-30 | 2026-12-09 |
 | DIV-006 | `FEAT-ALARM-CUSTOMISATION` §3 (Approved, not Frozen; R28) | An unplayable or missing tone falls back to a bundled tone within 2 s; there is never a silent path | Was: `AlarmSound` played the system default alarm URI, or else the default ringtone URI, with no bundled fallback and no handling if the player failed to prepare or start. Now: every ring is a tone chain ending with the bundled original Kairos tone (APK resource, no provider); a silent, missing, unreadable, slow (1.2 s) or erroring tone switches to it within 2 s; if even that fails, vibration and the visual continue with "Sound failed: alarm still active" (slice E1a). See Notes | `m8/slice-1` | code-fixed |  | 2026-12-10 |
 | DIV-007 | `FEAT-COMMUTE-MODE` §3 (Approved, not Frozen; R22 v1.3.0) | The arm form preselects the remembered commute mode; there is no hidden default before the first choice | Was: `ArmTripSheet` started every arm form with `TravelMode.RAIL` and remembered nothing. Now: it preselects the remembered `commuteMode`, stays editable (a change is remembered), and with no mode ever chosen selects nothing and requires one before Start (slice M1a). See Notes | `m8/slice-1` | code-fixed |  | 2026-12-10 |
-| DIV-008 | `FEAT-ARRIVAL-ALARM` §3 (v1.2.0); `FEAT-ERRAND-TRIP` §3 (Stop fields) | A stop has 1–3 alarms | `ArmTripSheet` ("Add another alarm") has no upper limit, so a single-destination trip can be armed with more than three alarms. The E2 engine enforces 1–3 on `arm(plan)` and per-stop `addAlarm`, but keeps the one-stop shorthand unbounded so today's arm form never fails to start (Law 1). See Notes | `m8/slice-1` | open | 2026-12-17 | |
+| DIV-008 | `FEAT-ARRIVAL-ALARM` §3 (v1.2.0); `FEAT-ERRAND-TRIP` §3 (Stop fields) | A stop has 1–3 alarms | Was: `ArmTripSheet` ("Add another alarm") had no upper limit, so a single-destination trip could be armed with more than three alarms. Now: the arm form and the E3 stop editor disable "Add another alarm" at three, with "Up to 3 alarms per stop" (`PlanRules.canAddAlarm`), so neither path can exceed the cap the engine enforces on `arm(plan)` and `addAlarm` (slice E3). See Notes | `m8/slice-1` | code-fixed | 2026-12-17 | 2026-12-11 |
 | DIV-009 | `FEAT-ARRIVAL-ALARM` §3 (R4); `FEAT-COMMUTE-MODE` §7 (K1) | 'Arm anyway' (R4) fires at the arrival distance (R17), which the dialog shows; a mid-trip mode change that raises that distance makes it fire on the next fix | Was: the engine had no R4-armed state, so an alarm armed inside its radius fired on the first fix, which the arm form's dialog does not say ("It will then ring when you're about X away"). Now: "Arm anyway" arms the alarms already inside as `triggerMode = ARRIVAL`, which fire at the stop's current R17 arrival distance (recomputed per fix, so K1 holds), revert to RADIUS for good past max(10% of the radius, 200 m) outside it, and use the arrival distance for R3; trip.db v5 and TripBootRecord field 11 keep the mode (EVD-069). See Notes | `m8/slice-1` | code-fixed | 2026-12-24 | 2026-12-10 |
 
 | ID | Spec § | Spec says | Code does | Found in | Status | Due | Resolved |
@@ -222,6 +222,16 @@ in the engine would turn a form that the UI allows into a failed start, which
 the service reports as "Trip alarm interrupted". The fix belongs in the
 form: E3 replaces the arm form's alarm list with the stop editor
 (FEAT-ERRAND-TRIP §3, 1–3 alarms), which code-fixes this row.
+
+*Update 2026-12-11 (E3, EVD-073, KC-228).* Code-fixed. The one-stop arm form
+keeps its flow (pin, "Wake me here", arm form); its "Add another alarm" button
+is now `AddAlarmButton`, shared with the errand stop editor, and is disabled at
+three alarms with the reason "Up to 3 alarms per stop". The stop editor also
+keeps at least one alarm (no remove on the last). Covered by the Compose tests
+`ErrandPlanSemanticsTest.armFormCapsAlarmsAtThree` and
+`stopEditorCapsAlarmsAtThree`, and by `ErrandPlanTest.capsMatchTheEngine` (JVM).
+The engine's one-stop shorthand still accepts any count, so a stored pre-E3 trip
+with more than three alarms resumes unchanged (Law 1).
 
 #### DIV-009
 

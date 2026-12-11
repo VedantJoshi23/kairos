@@ -3784,6 +3784,78 @@ claims:
 
 ---
 
+## EVD-073
+
+```yaml
+id: EVD-073
+type: repository
+source: Slice E3 on m8/slice-1, commits 65993bf, 3e5958a, 424f3be, 99e3bf8 and 6007192 (with the fix commits between them); CI run 48728433597 on 6007192 (every job green: specs, lint and boundaries, JVM tests and Kover, Android build with Lint and the denylist, emulator, secret scan)
+received: 2026-12-11
+summary: >
+  Slice E3 ships the errand plan and trip UI (FEAT-ERRAND-TRIP §3). A dropped
+  pin's card keeps "Wake me here", which opens the one-stop arm form as before,
+  and adds "Add stop", which opens the stop editor and starts a plan; with a
+  plan, the pin's main action is "Add as stop N". The stop editor has a name
+  (blank means "Stop N"), a note, a checklist editor (up to 30 items, "Add item"
+  disabled at the cap with the reason) and 1-3 alarms using the arm form's
+  distance cards and the E1 name, sound and vibration editor. The plan sheet
+  holds the trip's mode and the stops in visit order with numbers, reordered by
+  drag or by Move up and Move down, edited and removed; "Add a stop" is disabled
+  at 10 with "Up to 10 stops per trip". Start runs pre-flight (R26) over every
+  alarm and then the R4 dialog per stop already inside a radius ("You're already
+  within 500 m of B"); "Arm anyway" arms that stop's inside alarms as
+  PENDING_ARRIVAL (DIV-009) and "Change distance" arms nothing. Planned stops are
+  numbered markers on the map. TripService gains a plan start (TripSession.start
+  over the plan) and errand edits during a trip (add, edit, remove, reorder,
+  tick, done), each through the session; an edit the session refuses changes
+  nothing and raises no alert, and the trip runs on. Status carries each live
+  stop's state, items, armed radii and prompt (TripSession.promptFor: none,
+  confirm, or END_TRIP for the last stop with an active alarm). The trip card of
+  an errand shows "Next stop" with its straight-line distance and each stop's
+  state and ticked items, and opens the stop list, where items are checkboxes
+  ("x, not got"), "Done here" and "Remove" confirm while an alarm is active,
+  removing the last armed stop uses the "End trip" dialog, and ticking every item
+  shows "Everything here is ticked." without applying Done. During a trip a
+  long-press asks "Add stop here?" and the new stop goes through the editor,
+  pre-flight and R4. The notification of an errand reads "Errand · 3 stops ·
+  next: A, 1.2 km". DIV-008 is code-fixed: the arm form's "Add another alarm" is
+  disabled at three. No alarm logic changed: the order still never reaches
+  evaluation (Invariant 14). Tests: ErrandPlanTest (JVM; caps, moves, prompts,
+  words), ErrandPlanSemanticsTest (Compose, on the CI emulator; plan flow with
+  A, B, C and items x, y / z / w, g, moves, removal, the three caps, R4 per stop,
+  trip card, checkboxes, confirmations, 48 dp and 2x font) and ErrandServiceTest
+  (the real TripService: plan start, notification text, boot-record labels, tick,
+  edit, reorder, a refused reorder, done, remove, add mid-trip, end by removal).
+  Trip-domain branch coverage is 95.1% (gate 90%).
+pipeline: repository
+processed: true
+claims:
+  - id: KC-228
+    statement: >
+      E3's done-when is met in CI: the Compose semantics tests for the plan
+      flow, the stop and checklist editors, the caps and the TalkBack labels at
+      48 dp and 2x font pass, with the JVM and instrumented service tests, and
+      every job is green, Lint and boundaries included. A one-stop trip keeps
+      today's flow (pin, "Wake me here", arm form); multi-stop is additive.
+      Stop edits during a trip go through TripSession, keep every other alarm
+      armed and evaluated (Law 2), and never turn into a failed trip (Law 1).
+      DIV-008 is code-fixed.
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-073]
+    investigation: hidden-business-rules
+    notes: >
+      Confidence is 90: covered by emulator and JVM tests; the device check on the
+      owner's phone is pending: the phone was not on the ADB tunnel during the
+      session (only an emulator was attached), so no screenshots were taken. Not built here (E4): the errand alarm screen with
+      checklist cards, ticking over the lock screen, the lock-screen details
+      setting and the end-of-trip summary. Not built (E5, S1): Suggest order and
+      search stops. Changing a stop's alarms during a trip (editAlarms) is not
+      offered yet; the editor shows them read-only.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

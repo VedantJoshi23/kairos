@@ -85,6 +85,13 @@ Stop.arrivalDefaultM), the trip card's mode change and "Switch to walking".
 DIV-009 (an 'Arm anyway' alarm rings at once, not at the arrival distance)
 was found there and is open for the owner proxy.
 
+E3 was built on 2026-12-11 (EVD-073, KC-228): the plan sheet, the stop and
+checklist editors, the errand trip card and stop list, the service's plan start
+and stop edits, and the errand notification text. DIV-008 is code-fixed. Left
+for E4: the errand alarm screen with checklist cards, ticking over the lock
+screen, the lock-screen details setting and the end-of-trip summary. Not in E3:
+changing a stop's alarms during a trip (the editor shows them read-only).
+
 **Build order:** E1 → M1a → E2 → M1b → E3 → E4 → E5 (DIV-001 closed
 before E5) → slice 3 (DIV-003 closed first) → M2 → M3 → R1 with M4 →
 S1 → N1 → N2 with M4. M0 runs in parallel and must finish before M2.
