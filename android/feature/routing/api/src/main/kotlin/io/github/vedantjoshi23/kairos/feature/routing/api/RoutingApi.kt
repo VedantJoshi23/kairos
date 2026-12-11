@@ -1,0 +1,49 @@
+package io.github.vedantjoshi23.kairos.feature.routing.api
+
+import io.github.vedantjoshi23.kairos.core.kernel.LatLng
+
+/**
+ * The routing profile (DOM-ROUTING v1.2.0 §4). For [RAIL] every call answers on the device, a
+ * straight line and the straight-line nearest-neighbour order, and sends no request (ADR-0014).
+ * `app/` maps the trip's travel mode onto it; DOM-TRIP never sees this type (ARCH-SYSTEM §4).
+ */
+enum class RouteMode { WALK, CYCLE, DRIVE, RAIL }
+
+/** Where an answer came from. Only [STRAIGHT_LINE] exists until the gateway (slice R1). */
+enum class RouteSource {
+    STRAIGHT_LINE,
+}
+
+/**
+ * A suggested order of visit. [order] lists indexes into the stops that were passed in, each
+ * once. [label] is shown with it ("Straight-line order (offline)"). A suggestion carries no
+ * ETA: it is never an alarm promise (Law 2; DOM-ROUTING Invariant 1).
+ */
+data class OrderSuggestion(val order: List<Int>, val source: RouteSource, val label: String)
+
+/** One leg of a [MultiRoute]: straight-line metres, and a duration only from a road route (none offline). */
+data class RouteLeg(val distanceM: Double, val durationS: Double?)
+
+/**
+ * The line through the stops in the given order (DOM-ROUTING §4 `multiRoute`). [points] is the
+ * origin, if there was one, then every stop, in order; [legs] joins consecutive points.
+ */
+data class MultiRoute(val points: List<LatLng>, val legs: List<RouteLeg>, val source: RouteSource, val label: String) {
+    val totalM: Double get() = legs.sumOf { it.distanceM }
+}
+
+/**
+ * BC7 Routing (DOM-ROUTING v1.1.0 §4; ADR-0012). Nothing here feeds, delays or dismisses an
+ * alarm: an order reaches the trip only when the user accepts it through `app/` (Invariant 1).
+ * Every call returns; with no gateway, or offline, it answers by straight line (Invariant 2).
+ */
+interface RoutingApi {
+    /**
+     * The order to visit [stops] in, starting from [origin] (the user's last held position), or
+     * from the first stop when there is no [origin]. [fixedLast], an index into [stops], stays last.
+     */
+    suspend fun suggestOrder(origin: LatLng?, stops: List<LatLng>, mode: RouteMode, fixedLast: Int? = null): OrderSuggestion
+
+    /** The line from [origin], if any, through [orderedStops] in that order. */
+    suspend fun multiRoute(origin: LatLng?, orderedStops: List<LatLng>, mode: RouteMode): MultiRoute
+}

@@ -28,6 +28,8 @@ include(
     ":feature:location:domain",
     ":feature:map:api",
     ":feature:map:domain",
+    ":feature:routing:api",
+    ":feature:routing:domain",
     // Custom detekt rules (STD-CODE rules 5-6). Build tooling, not app code.
     ":detekt-rules",
 )

@@ -13,6 +13,10 @@ Checks, each failing the build with a file and line:
   R3  Only feature/location/platform uses platform location APIs (ARCH-SYSTEM §4 rule 3;
       Law 13). STD-CODE v1.1.0 C4: feature/routing may use the android.location.Location
       value type only, never LocationManager, FusedLocationProviderClient or a request API.
+  R1i Imports follow the same rule as the module graph: a feature source imports another
+      context only through that context's api package, along a declared edge. So, for
+      example, feature/trip never imports feature/routing (ARCH-SYSTEM v1.3.0 §4: BC1 never
+      depends on BC7; the order passes through app/).
   R4  The direct-boot path, feature/trip/platform/boot, imports only trip/domain,
       trip/data/bootrecord and trip/platform/alert (ARCH-SYSTEM §4 rule 4), and every
       direct-boot-aware receiver lives in that package (STD-CODE rule 3).
@@ -182,6 +186,9 @@ class Checker:
             layer = parts[2] if is_feature else None
             source_set = parts[4] if is_feature and parts[3] == "src" else None
 
+            if is_feature and source_set == "main":
+                self.check_imports(f, src, code, ctx, layer)
+
             if is_feature and layer == "domain" and source_set == "main":
                 for m in ANDROID_IMPORT.finditer(code):
                     self.error(f, line_of(src, m.start()), "D", "domain sources import no Android framework (STD-CODE rule 2)")
@@ -199,6 +206,20 @@ class Checker:
 
             if rel.startswith("feature/trip/platform/src/main/") and "/feature/trip/platform/boot/" in rel:
                 self.check_boot_file(f, src, code)
+
+    def check_imports(self, f: Path, src: str, code: str, ctx: str, layer: str) -> None:
+        for m in re.finditer(r"^\s*import\s+" + re.escape(PKG) + r"\.feature\.(\w+)\.(\w+)", code, re.M):
+            dep_ctx, dep_layer = m.group(1), m.group(2)
+            if dep_ctx == ctx:
+                continue
+            a, b = BC.get(ctx), BC.get(dep_ctx)
+            where = f"feature/{ctx}/{layer} imports feature/{dep_ctx}/{dep_layer}"
+            if dep_layer != "api":
+                self.error(f, line_of(src, m.start()), "R1i", f"{where}: another context's internals; only its api/ is allowed")
+            elif layer == "api" or a is None or b is None or (a, b) not in DECLARED:
+                self.error(f, line_of(src, m.start()), "R1i", f"{where}: BC{a} -> BC{b} is not a declared api-level dependency")
+            elif DECLARED[(a, b)] is not None and DECLARED[(a, b)] != layer:
+                self.error(f, line_of(src, m.start()), "R1i", f"{where}: BC{a} -> BC{b} is declared for {DECLARED[(a, b)]}/ only")
 
     def check_boot_file(self, f: Path, src: str, code: str) -> None:
         for m in re.finditer(r"^\s*import\s+([\w.]+)", code, re.M):

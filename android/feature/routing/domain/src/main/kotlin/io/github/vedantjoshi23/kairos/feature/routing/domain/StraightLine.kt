@@ -1,0 +1,73 @@
+package io.github.vedantjoshi23.kairos.feature.routing.domain
+
+import io.github.vedantjoshi23.kairos.core.kernel.Geo
+import io.github.vedantjoshi23.kairos.core.kernel.LatLng
+import io.github.vedantjoshi23.kairos.feature.routing.api.MultiRoute
+import io.github.vedantjoshi23.kairos.feature.routing.api.OrderSuggestion
+import io.github.vedantjoshi23.kairos.feature.routing.api.RouteLeg
+import io.github.vedantjoshi23.kairos.feature.routing.api.RouteMode
+import io.github.vedantjoshi23.kairos.feature.routing.api.RouteSource
+import io.github.vedantjoshi23.kairos.feature.routing.api.RoutingApi
+
+/**
+ * The on-device order of visit (ADR-0012 point 3; DOM-ROUTING Invariant 2): nearest neighbour
+ * on straight-line distance, starting from the origin. The spec names nearest neighbour and no
+ * improvement pass, so there is none; the order is a suggestion the user can change.
+ */
+object StraightLineOrder {
+    /**
+     * Indexes into [stops] in the order of visit. From [origin] when there is one; otherwise the
+     * first stop starts the order (or, if it is [fixedLast], the next one). At each step the
+     * nearest unvisited stop comes next; on an exact tie, the one listed first wins, so the same
+     * input always gives the same order. [fixedLast], when it is a valid index of two or more
+     * stops, stays last. Any size is ordered; the trip caps stops at 10 (FEAT-ERRAND-TRIP §3).
+     */
+    fun order(origin: LatLng?, stops: List<LatLng>, fixedLast: Int? = null): List<Int> {
+        val last = fixedLast?.takeIf { stops.size > 1 && it in stops.indices }
+        val left = stops.indices.filterTo(mutableListOf()) { it != last }
+        val out = mutableListOf<Int>()
+        var at = origin
+        while (left.isNotEmpty()) {
+            val from = at
+            val next = if (from == null) left.first() else left.minBy { Geo.distanceMeters(from, stops[it]) }
+            left.remove(next)
+            out += next
+            at = stops[next]
+        }
+        if (last != null) out += last
+        return out
+    }
+}
+
+/** Straight segments through points in order, each with its straight-line distance and no ETA. */
+object StraightLinePath {
+    fun route(origin: LatLng?, orderedStops: List<LatLng>, label: String): MultiRoute {
+        val points = listOfNotNull(origin) + orderedStops
+        val legs = points.zipWithNext { a, b -> RouteLeg(Geo.distanceMeters(a, b), durationS = null) }
+        return MultiRoute(points, legs, RouteSource.STRAIGHT_LINE, label)
+    }
+}
+
+/**
+ * [RoutingApi] with no network (slice E5; Law 9). There is no gateway yet, so every mode gets
+ * the straight-line answer, and Rail always will (DOM-ROUTING v1.2.0 §4). Nothing is queued
+ * for later (FEAT-ERRAND-TRIP §7).
+ */
+class OfflineRouting : RoutingApi {
+    override suspend fun suggestOrder(origin: LatLng?, stops: List<LatLng>, mode: RouteMode, fixedLast: Int?): OrderSuggestion =
+        OrderSuggestion(StraightLineOrder.order(origin, stops, fixedLast), RouteSource.STRAIGHT_LINE, ORDER_LABEL)
+
+    override suspend fun multiRoute(origin: LatLng?, orderedStops: List<LatLng>, mode: RouteMode): MultiRoute =
+        StraightLinePath.route(origin, orderedStops, if (mode == RouteMode.RAIL) RAIL_LINE_LABEL else LINE_LABEL)
+
+    companion object {
+        /** FEAT-ERRAND-TRIP §3 and FEAT-ROUTE-PREVIEW v1.1.0 §3, word for word. */
+        const val ORDER_LABEL = "Straight-line order (offline)"
+
+        /** The line's label off the road router: straight segments, straight-line distances, no ETA (ADR-0012 point 3). */
+        const val LINE_LABEL = "Straight line (offline)"
+
+        /** FEAT-ROUTE-PREVIEW v1.2.0 §3: Rail draws a straight line with no request. */
+        const val RAIL_LINE_LABEL = "Rail: straight line (no rail routing)"
+    }
+}
