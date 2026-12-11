@@ -506,11 +506,7 @@ class MainActivity : ComponentActivity() {
                                         {
                                             DeveloperSimulatorRow(
                                                 simulating = simulating,
-                                                onSimulate = { kmh ->
-                                                    val to = LatLng(t.lat, t.lon)
-                                                    val from = me?.position ?: offsetNorth(to, 15_000.0)
-                                                    simulator.start(from, to, kmh / 3.6)
-                                                },
+                                                onSimulate = { kmh -> simulateTrip(simulator, t, me?.position, kmh) },
                                                 onStop = { simulator.stop() },
                                             )
                                         }

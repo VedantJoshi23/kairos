@@ -28,13 +28,28 @@ interface ConsentApi {
 
 /**
  * Debug-build-only movement simulator (owner request, EVD-055): feeds synthetic fixes
- * moving from [from] to [to] into the real fix stream so the real trip engine can be
+ * moving from [from] through stops into the real fix stream so the real trip engine can be
  * tested without travelling. Inert in release builds. It is not the J12 demo and is
  * never used as Play declaration evidence (STD-COMPLIANCE rule 1).
  */
 interface DevMovementSimulator {
     val available: Boolean
     val active: kotlinx.coroutines.flow.StateFlow<Boolean>
-    fun start(from: io.github.vedantjoshi23.kairos.core.kernel.LatLng, to: io.github.vedantjoshi23.kairos.core.kernel.LatLng, speedMps: Double)
+
+    /** Drives to [to] and stays there. */
+    fun start(from: io.github.vedantjoshi23.kairos.core.kernel.LatLng, to: io.github.vedantjoshi23.kairos.core.kernel.LatLng, speedMps: Double) =
+        startRoute(from, listOf(to), speedMps) { false }
+
+    /**
+     * Drives through [stops] in order and stays at the last. At each stop it waits a few
+     * seconds, then for as long as [holdAt] (the stop's index) is true, then drives on.
+     */
+    fun startRoute(
+        from: io.github.vedantjoshi23.kairos.core.kernel.LatLng,
+        stops: List<io.github.vedantjoshi23.kairos.core.kernel.LatLng>,
+        speedMps: Double,
+        holdAt: (Int) -> Boolean,
+    )
+
     fun stop()
 }

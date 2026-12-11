@@ -31,6 +31,7 @@ import io.github.vedantjoshi23.kairos.feature.location.api.LocationFixDto
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationSource
 import io.github.vedantjoshi23.kairos.feature.location.data.ConsentStore
 import io.github.vedantjoshi23.kairos.feature.location.domain.CollectionPolicy
+import io.github.vedantjoshi23.kairos.feature.location.domain.SimulatedRoute
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -73,38 +74,39 @@ class AndroidLocationAccess @Inject constructor(@ApplicationContext private val 
     private fun granted(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
 }
 
-/** Debug-only synthetic movement (see [DevMovementSimulator]). */
+/** Debug-only synthetic movement (see [DevMovementSimulator]); the route logic is [SimulatedRoute]. */
 @Singleton
 class DevSimulator @Inject constructor() : DevMovementSimulator {
-    private data class Route(val from: LatLng, val to: LatLng, val speedMps: Double, val startElapsedMs: Long)
+    private class Run(val route: SimulatedRoute, val holdAt: (Int) -> Boolean)
 
-    private val route = MutableStateFlow<Route?>(null)
+    private val run = MutableStateFlow<Run?>(null)
     private val _active = MutableStateFlow(false)
     override val active: StateFlow<Boolean> = _active
     override val available: Boolean get() = BuildConfig.DEBUG
 
-    override fun start(from: LatLng, to: LatLng, speedMps: Double) {
-        if (!available) return
-        route.value = Route(from, to, speedMps, SystemClock.elapsedRealtime())
+    override fun startRoute(from: LatLng, stops: List<LatLng>, speedMps: Double, holdAt: (Int) -> Boolean) {
+        if (!available || stops.isEmpty() || speedMps <= 0.0) return
+        run.value = Run(SimulatedRoute(from, stops, speedMps), holdAt)
         _active.value = true
     }
 
     override fun stop() {
-        route.value = null
+        run.value = null
         _active.value = false
     }
 
-    /** Emits a fix every second along the straight line, then holds at the destination. */
+    /**
+     * Emits a fix every second along the route, waiting at each stop while it is held, then
+     * holding at the last stop. Every collector reads the same journey (the trip service and
+     * the map both collect).
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
-    internal fun fixes(): Flow<LocationFixDto> = route.flatMapLatest { r ->
+    internal fun fixes(): Flow<LocationFixDto> = run.flatMapLatest { r ->
         flow {
             if (r == null) return@flow
-            val total = io.github.vedantjoshi23.kairos.core.kernel.Geo.distanceMeters(r.from, r.to)
             while (true) {
                 val now = SystemClock.elapsedRealtime()
-                val travelled = r.speedMps * (now - r.startElapsedMs) / 1000.0
-                val f = if (total <= 0.0) 1.0 else (travelled / total).coerceIn(0.0, 1.0)
-                val p = LatLng(r.from.lat + (r.to.lat - r.from.lat) * f, r.from.lon + (r.to.lon - r.from.lon) * f)
+                val p = r.route.positionAt(now) { i -> runCatching { r.holdAt(i) }.getOrDefault(false) }
                 emit(LocationFixDto(p, accuracyM = 5.0, elapsedMs = now, fromNetwork = false))
                 delay(1_000)
             }
