@@ -60,9 +60,9 @@ rule 1).
 
 | ID | Spec § | Spec says | Code does | Found in | Status | Due | Resolved |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| DIV-001 | `STD-CICD` rule 1; `STD-CODE` rules 1, 6 | CI runs ktlint, detekt (with the location-interpolation rule), module-boundary checks, the dependency denylist and Android Lint accessibility checks | CI runs the build, unit tests, the spec validator, the skin lint, the manifest Law 3 check and gitleaks only | `m8/slice-1` | open | 2026-11-30 | |
+| DIV-001 | `STD-CICD` rule 1; `STD-CODE` rules 1, 6 | CI runs ktlint, detekt (with the location-interpolation rule), module-boundary checks, the dependency denylist and Android Lint accessibility checks | Was: CI ran the build, unit tests, the spec validator, the skin lint, the manifest Law 3 check and gitleaks only. Now: the "Lint and boundaries" job runs the module-boundary checks (`tools/check_module_boundaries.py`), ktlint and detekt with the custom LocationInterpolation rule; the Android build job runs the dependency denylist over the resolved graph and Android Lint with the accessibility checks as errors, without a lint baseline. See Notes | `m8/slice-1` | code-fixed | 2026-11-30 | 2026-12-11 |
 | DIV-002 | `STD-TESTING` rules 2, 7 | Instrumented safety-path tests (a)–(i) and coverage gates (≥90% trip domain) | Was: JVM unit tests (58) plus one emulator launch smoke test, with no safety-path instrumented tests and no coverage gate. Now: (a)–(i) run as instrumented tests on the CI API 34 emulator in every push, and Kover `koverVerify` gates branch coverage at ≥90% for `feature/trip/domain` and ≥70% for the other domain modules. See Notes | `m8/slice-1` | code-fixed | 2026-11-30 | 2026-12-10 |
-| DIV-003 | `FEAT-SKINNED-MAP` §3 (bootstrap) | Fetch the bootstrap file, enforce the allowlist, keep last-known-good | `ConfigResolver` is implemented and tested, but the app uses only the built-in config; no fetch or last-known-good persistence yet | `m8/slice-1` | open | 2026-11-30 | |
+| DIV-003 | `FEAT-SKINNED-MAP` §3 (bootstrap) | Fetch the bootstrap file, enforce the allowlist, keep last-known-good | Was: `ConfigResolver` implemented and tested, but the app used only the built-in config. Now: `BootstrapClient` (`core/config`) fetches the bootstrap file over HTTPS in the background with a bounded timeout, applies the exact-host allowlist, keeps last-known-good in a CE DataStore and falls back fetched, then last-known-good, then built-in. See Notes | `m8/slice-1` | code-fixed | 2026-11-30 | 2026-12-11 |
 | DIV-004 | `STD-ACCESSIBILITY` rule 3; `FEAT-ARRIVAL-ALARM` §3 | The quest marker is distinguished by shape and label, not colour alone | Was: circles differing only by colour. Now: a filled dot labelled "You" and a hollow ring labelled "Destination" | `m8/slice-1` | code-fixed |  | 2026-11-02 |
 | DIV-005 | `FEAT-LOCATION-CONSENT` §3 (withdrawal) | Consent can be withdrawn in Settings, with defined effects per kind | Was: withdrawal supported by `ConsentApi` but no Settings screen. Now: Settings › Privacy › Location consent has "Withdraw" (confirm dialog), calling `ConsentApi.withdraw(LOCATION_DISCLOSURE)`; effects unchanged (UX-11). See Notes | `m8/slice-1` | code-fixed | 2026-11-30 | 2026-12-09 |
 | DIV-006 | `FEAT-ALARM-CUSTOMISATION` §3 (Approved, not Frozen; R28) | An unplayable or missing tone falls back to a bundled tone within 2 s; there is never a silent path | Was: `AlarmSound` played the system default alarm URI, or else the default ringtone URI, with no bundled fallback and no handling if the player failed to prepare or start. Now: every ring is a tone chain ending with the bundled original Kairos tone (APK resource, no provider); a silent, missing, unreadable, slow (1.2 s) or erroring tone switches to it within 2 s; if even that fails, vibration and the visual continue with "Sound failed: alarm still active" (slice E1a). See Notes | `m8/slice-1` | code-fixed |  | 2026-12-10 |
@@ -150,6 +150,43 @@ null it selects no mode and keeps Start disabled until one is chosen. The
 behaviour is covered by `CommuteModeSemanticsTest` (Compose, on the CI
 emulator) and `ModeHintsTest` (JVM). FEAT-COMMUTE-MODE is therefore Frozen
 at v0.1.0 (ADR-0005 rule 4 is met).
+
+#### DIV-001
+
+*Update 2026-12-11 (EVD-071, KC-225).* Code-fixed. CI runs every check the row
+lists, all green in run 48722098152:
+- module boundaries: ARCH-SYSTEM §4 rules 1-4 and STD-CODE rules 1-3 (the
+  module graph and declared api-level edges, `feature/trip/domain` on
+  `core/kernel` only, domain purity, platform location APIs only in
+  `feature/location/platform` with the STD-CODE C4 exception, and the boot-path
+  allowlist with a manifest check on direct-boot receivers);
+- ktlint 1.5.0 (`android/.editorconfig`, Kotlin official style with wide lines;
+  one formatting-only commit, 125cfcd);
+- detekt 1.23.8 with `android/detekt-rules` (LocationInterpolation: Law 5,
+  STD-CODE rules 5-6). Findings in older code are in
+  `config/detekt/baseline.xml` (65, none for LocationInterpolation), which
+  rule 6's "zero warnings on new code" allows;
+- the dependency denylist over every module's resolved graph, including the
+  C4 navigation-SDK conditions;
+- Android Lint with the accessibility checks as errors and no lint baseline,
+  which no standard allows.
+Two gaps the checks exposed were fixed in code: the boot and watchdog
+receivers moved to `feature/trip/platform/boot` (STD-CODE rule 3; e3be8c4,
+package moves only), and three `notify()` calls now handle SecurityException
+explicitly for Lint's MissingPermission (c380098).
+
+#### DIV-003
+
+*Update 2026-12-11 (EVD-071, KC-226).* Code-fixed in 0f71e76. The client is
+`BootstrapClient` with `HttpsBootstrapFetcher`, `BootstrapCodec` and
+`DataStoreLastKnownGood` in `core/config`, wired in `app/` (`Bootstrap`) and
+reached only through `dagger.Lazy` (CE storage, STD-CODE rule 3). MainActivity
+refreshes it in the background; the map never waits on it (Law 9) and the alarm
+path never uses it. The URL is the ADR-0009 GitHub Pages location,
+`https://vedantjoshi23.github.io/kairos/bootstrap.json`. Pages is not enabled
+yet, so until the owner publishes the file the fetch fails quietly and the
+built-in endpoints are used, as before. Tests: JVM tests in `core/config` and
+the instrumented `BootstrapPersistenceTest`.
 
 #### DIV-002
 

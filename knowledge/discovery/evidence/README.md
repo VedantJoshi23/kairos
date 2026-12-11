@@ -3649,6 +3649,141 @@ claims:
 
 ---
 
+## EVD-071
+
+```yaml
+id: EVD-071
+type: repository
+source: DIV-001 and DIV-003 fixes on m8/slice-1, commits 125cfcd, e3be8c4, 8a65924, c380098, 0f71e76, 982b0de, d96fe2a; CI runs 48557854739 (the checks: lint, boundaries, denylist green; Lint found three MissingPermission errors, fixed in c380098) and 48722098152 on d96fe2a (every job green except the specs job, red only on these two rows)
+received: 2026-12-11
+summary: >
+  DIV-001: CI now runs every STD-CICD rule 1 check that DIV-001 listed. A new
+  "Lint and boundaries" job runs tools/check_module_boundaries.py (ARCH-SYSTEM
+  §4 rules 1-4 and STD-CODE rules 1-3: the module graph with the declared
+  api-level edges, feature/trip/domain on core/kernel only, domain purity, platform
+  location APIs only in feature/location/platform with the STD-CODE C4 exception
+  for feature/routing, and the boot-path import allowlist plus a manifest check
+  that every direct-boot receiver is in feature/trip/platform/boot); ktlint 1.5.0
+  (pinned and sha256-checked; android/.editorconfig: the Kotlin official style,
+  ktlint's intellij_idea, with wide lines kept and the function-signature rule
+  off; one formatting-only commit, 40 files); and detekt 1.23.8 with the project
+  rule set from android/detekt-rules. Its LocationInterpolation rule flags a
+  location value in any string template, and a location value that reaches a
+  log or exception message by concatenation, format arguments or toString (Law
+  5; STD-CODE rules 5-6); it found nothing in the existing code. Older code's
+  other detekt findings are in config/detekt/baseline.xml (65 entries, none for
+  LocationInterpolation); new code has none (STD-CODE rule 6: zero warnings on
+  new code). The Android build job runs the dependency denylist over every
+  module's resolved graph (52 187 resolved edges: ads, analytics, Firebase
+  Analytics, Crashlytics, other tracking or third-party crash SDKs and any
+  analytics or telemetry artifact; navigation-core declared only in
+  feature/routing; navigation-location-gms-android and navigation-ui-android
+  never), and lintDebug in every Android module with the accessibility checks
+  (ContentDescription, ClickableViewAccessibility, KeyboardInaccessibleWidget,
+  LabelFor, GetContentDescriptionOverride) as errors and no lint baseline,
+  because no standard allows one. Two code gaps the checks exposed were fixed,
+  not baselined: the direct-boot receivers and watchdog were in
+  feature/trip/platform, not feature/trip/platform/boot (STD-CODE rule 3), so
+  they moved to platform.boot, the alert adapters to platform.alert and the DP
+  boot-record store to data.bootrecord (package moves only; the emulator safety
+  tests stayed green); and Lint's MissingPermission found three notify() calls
+  whose runCatching it does not read as handling SecurityException, now in
+  notifySafely(), which keeps the catch-all.
+  DIV-003: core/config holds the bootstrap-config client (DOM-KERNEL; ADR-0009;
+  STD-SECURITY rule 4). BootstrapCodec reads the version-1 file (apiBaseUrl,
+  tileUrl, glyphUrl, demUrl; other keys, a style included, are never read; 16
+  KiB cap). HttpsBootstrapFetcher is HTTPS only, with 5 s connect and read
+  timeouts and no cache. BootstrapClient resolves fetched, then last-known-good,
+  then built-in through ConfigResolver's exact-host allowlist, on the IO
+  dispatcher with a 10 s bound; only an accepted file replaces last-known-good,
+  held in a Preferences DataStore in CE storage that is reached only through
+  dagger.Lazy (STD-CODE rule 3). MainActivity refreshes it in the background;
+  the map starts on the endpoints known at launch and restyles only if the tile
+  endpoint changes (Law 9). The alarm path never calls it. The URL is the
+  ADR-0009 GitHub Pages location,
+  https://vedantjoshi23.github.io/kairos/bootstrap.json. Pages is not enabled on
+  the repository and no file is published yet, so today the fetch gets no file
+  and the app uses last-known-good, then the built-in endpoints, exactly as it
+  did before. Tests: 20 new JVM tests in core/config (codec, client with fakes
+  and virtual time, DataStore persistence across reopening) and the
+  instrumented BootstrapPersistenceTest on the CI emulator (the app's own
+  wiring, a fake fetcher, the real DataStore).
+pipeline: repository
+processed: true
+claims:
+  - id: KC-225
+    statement: >
+      DIV-001 is code-fixed. Every push runs ktlint, detekt with the custom
+      LocationInterpolation rule, the module-boundary checks (ARCH-SYSTEM §4
+      rules 1-4, the boot-path allowlist, the C4 clause), the dependency
+      denylist over the resolved graph and Android Lint with the accessibility
+      checks as errors, and all pass in CI run 48722098152. No lint baseline is
+      used; the detekt baseline holds only findings in code older than the
+      check, as STD-CODE rule 6 ("zero warnings on new code") allows, and none
+      for LocationInterpolation.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-071]
+    investigation: technical-debt
+    notes: >
+      Confidence is 95: the LocationInterpolation rule runs without type
+      resolution, so it decides by declared types in scope and by names. It
+      can miss a location value reached through an untyped alias, which code
+      review still has to catch. The detekt baseline is debt to pay down.
+  - id: KC-226
+    statement: >
+      DIV-003 is code-fixed. The app fetches the bootstrap file over HTTPS in
+      the background with a bounded timeout, ignores a host outside the
+      exact-host allowlist (another *.duckdns.org name included) and any plain
+      HTTP endpoint, keeps the last accepted file in a CE DataStore, and falls
+      back fetched, then last-known-good, then built-in. Startup and the map
+      never wait on the network, and the alarm path never uses it.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-071]
+    investigation: technical-architecture
+    notes: >
+      Confidence is 95: covered by JVM and emulator tests with a fake fetcher.
+      No bootstrap file is hosted yet (GitHub Pages is not enabled), so the
+      real fetch has not succeeded on a device. Publishing the file is an owner
+      action; until then the built-in endpoints are used, as before.
+```
+
+---
+
+## EVD-072
+
+```yaml
+id: EVD-072
+type: conversation
+source: Owner device report, 2026-12-10, on the owner's Nothing A142 (Android 16), relayed in the session
+received: 2026-12-10
+summary: >
+  The owner reported, verbatim: "Yes, the rings are audible and vibrations are
+  also present." This is the phone half of STD-TESTING rule 2 items (a) and (c)
+  that EVD-061 left manual (docs/spikes/DEVICE-CHECKLIST.md S3 #2): the alarm
+  ring is heard and the vibration repeats with it on a real device.
+pipeline: repository
+processed: true
+claims:
+  - id: KC-227
+    statement: >
+      On the owner's Nothing A142, the trip alarm's ring is audible and
+      vibration is present with it, which confirms STD-TESTING rule 2 manual
+      items (a), a loud looping ring, and (c), repeated vibration, for
+      DEVICE-CHECKLIST S3 #2.
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-072]
+    investigation: hidden-business-rules
+    notes: >
+      An owner fact, quoted as reported. It does not say how long the ring
+      looped or how the vibration repeated, and it covers neither S3 #5, #6
+      and #7 nor a device without Play services, which stay manual (EVD-061).
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

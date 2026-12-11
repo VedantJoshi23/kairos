@@ -14,8 +14,8 @@ them, under the scope in EVD-060 (ADR-0001 rule 6).
 | Slice 1: FEAT-ARRIVAL-ALARM, FEAT-LOCATION-CONSENT, FEAT-SKINNED-MAP | Built and field-tested (KC-184, KC-185) | Everything |
 | UX increment 1 (`docs/ux/UX-BRIEF.md`) | Built | E3, E4 (sheets, alarm screen) |
 | DIV-002: safety-path instrumented tests and the trip-domain coverage gate | **Closed** (code-fixed 2026-12-10, KC-220) | Close **before E2**, because E2 rewrites the alarm engine |
-| DIV-001: ktlint, detekt, module-boundary and denylist CI checks | **Open, overdue** | **Close before E5** (E5's done-when uses the module-boundary check) and before T0 |
-| DIV-003 (bootstrap fetch, last-known-good) | Open, overdue | Close before R1 (the app must reach the gateway through `core/config`) |
+| DIV-001: ktlint, detekt, module-boundary and denylist CI checks | **Closed** (code-fixed 2026-12-11, KC-225) | **Close before E5** (E5's done-when uses the module-boundary check) and before T0 |
+| DIV-003 (bootstrap fetch, last-known-good) | **Closed** (code-fixed 2026-12-11, KC-226) | Close before R1 (the app must reach the gateway through `core/config`) |
 | Slice 3: FEAT-PROVIDER-GATEWAY deployed | Not started | R1, S1, N1 |
 | Slice 3: FEAT-PLACE-SEARCH, FEAT-ROUTE-PREVIEW v1.0.1 | Not started | S1, R1 |
 
