@@ -99,6 +99,19 @@ in Settings › Alarms; the R25 text with stop labels; the end-of-trip summary
 card. The device check of two close stops ringing together is pending, and
 the manual Law 14 pass is queued. Not in E4: "Done here" on the alarm screen.
 
+E5 was built on 2026-12-11 (EVD-078, KC-234): the `feature/routing` api and
+domain modules (BC7) with `RoutingApi.suggestOrder` and `multiRoute`, offline on
+every mode (straight-line nearest neighbour from the held fix, or from the first
+stop with none; ties go to the stop listed first; no improvement pass); "Suggest
+order" in the plan sheet and in the trip's stop list, wired through `app/` and
+applied by the existing reorder path, labelled "Straight-line order (offline)"
+with no ETA; and the straight-line path on the map (dashed amber with an Ink
+casing, under the markers, from "You" through the stops still to visit), with each
+leg's distance and the total in the sheets. Done-when: the ordering unit tests
+pass, and the module-boundary check now also checks imports (rule R1i), so trip
+never imports routing. DIV-010 records two readings of the Frozen text (the Rail
+label for the order, and where done stops go mid-trip) for the owner proxy.
+
 **Build order:** E1 → M1a → E2 → M1b → E3 → E4 → E5 (DIV-001 closed
 before E5) → slice 3 (DIV-003 closed first) → M2 → M3 → R1 with M4 →
 S1 → N1 → N2 with M4. M0 runs in parallel and must finish before M2.

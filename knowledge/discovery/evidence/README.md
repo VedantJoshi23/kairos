@@ -4161,6 +4161,87 @@ claims:
 
 ---
 
+## EVD-078
+
+```yaml
+id: EVD-078
+type: repository
+source: Slice E5 on m8/slice-1, commits 5066a59 and 3a98658; CI run 48789797369 on 3a98658, attempt 2 (every job green: specs, lint and boundaries, JVM tests and Kover, Android build with Lint and the denylist, emulator, secret scan). Attempt 1 failed only in Lint and boundaries on the known KSP "plugin not found" resolution flake; its other five jobs were green
+received: 2026-12-11
+summary: >
+  Slice E5 ships the offline stop order and the straight-line path
+  (FEAT-ERRAND-TRIP §3 "Order and line"; ADR-0012 point 3; DOM-ROUTING
+  v1.2.0). New modules feature/routing/api (RoutingApi.suggestOrder and
+  multiRoute, RouteMode with RAIL, OrderSuggestion, MultiRoute; core/kernel
+  only) and feature/routing/domain (pure Kotlin). StraightLineOrder is nearest
+  neighbour on straight-line distance from the held fix, or from the first stop
+  with no fix. Exact ties go to the stop listed first, so it is deterministic.
+  An optional fixed last stop is supported. There is no improvement pass,
+  because the spec names nearest neighbour only. OfflineRouting answers every
+  mode on the device with no request and nothing queued, labelled
+  "Straight-line order (offline)"; the line is "Straight line (offline)", or
+  "Rail: straight line (no rail routing)" on Rail, with straight legs and no
+  ETA. app/ provides OfflineRouting through Hilt and maps TravelMode to RouteMode.
+  "Suggest order" in the plan sheet reorders the plan only on that tap. In the
+  trip's stop list it orders the stops not yet done and sends the result
+  through the existing reorder intent, with done stops first. The label shows
+  while the order is still the suggested one, and a manual move drops it. With
+  fewer than 2 stops to order the button is disabled with "Add a second stop to
+  get a suggested order." The sheets list each leg ("A → B · 1.2 km") and the
+  total, announced as "From A to B, 1.2 km". On the map, the errand path is a
+  dashed brand-amber line on an Ink casing under the markers. It runs from
+  "You" when a fix is held through the stops still to visit, in order, and
+  redraws on reorder, add, remove and done. It comes from its own GeoJSON source
+  (no source-layer, so never `boundary`, Law 12), passed as PATH overlays, so
+  KairosMap's signature, the skin guard and attribution are unchanged. It never
+  moves the camera, which keeps EVD-077's follow behaviour. The module-boundary
+  check gains rule R1i: feature sources import another context only through its
+  api along a declared edge, so trip never imports routing. Tests:
+  StraightLineOrderTest (JVM, 12: empty, one stop, no fix starts at the first
+  stop, from a fix, ties, determinism, the nearest-first property for 1–10
+  stops, fixed last, every mode including Rail, legs and totals with no ETA);
+  ErrandPathTest (app JVM, 8: the plan reordered with its label, no fix, one
+  stop, a stale suggestion dropped, mid-trip order with done stops, path legs
+  and PATH overlay order, mode mapping); SuggestOrderSemanticsTest (Compose on
+  the CI emulator, 5: the tap reorders, the label comes and goes, legs and total
+  are announced, disabled with one stop, 48 dp at 1x and 2x font, trip stop
+  list); PathLayerTest (instrumented on a real MapView, 3: coordinate order,
+  casing under the line under the markers, own source with no source-layer,
+  redrawn in place). Branch coverage: routing domain 100% (gate 70%), trip
+  domain 95.2% (gate 90%). The order-shuffle and order-independence tests in
+  ErrandTripTest are unchanged and green.
+pipeline: repository
+processed: true
+claims:
+  - id: KC-234
+    statement: >
+      E5's done-when is met in CI: a unit test of the ordering heuristic passes,
+      and the boundary check confirms trip never depends on or imports routing.
+      Suggest order works offline on every mode with no request, labelled
+      "Straight-line order (offline)" with no ETA, and reaches the trip only as
+      a reorder the user tapped (DOM-ROUTING Invariant 1). The straight-line path
+      is drawn in the planned order on its own source, under the markers, and
+      never moves the camera. Law 2 holds: alarm evaluation is untouched, and
+      the shuffle tests still pass.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-078]
+    investigation: hidden-business-rules
+    notes: >
+      Confidence is 85: covered by JVM, Compose and emulator tests only. The
+      device check is pending. The owner's phone (00079344U000681) was listed
+      with no TripService running, and the CI APK of 3a98658 was installed with
+      adb install -r, but the phone was dozing behind its keyguard while the
+      owner travelled. It was not woken or unlocked, so the Terrain Sepia and
+      Vertical Night screenshots of A, B and C reordered are still to take.
+      DIV-010 (open) records two readings of the Frozen text for the owner
+      proxy: the order's label on Rail, and done stops kept first mid-trip.
+      Not built: the gateway order and road line (R1), an undo for Suggest order
+      (no spec asks for one), and a fixed-last control in the UI (the API has it).
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

@@ -72,6 +72,7 @@ rule 1).
 
 | ID | Spec § | Spec says | Code does | Found in | Status | Due | Resolved |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| DIV-010 | `FEAT-ERRAND-TRIP` §3 "Order and line", §7; `FEAT-ROUTE-PREVIEW` v1.2.0 §3; `ADR-0012` point 3 | The order on Rail is always the straight-line nearest neighbour (v0.2.0), and the only order label given is "Straight-line order (offline)". A mid-trip "Suggest order" is offered again (§7), with no rule for stops already done | Slice E5 follows the text: every mode, Rail included, labels the order "Straight-line order (offline)". The line on Rail uses FEAT-ROUTE-PREVIEW's "Rail: straight line (no rail routing)". Mid-trip, only stops not done are ordered; done stops keep the front, in their order. See Notes | `m8/slice-1` (E5) | open | 2027-01-15 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -81,6 +82,21 @@ rule 1).
 Use this section only when a one-line row can't explain a resolution
 (for example a divergence that led to an ADR). Head each note with its
 `DIV-NNN` ID.
+
+#### DIV-010
+
+Found in E5 (EVD-078). The Frozen specs are ambiguous on two points, so the
+code follows their text and this row asks the owner proxy to decide:
+- On Rail the order is not a fallback, so "(offline)" may mislead once the
+  gateway exists. The options are to keep the one label, or to add a Rail
+  wording such as "Straight-line order (no rail routing)" in a revision of
+  FEAT-ERRAND-TRIP and FEAT-ROUTE-PREVIEW.
+- Mid-trip, the specs don't say where done stops go when an order is
+  suggested. E5 keeps them at the front, in their order. Alarms never
+  depend on the order (Law 2), so this changes only the numbering and the
+  line.
+The ordering itself follows the specs as written: nearest neighbour only, with
+no improvement pass (ADR-0012 point 3; DOM-ROUTING Invariant 2).
 
 #### DIV-005
 

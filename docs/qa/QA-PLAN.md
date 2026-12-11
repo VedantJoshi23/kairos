@@ -106,6 +106,18 @@ Withdraw consent first: Settings › Privacy › Location consent › Withdraw.
 - [ ] 7.1 During a Rail trip, the trip card shows "Switch to walking". Tapping it changes the mode, and the trip continues.
 - [ ] 7.2 The mode button during a trip changes the running trip's mode, and no alarm is lost.
 
+## E5 checks: suggested order and path (5 min)
+
+New in build `3a98658` (slice E5; CI run 48789797369, all jobs green). Plan in a place far from you if you'd rather not show your location.
+
+- [ ] E5.1 Plan 3 stops A, B and C out of order, e.g. A far, B near, C in between. The map draws a dashed amber line through them in the planned order, under the numbered markers. It reads on all 4 skins.
+- [ ] E5.2 Plan sheet › **Order and path** › **Suggest order**. The stops reorder (nearest first, from "You" if located, otherwise from the first stop). "Straight-line order (offline)" shows, and the line redraws. The camera doesn't move.
+- [ ] E5.3 The sheet lists each leg ("A → B · 1.2 km") and the total, with no time estimate.
+- [ ] E5.4 Move a stop by hand: the label goes, and your order stays until you tap Suggest order again.
+- [ ] E5.5 With one stop, Suggest order is greyed out with "Add a second stop to get a suggested order."
+- [ ] E5.6 Start the trip. The line runs from "You" through the stops still to visit. "Done here" on a stop takes it off the line. Stops and checklists › Suggest order reorders the stops left; the alarms are unchanged.
+- [ ] E5.7 Rail mode: the same straight line, labelled "Rail: straight line (no rail routing)".
+
 ## 8. Alarm reliability (the most important section, 30–45 min)
 
 Use real settings: PIN lock on, battery as normal.
