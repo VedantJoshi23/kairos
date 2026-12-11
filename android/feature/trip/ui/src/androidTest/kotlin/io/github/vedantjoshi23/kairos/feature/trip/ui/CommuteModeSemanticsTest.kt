@@ -1,12 +1,16 @@
 package io.github.vedantjoshi23.kairos.feature.trip.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsEnabled
@@ -26,6 +30,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -86,6 +92,21 @@ class CommuteModeSemanticsTest {
         show(fontScale = 1f) { CommuteModeChooser(onSelect = {}) }
         val tops = labels.map { rule.onNodeWithText(it).getUnclippedBoundsInRoot().top }
         assertEquals("one row", 1, tops.distinct().size)
+    }
+
+    /** QA: in a narrow card at normal font, "Cycle" wrapped to "Cycl/e"; the chips go 2 x 2 instead. */
+    @Test
+    fun aNarrowChooserGoes2x2RatherThanBreakingALabel() {
+        show(fontScale = 1f) { Box(Modifier.width(240.dp)) { CommuteModeChooser(onSelect = {}) } }
+        labels.forEach { label ->
+            val layout = mutableListOf<TextLayoutResult>()
+            rule.onNodeWithText(label, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+            assertEquals("$label wrapped", 1, layout.single().lineCount)
+            rule.onNodeWithText(label).assertHeightIsAtLeast(48.dp)
+        }
+        val b = labels.associateWith { rule.onNodeWithText(it).getUnclippedBoundsInRoot() }
+        assertEquals(b.getValue("Walk").top, b.getValue("Cycle").top)
+        assertTrue("second row below the first", b.getValue("Road").top > b.getValue("Walk").top)
     }
 
     @Test

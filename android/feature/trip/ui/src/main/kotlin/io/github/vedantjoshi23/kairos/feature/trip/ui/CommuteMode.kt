@@ -3,6 +3,7 @@ package io.github.vedantjoshi23.kairos.feature.trip.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +37,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -120,21 +122,40 @@ fun CommuteModeChooser(onSelect: (TravelMode) -> Unit, modifier: Modifier = Modi
     }
 }
 
-/** Four mode chips in one row, or 2 x 2 at large font. [selected] null means none is chosen. */
+/**
+ * Four mode chips in one row, or 2 x 2 at large font or when one row would wrap a label
+ * ("Cycl/e" in a narrow card). Labels never break inside a word. [selected] null means none
+ * is chosen.
+ */
 @Composable
 internal fun ModeChips(selected: TravelMode?, onSelect: (TravelMode) -> Unit) {
-    val rows = if (LocalDensity.current.fontScale >= REFLOW_FONT_SCALE) TravelMode.entries.chunked(2) else listOf(TravelMode.entries)
-    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        rows.forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { m -> ModeChip(m, m == selected, { onSelect(m) }, Modifier.weight(1f)) }
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelLarge
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // The widest label, plus the chip's icon, gap, padding and border (see ModeChip).
+        val widest = TravelMode.entries.maxOf { measurer.measure(ModeHints.label(it), labelStyle, softWrap = false).size.width }
+        val chipDp = with(density) { widest.toDp() } + CHIP_CHROME
+        val oneRowFits = chipDp * TravelMode.entries.size + CHIP_GAP * (TravelMode.entries.size - 1) <= maxWidth
+        val twoByTwo = density.fontScale >= REFLOW_FONT_SCALE || !oneRowFits
+        val rows = if (twoByTwo) TravelMode.entries.chunked(2) else listOf(TravelMode.entries)
+        Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(CHIP_GAP)) {
+            rows.forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CHIP_GAP)) {
+                    row.forEach { m -> ModeChip(m, m == selected, { onSelect(m) }, Modifier.weight(1f), singleLine = !twoByTwo) }
+                }
             }
         }
     }
 }
 
+private val CHIP_GAP = 8.dp
+
+/** A chip's width besides its label: 6 dp padding each side, the 18 dp icon, the 4 dp gap and the 1 dp border. */
+private val CHIP_CHROME = 36.dp
+
 @Composable
-private fun ModeChip(mode: TravelMode, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun ModeChip(mode: TravelMode, selected: Boolean, onClick: () -> Unit, modifier: Modifier, singleLine: Boolean) {
     val colors = MaterialTheme.colorScheme
     Surface(
         shape = MaterialTheme.shapes.small,
@@ -152,7 +173,13 @@ private fun ModeChip(mode: TravelMode, selected: Boolean, onClick: () -> Unit, m
         ) {
             Icon(modeIcon(mode), null, Modifier.size(18.dp))
             Spacer(Modifier.width(4.dp))
-            Text(ModeHints.label(mode), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+            Text(
+                ModeHints.label(mode),
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
+                softWrap = !singleLine,
+                maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+            )
         }
     }
 }
