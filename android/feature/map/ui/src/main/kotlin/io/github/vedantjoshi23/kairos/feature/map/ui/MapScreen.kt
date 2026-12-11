@@ -223,6 +223,9 @@ fun MapScreen(
             val enterMs = motionMs(250)
             val exitMs = motionMs(200)
             AnimatedContent(
+                // A tall occupant scrolls inside the slot, so the slot and the rail above it never
+                // reach the top row (QA F5: in landscape the trip card filled the screen).
+                modifier = Modifier.heightIn(max = slotMaxHeight()).verticalScroll(rememberScrollState()),
                 targetState = if (pickerOpen) PickerKey else slotKey,
                 transitionSpec = {
                     (slideInVertically(tween(enterMs, easing = EmphasizedDecelerate)) { it / 4 } + fadeIn(tween(enterMs)))
@@ -241,6 +244,19 @@ fun MapScreen(
 }
 
 private object PickerKey
+
+/**
+ * The bottom slot's most height: the screen less the top row, the right rail and the margins
+ * (about 300 dp), and at most half the screen in landscape. Never under 120 dp.
+ */
+@Composable
+private fun slotMaxHeight(): androidx.compose.ui.unit.Dp {
+    val config = LocalConfiguration.current
+    val h = config.screenHeightDp
+    val room = (h - 300).coerceAtLeast(120)
+    val landscape = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    return (if (landscape) minOf(room, h / 2).coerceAtLeast(120) else room).dp
+}
 
 /** 3D buildings start at z13 (skin styles); the 3D button opens a little closer so they read as a city (KC-181). */
 private const val ZOOM_3D = 15.5
