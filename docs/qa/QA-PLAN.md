@@ -2,7 +2,7 @@
 
 For the owner to run by hand on the phone (Nothing A142) or an emulator, with no agent involved.
 
-**Build under test:** E4, commit `7144518` (CI run 48741436830, all jobs green). Installed on the phone 2026-12-11.
+**Build under test:** commit `e9dace1` (CI run 48752912280, all jobs green). This build fixes the issues found in the earlier `7144518` build. Install it before running this plan.
 
 **After a newer build:** re-run the sections its changes touch, plus §0 and §13.
 
@@ -10,22 +10,30 @@ For the owner to run by hand on the phone (Nothing A142) or an emulator, with no
 
 **Crash reports:** if a crash happens, Settings › Diagnostics › Crash reports › Copy. Paste the text into the issue or message.
 
-## Known issues in this build
+## Fixed in this build: please confirm
 
-Being fixed now. Don't report these again, but note it if they behave differently from this list.
+| ID | Was | Now (check it) | Where |
+|---|---|---|---|
+| F1 | "Open Kairos to resume" after a kill crashed, and the trip was lost; a false "interrupted" alarm followed | Resume restores the trip; no false alarm afterwards | §8.3 |
+| V1 | Alarm vibration was not marked as an alarm | Vibrates in silent mode and DND | §8.5, §8.6 |
+| F2 | Out-of-order stop: the detail named the wrong stop | "Within … of C" when C rings | §6.6 |
+| F3 | The crash sheet reappeared after Dismiss | Stays dismissed | §0.4, §9.6 |
+| F4 | Settings status-bar icons were invisible in light theme | Readable | §9.1 |
+| F5 | Landscape trip layout overlapped | Cards scroll within half the screen | §11.3, now testable in landscape |
+| K1 | The simulator stopped at the first stop | Drives A, then B, then C, waiting while each alarm rings | §6 |
+| K2 | With Kairos open, the alarm was only a banner | The alarm screen opens by itself | §4.4 with the phone unlocked |
+| K3 | The notification's End trip ended at once | Asks "End this trip?" while alarms are armed | §6 |
+| K4 | After a snooze, the card said "All alarms have rung" | "Snoozed · rings again soon"; after Arm anyway, "Rings near the stop (about X m)" | §4.6, §5 |
+| | Mode chips: "Cycle" wrapped | Switches to 2×2 instead | §2.1 |
+| | Skin picker | Has a Done button and stays open to compare | §1.1 |
+| | Pin hidden behind its card | Map eases so the pin shows | §4.1 |
+| | Alarm editor | "Phone alarm sound" is second in the list | §4.2 |
+| | Distance dialog | The keyboard no longer covers Done | §4.3 |
 
-| ID | Issue | Workaround |
-|---|---|---|
-| F1 | After the app is killed mid-trip, "Open Kairos to resume" on the "Trip alarm interrupted" screen crashes the app and the trip is lost. A false "interrupted" alarm can follow minutes later. | Start a new trip instead of tapping resume. |
-| V1 | The alarm vibration may not be marked as an alarm, so silent mode or DND might mute it. | Check §8 and record what you feel. |
-| F2 | With stops reached out of order, the alarm detail line can name the wrong stop ("Within 500 m of B" while C rings). | none |
-| F3 | The "Kairos closed unexpectedly" sheet reappears after Dismiss when you come back from Settings. | Cold start clears it. |
-| F4 | Status-bar icons are invisible on Settings in light theme. | none |
-| F5 | Landscape during a trip: cards overlap the top row. | Use portrait. |
-| K1 | The debug simulator stops at the first or next stop. | Press simulate again after each stop. |
-| K2 | With Kairos open on screen, an alarm shows only a banner; tap it to open the alarm screen. Locked or screen off, it opens full screen. | Tap the banner. |
-| K3 | "End trip" on the trip notification ends the trip without asking. | Avoid it; use End trip on the card. |
-| K4 | After a snooze the trip card says "All alarms have rung". | none |
+## Still known in this build
+
+- **Force stop gives no alert** (Android limit, TD6), as §8.11 says.
+- **Not built yet:** "Done here" on the alarm screen (it's in the stop list), editing a stop's alarms mid-trip, the route line, place search, turn-by-turn.
 
 ## Before you start
 
@@ -104,7 +112,7 @@ Use real settings: PIN lock on, battery as normal.
 
 - [ ] 8.1 **Background:** start a trip with simulation, then press Home. The alarm still rings (full screen or banner, record which).
 - [ ] 8.2 **Swiped away:** start a trip, swipe Kairos from Recents, then simulate before you swipe, or travel for real. The trip notification stays, and the alarm still rings.
-- [ ] 8.3 **Killed by Android:** start a trip, then Settings › Developer options › "Background process limit" = "No background processes" and open other apps, or restart the phone. Within about 15 min, "Trip alarm interrupted" rings and repeats. **Don't tap Open Kairos to resume** (F1). Record the minutes it took.
+- [ ] 8.3 **Killed by Android:** start a trip, then Settings › Developer options › "Background process limit" = "No background processes" and open other apps, or restart the phone. Within about 15 min, "Trip alarm interrupted" rings and repeats. Record the minutes it took. Then tap **Open Kairos to resume**: the trip comes back, and no second "interrupted" alarm follows within 20 min (F1).
 - [ ] 8.4 **Restart before unlock:** start a trip, restart the phone, and don't unlock. "Trip alarm interrupted" rings before unlock, listing the stop names.
 - [ ] 8.5 **Silent mode:** with the ringer set to silent, an arrival alarm still sounds on the alarm stream. Record whether it **vibrates** (V1).
 - [ ] 8.6 **Do Not Disturb** (with alarms allowed): the alarm rings and vibrates. Record the vibration (V1).
