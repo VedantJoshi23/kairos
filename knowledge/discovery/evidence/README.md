@@ -4113,6 +4113,54 @@ claims:
 
 ---
 
+## EVD-077
+
+```yaml
+id: EVD-077
+type: conversation
+source: Owner's QA checklist (Google Sheet "Kairos_QA_Checklist.xlsx", docs/qa/QA-PLAN.md sections 0-13) and owner message, 2026-12-11
+received: 2026-12-11
+summary: >
+  The owner ran the manual QA plan on build e9dace1: 41 pass, 0 fail, 25
+  skipped (sections 0-5, 6.1-6.5, 9 (except 9.2), 11 and 13 passed; 6.6-6.10, 7,
+  8, 9.2, 10 and 12 skipped, with section 12 planned on a real trip to
+  Ankleshwar that night). The owner also reported, verbatim: "when the
+  simulated trip ends then I cannot arm another trip with a farther location
+  accurately as, as soon as I travel on map and zoom in, the auto focus feature
+  brings me back to the simulated location as the center of the screen ...
+  this can come in planning two consecutive trips in real world scenario as
+  well." Cause: the debug simulator kept emitting fixes after the trip ended,
+  and a pan only stopped camera-follow while a trip was active. Fixed: the
+  simulator stops when the trip ends, the camera follows only during a trip,
+  and any pan stops following (locate-me resumes it).
+pipeline: vision
+processed: true
+claims:
+  - id: KC-232
+    statement: >
+      Owner QA of build e9dace1 passed every check it ran (41 of 66, 0 fail),
+      including launch, skins, mode first, disclosure, custom alarm, Arm anyway
+      (PENDING_ARRIVAL), the errand start and per-stop alarm with checklist, and
+      Settings. Remaining checks are lowest priority per the owner; section 12
+      is the owner's real-world test.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-077]
+    investigation: feature-inventory
+  - id: KC-233
+    statement: >
+      Camera-follow must never trap the user: it runs only during a trip, any
+      user pan hands the camera to the user, and a debug simulation stops when
+      its trip ends. This keeps planning the next pin possible right after a
+      trip, simulated or real.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-077]
+    investigation: hidden-business-rules
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

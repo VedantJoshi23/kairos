@@ -420,15 +420,21 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // While a trip or a simulation runs, follow the fixes so the "You" marker moves.
+        // A simulation is only for testing a trip: when the trip ends, stop it so "You" stops moving.
+        LaunchedEffect(tripActive) {
+            if (!tripActive && simulating) simulator.stop()
+        }
+
+        // While a trip or a simulation runs, keep the "You" marker moving. The camera follows only
+        // during a trip, and only until the user pans, so a new pin can be planned (EVD-077).
         LaunchedEffect(tripActive, simulating) {
             if (!tripActive && !simulating) return@LaunchedEffect
-            following = true
+            following = tripActive
             // Cancellation (trip ended, composition left) is normal, not a crash: rethrow it.
             try {
                 location.fixes(tripActive = false).collect { fix ->
                     me = fix
-                    if (following) camera = CameraRequest.Center(fix.position.lat, fix.position.lon, minZoom = 13.0)
+                    if (tripActive && following) camera = CameraRequest.Center(fix.position.lat, fix.position.lon, minZoom = 13.0)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -491,7 +497,8 @@ class MainActivity : ComponentActivity() {
                             errand.addHere = LatLng(lat, lon)
                         }
                     },
-                    onUserPan = { if (tripActive) following = false },
+                    // Any pan hands the camera to the user; locate-me resumes following during a trip.
+                    onUserPan = { following = false },
                     locate = locateState,
                     onLocateMe = {
                         when {
