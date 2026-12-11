@@ -110,11 +110,9 @@ import io.github.vedantjoshi23.kairos.feature.trip.ui.PlanSlotCard
 import io.github.vedantjoshi23.kairos.feature.trip.ui.TravelModeButton
 import io.github.vedantjoshi23.kairos.feature.trip.ui.TripModeSection
 import io.github.vedantjoshi23.kairos.feature.trip.ui.TripSummaryCard
-import io.github.vedantjoshi23.kairos.settings.CrashReportSheetContent
 import io.github.vedantjoshi23.kairos.settings.SettingsDeps
 import io.github.vedantjoshi23.kairos.settings.SettingsRoutes
 import io.github.vedantjoshi23.kairos.settings.settingsGraph
-import io.github.vedantjoshi23.kairos.settings.shareText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
@@ -139,6 +137,13 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var bootstrap: dagger.Lazy<BootstrapClient>
 
     private val settings by lazy { MapSettings(applicationContext) }
+
+    private val crashSheet = CrashSheetState()
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        crashSheet.save(outState)
+    }
 
     /** The trip notification's "End trip" asked for the "End this trip?" dialog (TripService.ACTION_CONFIRM_END). */
     private var confirmEndFromNotification by mutableStateOf(false)
@@ -174,7 +179,7 @@ class MainActivity : ComponentActivity() {
                 CrashGuard.record(this@MainActivity, "bootstrap", it)
             }
         }
-        val crash = CrashGuard.lastCrash(this)
+        crashSheet.load(this, savedInstanceState)
         val catalog = runCatching { SkinAssets.catalog(this) }.onFailure { CrashGuard.record(this, "skinCatalog", it) }.getOrDefault(emptyList())
         val defaultFlat = DeviceClass.prefers2D(this)
         setContent {
@@ -214,7 +219,9 @@ class MainActivity : ComponentActivity() {
                         exitTransition = { fadeOut(tween(if (reduced) 0 else 300)) },
                     ) {
                         composable("map") {
-                            var report by remember { mutableStateOf(crash) }
+                            // Owned by the activity, so Dismiss and Delete hold when Settings returns here (QA F3).
+                            LaunchedEffect(Unit) { crashSheet.dropIfDeleted(this@MainActivity) }
+                            val report = crashSheet.report
                             AppRoot(
                                 style = style.getOrNull(),
                                 styleError = when {
@@ -231,10 +238,10 @@ class MainActivity : ComponentActivity() {
                                 CrashSheet(
                                     report = r,
                                     onView = {
-                                        report = null
+                                        crashSheet.report = null
                                         nav.navigate(SettingsRoutes.CRASH)
                                     },
-                                    onDismiss = { report = null },
+                                    onDismiss = { crashSheet.report = null },
                                 )
                             }
                         }
@@ -290,16 +297,6 @@ class MainActivity : ComponentActivity() {
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = lightMap
             isAppearanceLightNavigationBars = lightMap
-        }
-    }
-
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    private fun CrashSheet(report: String, onView: () -> Unit, onDismiss: () -> Unit) {
-        val ctx = LocalContext.current
-        // Still never silent (KC-175): the report stays under Settings until it is deleted.
-        ModalBottomSheet(onDismissRequest = onDismiss) {
-            CrashReportSheetContent(report = report, onShare = { shareText(ctx, report) }, onView = onView, onDismiss = onDismiss)
         }
     }
 

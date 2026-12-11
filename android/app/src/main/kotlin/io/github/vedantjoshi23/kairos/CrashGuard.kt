@@ -2,6 +2,17 @@ package io.github.vedantjoshi23.kairos
 
 import android.content.Context
 import android.os.Build
+import android.os.Bundle
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import io.github.vedantjoshi23.kairos.settings.CrashReportSheetContent
+import io.github.vedantjoshi23.kairos.settings.shareText
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -45,5 +56,41 @@ object CrashGuard {
 
     fun clear(context: Context) {
         runCatching { File(context.noBackupFilesDir, FILE).delete() }
+    }
+}
+
+/**
+ * The "Kairos closed unexpectedly" sheet's report, held by the activity rather than the map
+ * destination, so a Dismiss holds when Settings returns to the map (QA F3). Null: closed.
+ */
+internal class CrashSheetState {
+    var report by mutableStateOf<String?>(null)
+
+    /** At launch, the recorded report; after a recreation, closed if it was closed (QA F3). */
+    fun load(context: Context, saved: Bundle?) {
+        report = if (saved?.getBoolean(KEY_CLOSED) == true) null else CrashGuard.lastCrash(context)
+    }
+
+    fun save(out: Bundle) = out.putBoolean(KEY_CLOSED, report == null)
+
+    /** After Settings › Crash reports › Delete the report is gone: so is the sheet. */
+    fun dropIfDeleted(context: Context) {
+        if (report != null && CrashGuard.lastCrash(context) == null) report = null
+    }
+
+    private companion object {
+        const val KEY_CLOSED = "kairos.crashSheetClosed"
+    }
+}
+
+/** The launch sheet after a recorded crash (UX-BRIEF §3.10). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CrashSheet(report: String, onView: () -> Unit, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    // Still never silent (KC-175): the report stays under Settings until it is deleted.
+    // Fully expanded, so Share, View and Dismiss are all in view without a drag (QA).
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        CrashReportSheetContent(report = report, onShare = { shareText(ctx, report) }, onView = onView, onDismiss = onDismiss)
     }
 }
