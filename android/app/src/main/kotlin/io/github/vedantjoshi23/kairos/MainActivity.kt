@@ -23,6 +23,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -67,6 +68,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.vedantjoshi23.kairos.core.config.BootstrapClient
+import io.github.vedantjoshi23.kairos.core.designsystem.ChromeSurface
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosTheme
 import io.github.vedantjoshi23.kairos.core.designsystem.ThemeMode
 import io.github.vedantjoshi23.kairos.core.designsystem.systemAnimationsOff
@@ -90,16 +92,19 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Preflight
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightFinding
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightInput
-import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightItem
 import io.github.vedantjoshi23.kairos.feature.trip.domain.RadiusPolicy
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmActivity
+import io.github.vedantjoshi23.kairos.feature.trip.platform.ErrandIntents
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripAlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripCommuteMode
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmContext
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmTripSheet
 import io.github.vedantjoshi23.kairos.feature.trip.ui.CommuteModeChooser
+import io.github.vedantjoshi23.kairos.feature.trip.ui.ErrandTripSummary
+import io.github.vedantjoshi23.kairos.feature.trip.ui.PlanContext
+import io.github.vedantjoshi23.kairos.feature.trip.ui.PlanSlotCard
 import io.github.vedantjoshi23.kairos.feature.trip.ui.TravelModeButton
 import io.github.vedantjoshi23.kairos.feature.trip.ui.TripModeSection
 import io.github.vedantjoshi23.kairos.settings.CrashReportSheetContent
@@ -323,6 +328,17 @@ class MainActivity : ComponentActivity() {
         val tripModeSection: (@Composable () -> Unit)? = trip?.takeIf { tripActive }?.let { t ->
             { TripModeSection(mode = t.mode, warnings = modeWarnings, onChangeMode = changeTripMode) }
         }
+        // FEAT-ERRAND-TRIP §3 (slice E3): the errand plan, its sheets, and stops during a trip.
+        val errand = remember { ErrandUiState() }
+        val planContext = PlanContext(
+            distanceToM = { lat, lon -> me?.let { Geo.distanceMeters(it.position, LatLng(lat, lon)) } },
+            preflight = { smallest -> preflightInput(ctx, smallest, disclosed) },
+            tones = alarmTones,
+            alarmDefaults = alarmDefaults,
+        )
+        val errandSummary: (@Composable () -> Unit)? = trip?.takeIf { tripActive && it.errand }?.let { t ->
+            { ErrandTripSummary(tripStopViews(t, me?.position)) { errand.sheet = ErrandSheet.TripStops } }
+        }
 
         val lightMap = skin?.isLight ?: true
         // Re-asserted on every composition: sheets and dialogs can reset the bar appearance (EVD-057).
@@ -345,7 +361,7 @@ class MainActivity : ComponentActivity() {
         fun withLocation(action: () -> Unit) {
             scope.launch {
                 pendingAfterConsent = action
-                if (consent.isInForce(ConsentKind.LOCATION_DISCLOSURE)) permissions.launch(requiredPermissions()) else showDisclosure = true
+                if (consent.isInForce(ConsentKind.LOCATION_DISCLOSURE)) permissions.launch(locationPermissions()) else showDisclosure = true
             }
         }
 
@@ -392,8 +408,14 @@ class MainActivity : ComponentActivity() {
         val tripDestination = trip?.let { LatLng(it.lat, it.lon) }
         val overlays = buildList {
             me?.let { add(Overlay("me", Overlay.Kind.ME, it.position.lat, it.position.lon, "You")) }
-            (tripDestination.takeIf { tripActive } ?: destination)?.let {
-                add(Overlay("destination", Overlay.Kind.DESTINATION, it.lat, it.lon, trip?.label?.takeIf { tripActive } ?: PIN_LABEL))
+            val running = trip?.takeIf { tripActive }
+            if (running != null && running.errand) {
+                addAll(tripOverlays(running))
+            } else {
+                if (!tripActive) addAll(planOverlays(errand.plan))
+                (tripDestination.takeIf { tripActive } ?: destination)?.let {
+                    add(Overlay("destination", Overlay.Kind.DESTINATION, it.lat, it.lon, trip?.label?.takeIf { tripActive } ?: PIN_LABEL))
+                }
             }
         }
         val locateState = when {
@@ -405,6 +427,7 @@ class MainActivity : ComponentActivity() {
         val slotKey: Any? = when {
             tripActive -> "trip"
             destination != null -> "pin"
+            errand.plan.isNotEmpty() -> "plan"
             !welcomeSeen -> "welcome"
             !pinHintDone -> "hint"
             else -> null
@@ -422,10 +445,13 @@ class MainActivity : ComponentActivity() {
                     camera = camera,
                     onCameraRequest = { camera = it },
                     onLongPress = { lat, lon ->
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (!tripActive) {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             destination = LatLng(lat, lon)
                             if (!welcomeSeen) scope.launch { settings.setWelcomeSeen() }
+                        } else {
+                            // FEAT-ERRAND-TRIP §3: during a trip a long-press asks "Add stop here?".
+                            errand.addHere = LatLng(lat, lon)
                         }
                     },
                     onUserPan = { if (tripActive) following = false },
@@ -461,10 +487,11 @@ class MainActivity : ComponentActivity() {
                         when (slotKey) {
                             "trip" -> trip?.let { t ->
                                 TripCard(
-                                    label = t.label,
+                                    label = if (t.errand) "Errand trip" else t.label,
                                     distanceM = me?.let { Geo.distanceMeters(it.position, LatLng(t.lat, t.lon)) },
                                     armedRadiiM = t.armedRadiiM,
                                     modeSection = tripModeSection,
+                                    errand = errandSummary,
                                     onEnd = {
                                         startTripService(Intent(ctx, TripService::class.java).setAction(TripService.ACTION_END))
                                         simulator.stop()
@@ -494,6 +521,11 @@ class MainActivity : ComponentActivity() {
                                     onShowDistance = { withLocation { locateOnce() } },
                                     onWakeMe = { arming = true },
                                     onRemove = { destination = null },
+                                    planCount = errand.plan.size,
+                                    onAddStop = {
+                                        errand.addPin(d)
+                                        destination = null
+                                    },
                                     // The first planning action asks once, inline (J1: never a wall).
                                     modeChooser = if (remembered != null && commuteMode == null) {
                                         { CommuteModeChooser(onSelect = chooseMode) }
@@ -501,6 +533,9 @@ class MainActivity : ComponentActivity() {
                                         null
                                     },
                                 )
+                            }
+                            "plan" -> ChromeSurface(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+                                PlanSlotCard(count = errand.plan.size, onOpen = { errand.sheet = ErrandSheet.Plan }, onDiscard = { errand.clear() })
                             }
                             "welcome" -> WelcomeCard { scope.launch { settings.setWelcomeSeen() } }
                             "hint" -> PinHintCard { scope.launch { settings.setPinHintDone() } }
@@ -518,10 +553,11 @@ class MainActivity : ComponentActivity() {
                     tripCard = trip?.takeIf { tripActive }?.let { t ->
                         {
                             TripCard(
-                                label = t.label,
+                                label = if (t.errand) "Errand trip" else t.label,
                                 distanceM = me?.let { Geo.distanceMeters(it.position, LatLng(t.lat, t.lon)) },
                                 armedRadiiM = t.armedRadiiM,
                                 modeSection = tripModeSection,
+                                errand = errandSummary,
                                 onEnd = { startTripService(Intent(ctx, TripService::class.java).setAction(TripService.ACTION_END)) },
                                 developer = null,
                             )
@@ -570,12 +606,35 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     },
-                    onFix = { item -> fix(item, ctx) { withLocation {} } },
+                    onFix = { item -> openPreflightFix(item, ctx) { withLocation {} } },
                     onCancel = { arming = false },
                 )
             }
         }
 
+        ErrandSheets(
+            state = errand,
+            trip = trip?.takeIf { tripActive },
+            me = me?.position,
+            context = planContext,
+            commuteMode = commuteMode,
+            onModeChange = chooseMode,
+            onStartPlan = { mode, stops ->
+                withLocation {
+                    val failure = startTripService(ErrandIntents.startPlan(ctx, mode, stops))
+                    if (failure == null) {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        errand.clear()
+                        scope.launch { settings.setPinHintDone() }
+                        camera = CameraRequest.Fit(listOfNotNull(me?.position?.let { it.lat to it.lon }) + stops.map { it.position.lat to it.position.lon })
+                    } else {
+                        scope.launch { snackbar.showSnackbar("Couldn't start the trip. Try again.", duration = SnackbarDuration.Long) }
+                    }
+                }
+            },
+            onFix = { item -> openPreflightFix(item, ctx) { withLocation {} } },
+            sheetBars = { SheetBarsFollowTheme() },
+        )
         // The disclosure gets its own full-screen window, so it is always on top, even over the
         // arm-trip sheet (STD-COMPLIANCE rule 2; EVD-057). Back or outside = "Not now".
         if (showDisclosure) {
@@ -597,7 +656,7 @@ class MainActivity : ComponentActivity() {
                                 consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = true)
                                 disclosed = true
                                 showDisclosure = false
-                                permissions.launch(requiredPermissions())
+                                permissions.launch(locationPermissions())
                             }
                         },
                         onDecline = decline,
@@ -678,16 +737,6 @@ class MainActivity : ComponentActivity() {
 
     private fun isSystemInDarkThemeFor(background: androidx.compose.ui.graphics.Color): Boolean = background.luminance() < 0.5f
 
-    /** With no known position, a simulation starts 15 km north of the destination. */
-    private fun offsetNorth(p: LatLng, meters: Double): LatLng =
-        LatLng((p.lat + meters / 111_195.0).coerceAtMost(89.0), p.lon)
-
-    private fun requiredPermissions(): Array<String> = buildList {
-        add(Manifest.permission.ACCESS_FINE_LOCATION)
-        add(Manifest.permission.ACCESS_COARSE_LOCATION)
-        if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-    }.toTypedArray()
-
     /** R26 inputs, read fresh on every start. A running simulation stands in for a fix source. */
     private fun preflightInput(ctx: Context, smallestRadiusM: Double, disclosed: Boolean): PreflightInput {
         val a = access.current()
@@ -705,20 +754,6 @@ class MainActivity : ComponentActivity() {
             fullScreenIntentAvailable = if (Build.VERSION.SDK_INT >= 34) nm.canUseFullScreenIntent() else true,
             smallestRadiusM = smallestRadiusM,
         )
-    }
-
-    private fun fix(item: PreflightItem, ctx: Context, requestLocation: () -> Unit) {
-        when (item) {
-            PreflightItem.SYSTEM_LOCATION -> ctx.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-            PreflightItem.FULL_SCREEN_INTENT -> if (Build.VERSION.SDK_INT >= 34) {
-                ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).setData(android.net.Uri.parse("package:" + ctx.packageName)))
-            }
-            PreflightItem.NOTIFICATIONS -> ctx.startActivity(
-                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName),
-            )
-            PreflightItem.ALARM_TONE -> Unit // nothing to open: the bundled tone rings instead (R28)
-            else -> requestLocation()
-        }
     }
 
     /** The commute mode once loaded; [mode] null means never chosen. */

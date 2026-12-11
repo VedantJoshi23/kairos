@@ -21,9 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -115,6 +113,9 @@ fun DestinationCard(
     onWakeMe: () -> Unit,
     onRemove: () -> Unit,
     modeChooser: (@Composable () -> Unit)? = null,
+    /** Stops planned so far (FEAT-ERRAND-TRIP §3); with a plan, the pin's main action adds it as the next stop. */
+    planCount: Int = 0,
+    onAddStop: (() -> Unit)? = null,
 ) {
     ChromeSurface(shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 12.dp, top = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -139,15 +140,7 @@ fun DestinationCard(
                 }
                 Text(formatCoordinates(position), style = MaterialTheme.typography.bodySmall.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = onWakeMe,
-                    modifier = Modifier.fillMaxWidth().height(56.dp).semantics { contentDescription = "Set arrival alarm for $label" },
-                    shape = MaterialTheme.shapes.large,
-                ) {
-                    Icon(KairosIcons.AlarmAdd, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Wake me here", style = MaterialTheme.typography.labelLarge)
-                }
+                PinActions(label, planCount, onWakeMe, onAddStop)
             }
         }
     }
@@ -163,6 +156,8 @@ fun TripCard(
     developer: (@Composable () -> Unit)?,
     /** The trip's mode controls: advisory pre-flight warnings and, on Rail, "Switch to walking" (FEAT-COMMUTE-MODE). */
     modeSection: (@Composable () -> Unit)? = null,
+    /** An errand's next stop and stops (FEAT-ERRAND-TRIP §3), in place of the one-destination rows. */
+    errand: (@Composable () -> Unit)? = null,
 ) {
     var confirmEnd by remember { mutableStateOf(false) }
     ChromeSurface(shape = cardShape, border = Brand.Amber, borderWidth = 1.5.dp, modifier = Modifier.fillMaxWidth()) {
@@ -172,24 +167,11 @@ fun TripCard(
                 Spacer(Modifier.width(12.dp))
                 Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
-            if (distanceM != null) {
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(formatDistance(distanceM), style = MaterialTheme.typography.displaySmall.tabular)
-                    Text("to destination", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
-                }
+            if (errand != null) {
+                errand()
             } else {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Text("Waiting for location…", style = MaterialTheme.typography.titleMedium)
-                }
+                DestinationRows(distanceM, armedRadiiM)
             }
-            val next = armedRadiiM.maxOrNull()
-            val line = when {
-                next == null -> "All alarms have rung"
-                distanceM != null && distanceM > next -> "Next alarm at ${formatRadius(next)} · rings in about ${formatDistance(distanceM - next)}"
-                else -> "Next alarm at ${formatRadius(next)}"
-            }
-            Text(line, style = MaterialTheme.typography.bodyMedium.tabular)
             modeSection?.invoke()
             Spacer(Modifier.height(4.dp))
             OutlinedButton(
@@ -206,18 +188,10 @@ fun TripCard(
         }
     }
     if (confirmEnd) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirmEnd = false },
-            title = { Text("End this trip?") },
-            text = { Text("Your armed alarms will be turned off.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmEnd = false
-                    onEnd()
-                }) { Text("End trip") }
-            },
-            dismissButton = { TextButton(onClick = { confirmEnd = false }) { Text("Keep trip") } },
-        )
+        EndTripDialog(onDismiss = { confirmEnd = false }) {
+            confirmEnd = false
+            onEnd()
+        }
     }
 }
 

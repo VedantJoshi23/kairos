@@ -28,7 +28,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -100,7 +99,7 @@ data class ArmContext(
 )
 
 /** One alarm being set up; the id keeps each card's state stable when another is removed. */
-private data class AlarmDraft(val id: Int, val meters: Double, val content: AlarmContentDraft = AlarmContentDraft())
+data class AlarmDraft(val id: Int, val meters: Double, val content: AlarmContentDraft = AlarmContentDraft())
 
 /** R4: the radii already inside, the largest of them for the dialog title, and the distance it was asked at. */
 private data class InsideAsk(val radiiM: List<Double>, val withinM: Double, val mode: TravelMode, val distanceM: Double)
@@ -294,17 +293,10 @@ fun ArmTripSheet(
                 }
             }
 
-            OutlinedButton(
-                onClick = {
-                    val smallest = alarms.minOfOrNull { it.meters } ?: 4_000.0
-                    alarms.add(AlarmDraft(nextId, maxOf(RadiusPolicy.MIN_M, minOf(2_000.0, smallest / 2))))
-                    nextId += 1
-                },
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Icon(KairosIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Add another alarm")
+            // DIV-008: a stop has 1-3 alarms (FEAT-ARRIVAL-ALARM §3; FEAT-ERRAND-TRIP §3).
+            AddAlarmButton(count = alarms.size) {
+                alarms.add(AlarmDraft(nextId, nextAlarmRadius(alarms.map { it.meters })))
+                nextId += 1
             }
 
             if (findings.isNotEmpty()) {
@@ -407,7 +399,7 @@ fun ArmTripSheet(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ModePicker(mode: TravelMode?, onSelect: (TravelMode) -> Unit) {
+internal fun ModePicker(mode: TravelMode?, onSelect: (TravelMode) -> Unit) {
     val modes = TravelMode.entries
     if (LocalDensity.current.fontScale >= REFLOW_FONT_SCALE) {
         ModeChips(selected = mode, onSelect = onSelect)
@@ -431,7 +423,7 @@ private fun ModePicker(mode: TravelMode?, onSelect: (TravelMode) -> Unit) {
 }
 
 @Composable
-private fun AlarmCard(
+internal fun AlarmCard(
     index: Int,
     meters: Double,
     content: AlarmContentDraft,
@@ -607,11 +599,11 @@ private object LogScale {
     fun nearestIndex(meters: Double): Int = SNAPS.indices.minBy { abs(SNAPS[it] - meters) }
 }
 
-private fun roundTo(value: Double, step: Double): Double = (value / step).roundToInt() * step
+internal fun roundTo(value: Double, step: Double): Double = (value / step).roundToInt() * step
 
 /** The edit dialog: a typed distance in km. Out-of-range values are kept and shown as an error on the card. */
 @Composable
-private fun DistanceDialog(index: Int, initialM: Double, onDismiss: () -> Unit, onConfirm: (Double) -> Unit) {
+internal fun DistanceDialog(index: Int, initialM: Double, onDismiss: () -> Unit, onConfirm: (Double) -> Unit) {
     var text by remember {
         mutableStateOf(String.format(Locale.US, "%.2f", initialM / 1_000.0).trimEnd('0').trimEnd('.'))
     }
@@ -640,7 +632,7 @@ private fun DistanceDialog(index: Int, initialM: Double, onDismiss: () -> Unit, 
 }
 
 @Composable
-private fun FindingItem(f: PreflightFinding, onFix: () -> Unit) {
+internal fun FindingItem(f: PreflightFinding, onFix: () -> Unit) {
     val block = f.severity == Severity.BLOCK
     ListItem(
         headlineContent = { Text(PreflightText.finding(f)) },
@@ -659,7 +651,7 @@ private fun FindingItem(f: PreflightFinding, onFix: () -> Unit) {
 }
 
 /** "10 km", "10 km and 2 km", "10 km, 5 km and 2 km". */
-private fun listOfDistances(radiiM: List<Double>): String {
+internal fun listOfDistances(radiiM: List<Double>): String {
     val parts = radiiM.map { DistanceFormat.radius(it) }
     return if (parts.size <= 1) parts.joinToString() else parts.dropLast(1).joinToString(", ") + " and " + parts.last()
 }
