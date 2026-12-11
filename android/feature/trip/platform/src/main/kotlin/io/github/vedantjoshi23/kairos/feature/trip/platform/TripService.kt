@@ -57,6 +57,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.serviceIntent
 import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.BootCount
 import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.SafetyTiming
 import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.Watchdog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +68,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import javax.inject.Inject
 
@@ -132,13 +134,53 @@ class TripService : LifecycleService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         try {
+            // The starts come through startForegroundService: Android needs startForeground within
+            // seconds, before any async work (a resume reads trip.db first), or it kills the app (QA F1).
+            if (intent?.action in FOREGROUND_STARTS) promote()
             handle(intent)
         } catch (e: Exception) {
             onSafetyFailure("onStartCommand", e)
         }
-        if (session == null) stopSelf()
+        // A resume is still restoring: it stops the service itself if nothing is left to resume.
+        if (session == null && !resuming) stopEmpty()
         // Never restarted by the system: a dead session is reported loudly instead (R25).
         return START_NOT_STICKY
+    }
+
+    /** Puts the service in the foreground at once, with the trip notification or a "Resuming trip…" placeholder. */
+    private fun promote() {
+        val notification = session?.let { ongoing(it) } ?: placeholder()
+        ServiceCompat.startForeground(this, FOREGROUND_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+    }
+
+    private fun placeholder(): Notification = NotificationCompat.Builder(this, Channels.TRIP)
+        .setSmallIcon(R.drawable.ic_stat_kairos)
+        .setColor(Notifications.BRAND_AMBER)
+        .setContentTitle("Resuming trip…")
+        .setOngoing(true)
+        .setSilent(true)
+        .setShowWhen(false)
+        .setCategory(NotificationCompat.CATEGORY_SERVICE)
+        .build()
+
+    /** No session: leave the foreground (if promoted) and stop. Nothing armed is left behind here. */
+    private fun stopEmpty() {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    /**
+     * The service is going away. Without [finish] (the system or a test stopped it), the trip was
+     * not ended: the in-memory status must not claim a running trip, and the boot record stays
+     * armed so the watchdog raises "Trip alarm interrupted" (R25).
+     */
+    override fun onDestroy() {
+        if (session != null) {
+            session = null
+            _active.value = false
+            _status.value = null
+        }
+        super.onDestroy()
     }
 
     private fun handle(intent: Intent?) {
@@ -236,23 +278,59 @@ class TripService : LifecycleService() {
         begin(s, effects)
     }
 
+    /** True while [resume] restores the stored trip; the service must not stop meanwhile. */
+    private var resuming = false
+
+    /**
+     * R25 resume after an interruption. The service is already in the foreground ([promote]).
+     * With nothing armed to resume, the interruption is over: the watchdog is cancelled, the boot
+     * record disarmed and the alert cleared, so no false "Trip alarm interrupted" follows. A
+     * failure to restore is loud (Law 1) and keeps the watchdog and record armed.
+     */
     private fun resume() {
-        if (session != null) return
-        lifecycleScope.launch(guard) {
-            val stored = TripStore.activeTrip(this@TripService) ?: return@launch stopSelf()
-            val stops = TripRecords.toStops(stored, System.currentTimeMillis(), SystemClock.elapsedRealtime())
-            if (stops.none { it.isLive && it.hasActiveAlarm }) return@launch stopSelf()
-            InterruptedNotifier.clear(this@TripService)
-            val (s, effects) = TripSession.restore(
+        if (session != null || resuming) return
+        resuming = true
+        lifecycleScope.launch {
+            try {
+                val restored = restore()
+                if (restored == null) {
+                    nothingToResume()
+                } else {
+                    InterruptedNotifier.clear(this@TripService)
+                    begin(restored.first, restored.second)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onSafetyFailure("resume", e)
+            } finally {
+                resuming = false
+                if (session == null) stopEmpty()
+            }
+        }
+    }
+
+    /** The stored trip as a session, or null when there is none with an active alarm. */
+    private suspend fun restore(): Pair<TripSession, List<TripEffect>>? {
+        val stored = TripStore.activeTrip(this) ?: return null
+        val stops = TripRecords.toStops(stored, System.currentTimeMillis(), SystemClock.elapsedRealtime())
+        return stops.takeIf { all -> all.any { it.isLive && it.hasActiveAlarm } }?.let {
+            TripSession.restore(
                 TripId(stored.trip.id),
                 TravelMode.valueOf(stored.trip.mode),
-                stops,
+                it,
                 SystemClock.elapsedRealtime(),
                 r3SpeedCapMps = stored.trip.r3SpeedCapMps,
                 clock = elapsedClock,
             )
-            begin(s, effects)
         }
+    }
+
+    private suspend fun nothingToResume() {
+        Watchdog.cancel(this)
+        InterruptedNotifier.clear(this)
+        val app = applicationContext
+        withContext(Dispatchers.IO + NonCancellable) { runCatching { BootRecordStore.clear(app) } }
     }
 
     /**
@@ -270,6 +348,10 @@ class TripService : LifecycleService() {
         session = s
         _active.value = true
         ServiceCompat.startForeground(this, FOREGROUND_ID, ongoing(s), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        // A fresh watchdog period for this trip: one left armed by an interrupted trip never fires
+        // mid-trip on its old schedule, and that trip's alert is superseded by this one (QA F1).
+        Watchdog.cancel(this)
+        InterruptedNotifier.clear(this)
         applyEffects(effects)
         jobs += lifecycleScope.launch(guard) {
             locationSource.fixes(tripActive = true).collect { dto ->
@@ -468,6 +550,9 @@ class TripService : LifecycleService() {
         const val EXTRA_VIBRATIONS = "vibrations"
         const val EXTRA_TRIGGER_MODES = "triggerModes"
         private const val FOREGROUND_ID = 0x4B52
+
+        /** The actions sent with startForegroundService: each must reach startForeground at once. */
+        private val FOREGROUND_STARTS = setOf(ACTION_START, ACTION_START_PLAN, ACTION_RESUME)
         private const val TAG = "KairosTrip"
 
         /** What the trip card shows: the destination, which alarm radii can still ring, and the trip's mode (R29). */

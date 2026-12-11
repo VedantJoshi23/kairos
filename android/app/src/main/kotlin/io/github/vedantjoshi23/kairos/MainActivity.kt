@@ -276,6 +276,15 @@ class MainActivity : ComponentActivity() {
         CrashGuard.record(this, "startTripService", it)
     }.exceptionOrNull()
 
+    /**
+     * Ends the running trip. A plain startService: the app is in front, and ACTION_END never
+     * promotes the service, so startForegroundService would demand a startForeground it never gets.
+     */
+    private fun endTrip() {
+        runCatching { startService(Intent(this, TripService::class.java).setAction(TripService.ACTION_END)) }
+            .onFailure { CrashGuard.record(this, "endTrip", it) }
+    }
+
     /** Status-bar icons follow the skin under them (UX-BRIEF §1.3 rule 4). */
     private fun systemBarsFor(lightMap: Boolean) {
         WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -523,7 +532,7 @@ class MainActivity : ComponentActivity() {
                                     modeSection = tripModeSection,
                                     errand = errandSummary,
                                     onEnd = {
-                                        startTripService(Intent(ctx, TripService::class.java).setAction(TripService.ACTION_END))
+                                        endTrip()
                                         simulator.stop()
                                     },
                                     developer = if (simulator.available) {
@@ -590,7 +599,7 @@ class MainActivity : ComponentActivity() {
                                 armedRadiiM = t.armedRadiiM,
                                 modeSection = tripModeSection,
                                 errand = errandSummary,
-                                onEnd = { startTripService(Intent(ctx, TripService::class.java).setAction(TripService.ACTION_END)) },
+                                onEnd = { endTrip() },
                                 developer = null,
                             )
                         }
@@ -698,7 +707,7 @@ class MainActivity : ComponentActivity() {
         }
 
         NotificationEndTripDialog(confirmEndFromNotification, tripActive, onClose = { confirmEndFromNotification = false }) {
-            startTripService(Intent(ctx, TripService::class.java).setAction(TripService.ACTION_END))
+            endTrip()
             simulator.stop()
         }
 
