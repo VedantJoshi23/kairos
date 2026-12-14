@@ -1,8 +1,6 @@
 package io.github.vedantjoshi23.kairos
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,7 +20,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -43,16 +40,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.vedantjoshi23.kairos.core.designsystem.ChromeSurface
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
 import io.github.vedantjoshi23.kairos.core.designsystem.tabular
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
@@ -105,6 +99,12 @@ object RouteText {
         is RoutePreview.Unavailable -> null
     }
 
+    /**
+     * The headline on the pin card (B2): the card already shows the straight-line distance, so a
+     * straight preview (Rail) adds only its label.
+     */
+    fun cardHeadline(preview: RoutePreview): String? = if (preview is RoutePreview.Straight) null else headline(preview)
+
     /** True when the shown preview follows the roads. */
     fun isRoad(state: RouteState): Boolean = (state as? RouteState.Shown)?.preview is RoutePreview.Road
 
@@ -129,11 +129,21 @@ class RouteRunner(
     private val onState: (RouteState) -> Unit,
     private val onFit: (CameraRequest) -> Unit,
 ) {
+    /** Bumped by every run and reset: an answer for an older request is dropped (B1). */
+    private var generation = 0
+
+    /** Drops any preview in flight: the mode or the pin changed (B1). */
+    fun reset() {
+        generation++
+        onState(RouteState.Idle)
+    }
+
     fun run(from: LatLng, to: LatLng, mode: RouteMode) {
+        val mine = ++generation
         onState(RouteState.Loading)
         scope.launch {
             val shown = RouteState.Shown(routing.preview(from, to, mode))
-            if (isCurrent(to)) {
+            if (mine == generation && isCurrent(to)) {
                 onState(shown)
                 if (RouteText.line(shown).isNotEmpty()) onFit(CameraRequest.Fit(listOf(from.lat to from.lon, to.lat to to.lon)))
             }
@@ -148,14 +158,6 @@ class RouteRunner(
 fun lineOverlays(routeLine: List<LatLng>, errandRoute: MultiRoute?, routeIsRoad: Boolean = false): List<Overlay> = when {
     routeLine.isNotEmpty() -> routeLine.mapIndexed { i, p -> Overlay("route-$i", if (routeIsRoad) Overlay.Kind.ROAD_PATH else Overlay.Kind.PATH, p.lat, p.lon, "") }
     else -> pathOverlays(errandRoute)
-}
-
-/** The search button in the map's top row (48 dp, labelled for TalkBack). */
-@Composable
-fun SearchButton(onClick: () -> Unit) {
-    ChromeSurface(onClick = onClick, modifier = Modifier.size(48.dp).semantics { contentDescription = "Search places" }) {
-        Box(contentAlignment = Alignment.Center) { Icon(KairosIcons.Search, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface) }
-    }
 }
 
 /**
@@ -188,6 +190,7 @@ fun PlaceSearchSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 24.dp),
+        sheetMaxWidth = sheetMaxWidth(),
     ) {
         sheetBars()
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -227,33 +230,11 @@ private fun SearchBody(query: String, outcome: SearchOutcome?, walkFrom: LatLng?
                 Text("No places found.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                items(current.results) { place -> PlaceRow(place, ModeRanker.label(place, current.boost, walkFrom), current.boost) { onPick(place) } }
+                items(PlaceRows.dedupe(current.results)) { place -> PlaceRow(place, ModeRanker.label(place, current.boost, walkFrom), current.boost) { onPick(place) } }
             }
             current.attribution?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = quiet) }
         }
     }
-}
-
-/**
- * One result. A row the commute mode boosts carries the mode's icon, labelled for TalkBack with
- * what the place is, e.g. "Railway station" (FEAT-PLACE-SEARCH v1.1.0 §3).
- */
-@Composable
-private fun PlaceRow(place: Place, boostLabel: String?, boost: SearchBoost, onClick: () -> Unit) {
-    val detail = place.detail
-    ListItem(
-        headlineContent = { Text(place.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = if (detail != null) {
-            { Text(detail, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-        } else {
-            null
-        },
-        leadingContent = { Icon(KairosIcons.Map, null) },
-        trailingContent = boostLabel?.let { label ->
-            { Icon(boostIcon(boost), contentDescription = label, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary) }
-        },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Show on the map", onClick = onClick),
-    )
 }
 
 /**
@@ -266,13 +247,6 @@ fun TravelMode?.searchBoost(): SearchBoost = when (this) {
     TravelMode.CYCLE -> SearchBoost.CYCLE
     TravelMode.WALK -> SearchBoost.WALK
     null -> SearchBoost.NONE
-}
-
-private fun boostIcon(boost: SearchBoost): ImageVector = when (boost) {
-    SearchBoost.RAIL -> KairosIcons.Train
-    SearchBoost.ROAD -> KairosIcons.DirectionsCar
-    SearchBoost.CYCLE -> KairosIcons.DirectionsBike
-    SearchBoost.WALK, SearchBoost.NONE -> KairosIcons.DirectionsWalk
 }
 
 /**
@@ -302,7 +276,7 @@ private fun ShownPreview(preview: RoutePreview, onRetry: () -> Unit) {
     val uri = LocalUriHandler.current
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        RouteText.headline(preview)?.let { Text(it, style = MaterialTheme.typography.titleMedium.tabular) }
+        RouteText.cardHeadline(preview)?.let { Text(it, style = MaterialTheme.typography.titleMedium.tabular) }
         Text(preview.label, style = MaterialTheme.typography.bodyMedium, color = quiet)
         if (preview is RoutePreview.Road) {
             Text(preview.attribution, style = MaterialTheme.typography.labelSmall, color = quiet)

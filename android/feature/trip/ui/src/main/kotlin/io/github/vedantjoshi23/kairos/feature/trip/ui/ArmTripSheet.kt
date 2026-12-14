@@ -53,10 +53,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -314,6 +316,16 @@ fun ArmTripSheet(
         Surface(color = MaterialTheme.colorScheme.surface) {
             Column {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                // B4: the first tap with warnings only shows them; say so beside the button, so the
+                // second tap reads as a choice, not a missed tap (UX-BRIEF §3.5).
+                if (startAnyway) {
+                    Text(
+                        "Check the warnings above, then tap Start anyway.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
                 val label = if (startAnyway) "Start anyway" else "Start trip"
                 val description = "$label with alarms at ${listOfDistances(alarms.map { it.meters })}"
                 Button(

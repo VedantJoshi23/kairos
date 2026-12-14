@@ -195,6 +195,7 @@ fun ErrandSheets(
         onDismissRequest = { state.sheet = null },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 24.dp),
+        sheetMaxWidth = sheetMaxWidth(),
     ) {
         sheetBars()
         if (trip == null) {

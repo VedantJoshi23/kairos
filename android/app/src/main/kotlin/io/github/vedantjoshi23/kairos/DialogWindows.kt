@@ -2,17 +2,23 @@ package io.github.vedantjoshi23.kairos
 
 import android.os.Build
 import android.view.WindowManager
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import io.github.vedantjoshi23.kairos.feature.location.ui.DisclosureScreen
 
 /**
  * Makes the enclosing Dialog window cover the whole screen, edge-to-edge, so its content's
@@ -87,4 +93,21 @@ internal fun LocationPermissionOffDialog(onClose: () -> Unit, onOpenSettings: ()
         },
         dismissButton = { TextButton(onClick = onClose) { Text("Not now") } },
     )
+}
+
+/**
+ * The prominent location disclosure in its own full-screen window, so it is always on top, even
+ * over the arm-trip sheet (STD-COMPLIANCE rule 2; EVD-057). Back or outside = [onDecline].
+ */
+@Composable
+internal fun DisclosureDialog(onAccept: () -> Unit, onDecline: () -> Unit) {
+    Dialog(
+        onDismissRequest = onDecline,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false),
+    ) {
+        FullScreenDialogWindow()
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            DisclosureScreen(onAccept = onAccept, onDecline = onDecline)
+        }
+    }
 }

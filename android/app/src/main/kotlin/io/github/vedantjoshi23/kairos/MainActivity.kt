@@ -37,17 +37,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
@@ -69,13 +69,13 @@ import io.github.vedantjoshi23.kairos.feature.location.api.DevMovementSimulator
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationAccessProvider
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationFixDto
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationSource
-import io.github.vedantjoshi23.kairos.feature.location.ui.DisclosureScreen
 import io.github.vedantjoshi23.kairos.feature.map.domain.SkinMeta
 import io.github.vedantjoshi23.kairos.feature.map.platform.CameraRequest
 import io.github.vedantjoshi23.kairos.feature.map.platform.DeviceClass
 import io.github.vedantjoshi23.kairos.feature.map.platform.Overlay
 import io.github.vedantjoshi23.kairos.feature.map.platform.SkinAssets
 import io.github.vedantjoshi23.kairos.feature.map.ui.LocateState
+import io.github.vedantjoshi23.kairos.feature.map.ui.MapSkins
 import io.github.vedantjoshi23.kairos.feature.map.ui.MapScreen
 import io.github.vedantjoshi23.kairos.feature.places.api.PlacesApi
 import io.github.vedantjoshi23.kairos.feature.routing.api.RoutingApi
@@ -332,7 +332,10 @@ class MainActivity : ComponentActivity() {
         var viewportCentre by remember { mutableStateOf<LatLng?>(null) }
         // FEAT-ROUTE-PREVIEW (slice 3): shown on the pin card, cleared when the pin changes.
         var routeState by remember { mutableStateOf<RouteState>(RouteState.Idle) }
-        LaunchedEffect(destination) { routeState = RouteState.Idle }
+        // Each drop, even of the same place again, is a new pin: its preview starts afresh (B1).
+        var pinDrops by remember { mutableIntStateOf(0) }
+        // Layout rework: the running trip shows as a small widget until expanded; kept across rotation.
+        var tripExpanded by rememberSaveable { mutableStateOf(false) }
         var arming by remember { mutableStateOf(false) }
         var locating by remember { mutableStateOf(false) }
         var following by remember { mutableStateOf(true) }
@@ -360,7 +363,12 @@ class MainActivity : ComponentActivity() {
         // walking" change the running trip's mode. Pre-flight reruns as advice only (K1): its
         // findings show on the trip card and never stop, pause or end the trip.
         var modeWarnings by remember { mutableStateOf<List<PreflightFinding>>(emptyList()) }
-        LaunchedEffect(tripActive) { if (!tripActive) modeWarnings = emptyList() }
+        LaunchedEffect(tripActive) {
+            if (!tripActive) {
+                modeWarnings = emptyList()
+                tripExpanded = false // the next trip starts collapsed
+            }
+        }
         val changeTripMode: (TravelMode) -> Unit = { m ->
             val smallest = trip?.let { it.armedRadiiM.minOrNull() ?: it.allRadiiM.minOrNull() } ?: RadiusPolicy.MIN_M
             runCatching { ctx.startService(TripService.changeModeIntent(ctx, m)) }.onFailure { CrashGuard.record(ctx, "changeTripMode", it) }
@@ -457,6 +465,7 @@ class MainActivity : ComponentActivity() {
         // A pin from a long-press or a search result. The pin card opens in the bottom slot: keep the pin above it.
         fun dropPin(at: LatLng, label: String) {
             searchOpen = false
+            pinDrops++
             destination = at
             destinationLabel = label
             camera = CameraRequest.Reveal(at.lat, at.lon)
@@ -464,7 +473,9 @@ class MainActivity : ComponentActivity() {
         }
 
         // FEAT-ROUTE-PREVIEW §3: on a tap only, from the held fix or one fix taken after the disclosure (Law 3).
-        val route = RouteRunner(scope, routing, isCurrent = { destination == it }, onState = { routeState = it }, onFit = { camera = it })
+        val route = remember { RouteRunner(scope, routing, isCurrent = { destination == it }, onState = { routeState = it }, onFit = { camera = it }) }
+        // B1: a new pin, the same pin dropped again, or a new mode drops the shown or pending preview.
+        LaunchedEffect(destination, pinDrops, commuteMode) { route.reset() }
         fun previewRoute(to: LatLng) {
             val mode = (commuteMode ?: TravelMode.WALK).routeMode()
             me?.position?.let { route.run(it, to, mode) } ?: withLocation { locateOnce { route.run(it.position, to, mode) } }
@@ -548,21 +559,20 @@ class MainActivity : ComponentActivity() {
                             else -> withLocation { locateOnce { camera = CameraRequest.Center(it.position.lat, it.position.lon, 15.0) } }
                         }
                     },
-                    skins = catalog,
-                    selectedSkin = skin?.id.orEmpty(),
-                    onSelectSkin = { id -> scope.launch { settings.setSkin(id) } },
-                    flat = flat,
-                    onFlatChange = { f -> scope.launch { settings.setFlat(f) } },
-                    showGrid = skin?.grid == true,
+                    skins = MapSkins(
+                        skins = catalog,
+                        selectedSkin = skin?.id.orEmpty(),
+                        onSelectSkin = { id -> scope.launch { settings.setSkin(id) } },
+                        flat = flat,
+                        onFlatChange = { f -> scope.launch { settings.setFlat(f) } },
+                        showGrid = skin?.grid == true,
+                    ),
                     modeButton = {
                         val running = trip?.takeIf { tripActive }
                         TravelModeButton(mode = running?.mode ?: commuteMode, onSelect = if (running != null) changeTripMode else chooseMode)
                     },
-                    searchButton = if (!tripActive) {
-                        { SearchButton { searchOpen = true } }
-                    } else {
-                        null
-                    },
+                    // Pinned at the top; disabled, not removed, during a trip, so nothing jumps.
+                    searchBar = { m -> MapSearchBar(commuteMode, enabled = !tripActive, onClick = { searchOpen = true }, modifier = m) },
                     onCameraIdle = { lat, lon -> viewportCentre = LatLng(lat, lon) },
                     onOpenSettings = onOpenSettings,
                     onShowCredits = { showCredits = true },
@@ -574,10 +584,11 @@ class MainActivity : ComponentActivity() {
                     bottomSlot = {
                         when (slotKey) {
                             "trip" -> trip?.let { t ->
-                                TripCard(
-                                    label = if (t.errand) "Errand trip" else t.label,
-                                    distanceM = me?.let { Geo.distanceMeters(it.position, LatLng(t.lat, t.lon)) },
-                                    alarms = CardAlarms.of(t),
+                                RunningTripSlot(
+                                    t = t,
+                                    me = me?.position,
+                                    expanded = tripExpanded,
+                                    onExpandedChange = { tripExpanded = it },
                                     modeSection = tripModeSection,
                                     errand = errandSummary,
                                     onEnd = {
@@ -666,6 +677,7 @@ class MainActivity : ComponentActivity() {
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 // The sheet stops 24 dp below the status bar (UX-BRIEF §3.5; proxy review A).
                 modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 24.dp),
+                sheetMaxWidth = sheetMaxWidth(),
             ) {
                 SheetBarsFollowTheme()
                 ArmTripSheet(
@@ -750,26 +762,18 @@ class MainActivity : ComponentActivity() {
                 pendingAfterConsent = null
                 declined = true
             }
-            Dialog(
-                onDismissRequest = decline,
-                properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false),
-            ) {
-                FullScreenDialogWindow()
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    DisclosureScreen(
-                        onAccept = {
-                            scope.launch {
-                                consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = true)
-                                disclosed = true
-                                routeConsent.granted() // the record carries the current (v1.1.0) wording
-                                showDisclosure = false
-                                permissions.launch(locationPermissions())
-                            }
-                        },
-                        onDecline = decline,
-                    )
-                }
-            }
+            DisclosureDialog(
+                onAccept = {
+                    scope.launch {
+                        consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = true)
+                        disclosed = true
+                        routeConsent.granted() // the record carries the current (v1.1.0) wording
+                        showDisclosure = false
+                        permissions.launch(locationPermissions())
+                    }
+                },
+                onDecline = decline,
+            )
         }
 
         NotificationEndTripDialog(confirmEndFromNotification, tripActive, onClose = { confirmEndFromNotification = false }) {

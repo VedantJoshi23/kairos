@@ -161,6 +161,8 @@ fun TripCard(
     modeSection: (@Composable () -> Unit)? = null,
     /** An errand's next stop and stops (FEAT-ERRAND-TRIP §3), in place of the one-destination rows. */
     errand: (@Composable () -> Unit)? = null,
+    /** Collapses the card back to the trip widget (layout rework); null where it can't collapse. */
+    onCollapse: (() -> Unit)? = null,
 ) {
     var confirmEnd by remember { mutableStateOf(false) }
     ChromeSurface(shape = cardShape, border = Brand.Amber, borderWidth = 1.5.dp, modifier = Modifier.fillMaxWidth()) {
@@ -169,6 +171,11 @@ fun TripCard(
                 TripActivePill()
                 Spacer(Modifier.width(12.dp))
                 Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (onCollapse != null) {
+                    IconButton(onClick = onCollapse, modifier = Modifier.semantics { contentDescription = "Hide trip details" }) {
+                        Icon(KairosIcons.ExpandMore, null)
+                    }
+                }
             }
             if (errand != null) {
                 errand()
