@@ -4741,6 +4741,61 @@ claims:
 
 ---
 
+## EVD-085
+
+```yaml
+id: EVD-085
+type: repository
+source: Top search and the map style pill on m8/slice-1 (owner request relayed by the lead, 2026-12-14), commits 5855ecc and 83cdd42; CI run 49278043275 on 83cdd42 (every job green), artifact kairos-debug-apk
+received: 2026-12-14
+summary: >
+  The owner: "When the search bar is pressed the input still opens just above
+  the keyboard, I want that to stick to the top, and the terrain changing icon
+  now complete circle instead of an rounded oval, it used to be, so swiping
+  across does not feel intuitive". Built: tapping the search bar opens a
+  full-screen search panel (PlaceSearchPanel) whose field is pinned at the
+  top under the status bar (back arrow "Close search", the mode's
+  placeholder, "Clear search"), with the hint, notice, results (category
+  icons and dedupe, B3) and attribution listed top-down below it; the panel
+  ends at the keyboard (imePadding) and the results scroll in the height
+  left. System back or the arrow closes it, a pick drops the pin, the map's
+  chrome is hidden from TalkBack while it is open, and the status-bar icons
+  follow the theme. Field and results cap at 560 dp at the start edge in
+  landscape. The bottom search sheet (PlaceSearchSheet) is removed. The map
+  style control is a pill again (layers icon, style name ellipsised, 3D
+  badge, expand mark; min 104 dp, at most 45% of the row and 220 dp) between
+  the search bar and Settings; swipe left or right steps styles and the
+  content follows the finger, tap opens the picker, TalkBack keeps Next and
+  Previous map style. The search bar shows "Search" when its placeholder does
+  not fit (TalkBack reads the full words). On rows under 320 dp or at 150%
+  font and more the pill takes its own row under the search bar (TopRowFit).
+  The fling threshold is now converted from 600 dp/s to pixels. Tests:
+  TopSearchSemanticsTest (Compose: field focused at the top above the hint,
+  results below the field, attribution, pick, system back and the arrow
+  close, 48 dp arrow; the pill is 48 dp tall and at least 104 dp wide, swipes
+  both ways, and offers the two TalkBack actions) and LayoutReworkTest (JVM:
+  short search words, TopRowFit). MainActivity stays under detekt LargeClass.
+pipeline: repository
+processed: true
+claims:
+  - id: KC-244
+    statement: >
+      Search opens at the top: the field is pinned under the status bar with
+      the results below it and the keyboard below them, in portrait and
+      landscape; and the map style control is a swipeable pill with the style
+      name in the top row (or its own row when narrow or at large fonts).
+    status: fact
+    confidence: 75
+    evidence_ids: [EVD-085]
+    investigation: technical-architecture
+    notes: >
+      Covered by Compose semantics and JVM tests and the green CI run; not
+      yet seen on the owner's phone (QA-PLAN L.12 and L.13). DIV-015 gains a
+      note (pill back, mode stays in the rail); no new divergence.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |
