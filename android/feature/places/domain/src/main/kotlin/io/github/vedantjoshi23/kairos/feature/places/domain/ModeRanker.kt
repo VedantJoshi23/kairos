@@ -130,6 +130,5 @@ object ModeRanker {
         return sorted.filterIndexed { i, _ -> i !in cut }
     }
 
-    private fun Place.sameAs(o: Place): Boolean = name == o.name && osmKey == o.osmKey && osmValue == o.osmValue &&
-        Geo.distanceMeters(position, o.position) < SAME_PLACE_M
+    private fun Place.sameAs(o: Place): Boolean = name == o.name && osmKey == o.osmKey && osmValue == o.osmValue && Geo.distanceMeters(position, o.position) < SAME_PLACE_M
 }
