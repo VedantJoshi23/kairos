@@ -15,6 +15,7 @@ enum class Endpoint(val path: String) {
     SEARCH("/v1/search"),
     REVERSE("/v1/reverse"),
     ROUTE("/v1/route"),
+    ROUTE_MULTI("/v1/route/multi"),
 }
 
 /** The request body could not be read as the endpoint's request. Its message is never shown or logged. */
@@ -34,6 +35,7 @@ class Gateway(val config: GatewayConfig, engine: HttpClientEngine, clock: Clock 
         Endpoint.SEARCH to ClientLimiter(config.limits.searchPerMinute, clock),
         Endpoint.REVERSE to ClientLimiter(config.limits.reversePerMinute, clock),
         Endpoint.ROUTE to ClientLimiter(config.limits.routePerMinute, clock),
+        Endpoint.ROUTE_MULTI to ClientLimiter(config.limits.multiRoutePerMinute, clock),
     )
 
     /** Null if [clientAddress] may call [endpoint] now, else the 429 reply. */
@@ -46,6 +48,7 @@ class Gateway(val config: GatewayConfig, engine: HttpClientEngine, clock: Clock 
             Endpoint.SEARCH -> search(decode<SearchRequest>(body))
             Endpoint.REVERSE -> reverse(decode<ReverseRequest>(body))
             Endpoint.ROUTE -> route(decode<RouteRequest>(body))
+            Endpoint.ROUTE_MULTI -> multiRoute(decode<MultiRouteRequest>(body))
         }
     } catch (e: BadRequest) {
         problem(400, "invalid-request", "Invalid request", e.detail)
@@ -81,6 +84,45 @@ class Gateway(val config: GatewayConfig, engine: HttpClientEngine, clock: Clock 
         }
     }
 
+    /**
+     * The multi-stop route (ADR-0012 point 1; FEAT-PROVIDER-GATEWAY v1.1.0 §3). Optimised: OSRM
+     * `trip` for the order, then `route` through the stops in that order for the legs and the
+     * line, so the round trip's closing leg is never drawn. Fixed order: `route` alone. Both are
+     * cached by coarsened points and count against OSRM's 1 request/s. No route, as well as any
+     * provider failure, is a 503 (point 1); the client falls back to the straight line.
+     */
+    private suspend fun multiRoute(r: MultiRouteRequest): Reply {
+        if (r.stops.size !in 1..MAX_STOPS) throw BadRequest("stops must hold 1 to $MAX_STOPS points.")
+        val points = listOfNotNull(r.origin) + r.stops
+        if (points.size < 2) throw BadRequest("Send an origin and a stop, or two stops.")
+        if (points.any { !it.isValid() }) throw BadRequest("Every point must be a valid point.")
+        if (r.profile !in PROFILES) throw BadRequest("profile must be foot, bike or car.")
+        val coarse = points.map(Coarse::point)
+        val head = if (r.origin != null) 1 else 0
+        val free = r.stops.size - (if (head == 0) 1 else 0) - (if (r.fixedLast) 1 else 0)
+        val order: List<Int>? = when {
+            !r.optimise -> null
+            free <= 1 -> r.stops.indices.toList()
+            else -> when (val o = providers.trip(coarse, r.profile, r.fixedLast)) {
+                // The trip's order over every point, origin first: as indexes into the stops.
+                is Outcome.Ok -> o.value.drop(head).map { it - head }
+                else -> return multiFailure(o)
+            }
+        }
+        val visit = coarse.take(head) + (order ?: r.stops.indices.toList()).map { coarse[it + head] }
+        return when (val o = providers.routeVia(visit, r.profile)) {
+            is Outcome.Ok -> {
+                val v = o.value
+                val legs = v.legs.takeIf { it.size == visit.size - 1 } ?: return multiFailure(Outcome.Unavailable)
+                ok(MultiRouteResponse(r.profile, order, legs, v.distanceM, v.durationS, v.geometry, Attribution.OSRM, Attribution.OSM_COPYRIGHT, Attribution.FIX_THE_MAP))
+            }
+            else -> multiFailure(o)
+        }
+    }
+
+    private fun multiFailure(o: Outcome<*>): Reply =
+        if (o == Outcome.NoRoute) problem(503, "no-route", "No road route", "The provider found no road route through these points.") else failure(o)
+
     private fun failure(o: Outcome<*>): Reply = when (o) {
         Outcome.Busy -> problem(503, "provider-busy", "The provider is busy", "Try again shortly.", retryAfterS = BUSY_RETRY_S)
         Outcome.NoRoute -> problem(422, "no-route", "No route", "The provider found no route between these points.")
@@ -103,6 +145,7 @@ class Gateway(val config: GatewayConfig, engine: HttpClientEngine, clock: Clock 
         const val MIN_QUERY = 3
         const val MAX_QUERY = 200
         const val MAX_LIMIT = 10
+        const val MAX_STOPS = 10
         const val MAX_BODY_BYTES = 4_096L
         const val BUSY_RETRY_S = 5L
         const val UNAVAILABLE_RETRY_S = 10L

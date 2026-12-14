@@ -30,6 +30,25 @@ const val PHOTON_EMPTY = """{"type":"FeatureCollection","features":[]}"""
 const val OSRM_OK = """{"code":"Ok","routes":[{"distance":1234.5,"duration":321.0,
   "geometry":{"type":"LineString","coordinates":[[77.2090,28.6139],[77.2100,28.6200],[77.2195,28.6328]]}}],"waypoints":[]}"""
 
+/** A trip over 4 points (origin, then stops 0, 1, 2): visit stop 2, then 0, then 1. */
+const val OSRM_TRIP = """{"code":"Ok","trips":[{"legs":[],"distance":9000,"duration":900}],"waypoints":[
+  {"waypoint_index":0,"trips_index":0,"location":[72.8258,18.922]},
+  {"waypoint_index":2,"trips_index":0,"location":[72.8347,18.9398]},
+  {"waypoint_index":3,"trips_index":0,"location":[72.8311,18.9322]},
+  {"waypoint_index":1,"trips_index":0,"location":[72.82,18.93]}]}"""
+
+/** A route through 4 points, with 3 legs. */
+const val OSRM_MULTI = """{"code":"Ok","routes":[{"distance":6000.0,"duration":4800.0,
+  "geometry":{"type":"LineString","coordinates":[[72.8258,18.922],[72.82,18.93],[72.8347,18.9398],[72.8311,18.9322]]},
+  "legs":[{"distance":1000.0,"duration":800.0},{"distance":2000.0,"duration":1600.0},{"distance":3000.0,"duration":2400.0}]}],"waypoints":[]}"""
+
+/** A route between 2 points, with its one leg. */
+const val OSRM_ONE_LEG = """{"code":"Ok","routes":[{"distance":1234.5,"duration":321.0,
+  "geometry":{"type":"LineString","coordinates":[[72.8258,18.922],[72.8347,18.9398]]},
+  "legs":[{"distance":1234.5,"duration":321.0}]}],"waypoints":[]}"""
+
+const val OSRM_NO_TRIPS = """{"code":"NoTrips","message":"No trip visiting all destinations possible."}"""
+
 const val OSRM_NO_ROUTE = """{"code":"NoRoute","message":"Impossible route between points"}"""
 
 const val NOMINATIM_ONE = """{"place_id":1,"lat":"28.6139","lon":"77.2090","category":"highway","type":"residential",
@@ -52,6 +71,7 @@ fun testConfig(limits: ClientLimits = ClientLimits(), timeoutMs: Long = 500) = G
     photonUrl = "https://photon.test",
     nominatimUrl = "https://nominatim.test",
     osrmUrlTemplate = "https://osrm.test/routed-{profile}/route/v1/driving/",
+    osrmTripUrlTemplate = "https://osrm.test/routed-{profile}/trip/v1/driving/",
     providerTimeoutMs = timeoutMs,
     limits = limits,
     pacing = ProviderPacing(photonIntervalMs = 0, nominatimIntervalMs = 0, osrmIntervalMs = 0),

@@ -24,6 +24,42 @@ data class ReverseRequest(val point: Point)
 @Serializable
 data class RouteRequest(val from: Point, val to: Point, val profile: String)
 
+/**
+ * The multi-stop route (ADR-0012 point 1): [origin] (the user's position, absent with no fix),
+ * 1 to 10 [stops], and the profile. [optimise] asks for the order of visit; [fixedLast] keeps
+ * the last stop last. Coordinates and the mode only: no label, note or trip id (point 4).
+ */
+@Serializable
+data class MultiRouteRequest(
+    val origin: Point? = null,
+    val stops: List<Point>,
+    val profile: String,
+    val optimise: Boolean = false,
+    val fixedLast: Boolean = false,
+)
+
+/** One leg of a route: road metres and the router's seconds. */
+@Serializable
+data class LegDto(val distanceM: Double, val durationS: Double)
+
+/**
+ * [order] lists indexes into the request's stops in the order of visit (null unless optimised).
+ * [legs] join the origin, if any, and the stops in that order; [geometry] is the whole line as
+ * [lat, lon] pairs, with no closing leg back to the start.
+ */
+@Serializable
+data class MultiRouteResponse(
+    val profile: String,
+    val order: List<Int>?,
+    val legs: List<LegDto>,
+    val distanceM: Double,
+    val durationS: Double,
+    val geometry: List<List<Double>>,
+    val attribution: String,
+    val attributionUrl: String,
+    val fixTheMapUrl: String,
+)
+
 /** A place. [osmKey] and [osmValue] are the OSM tag, e.g. railway and station. */
 @Serializable
 data class PlaceDto(

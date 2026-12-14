@@ -25,11 +25,12 @@ sealed interface Outcome<out T> {
     data object NoRoute : Outcome<Nothing>
 }
 
-data class RouteResult(val distanceM: Double, val durationS: Double, val geometry: List<List<Double>>)
+data class RouteResult(val distanceM: Double, val durationS: Double, val geometry: List<List<Double>>, val legs: List<LegDto> = emptyList())
 
 /**
  * The provider adapters (DOM-GATEWAY §2; ADR-0004): Photon for search and, first, reverse;
- * Nominatim as the reverse fallback, never for typeahead (KC-088); OSRM for single-leg routes.
+ * Nominatim as the reverse fallback, never for typeahead (KC-088); OSRM for routes, and its
+ * `trip` service for the order of visit (ADR-0012).
  * Every call goes through its provider's [ProviderGate] and a coarsened-key cache.
  */
 class Providers(private val config: GatewayConfig, private val upstream: Upstream, clock: Clock) {
@@ -41,6 +42,7 @@ class Providers(private val config: GatewayConfig, private val upstream: Upstrea
     private val searchCache = TtlCache<String, List<PlaceDto>>(2_000, 10 * MINUTE, clock)
     private val reverseCache = TtlCache<String, Pair<PlaceDto, String>>(2_000, 60 * MINUTE, clock)
     private val routeCache = TtlCache<String, RouteResult>(1_000, 10 * MINUTE, clock)
+    private val tripCache = TtlCache<String, List<Int>>(1_000, 10 * MINUTE, clock)
 
     /** [bias] must already be coarsened. */
     suspend fun search(q: String, bias: Point?, limit: Int, lang: String?): Outcome<List<PlaceDto>> {
@@ -81,14 +83,15 @@ class Providers(private val config: GatewayConfig, private val upstream: Upstrea
     }
 
     /** [from] and [to] must already be coarsened. [profile] is foot, bike or car. */
-    suspend fun route(from: Point, to: Point, profile: String): Outcome<RouteResult> {
-        val key = listOf(profile, from.lat, from.lon, to.lat, to.lon).joinToString("|")
+    suspend fun route(from: Point, to: Point, profile: String): Outcome<RouteResult> = routeVia(listOf(from, to), profile)
+
+    /** The road route through [points] (2 or more, already coarsened) in the given order, with its legs. */
+    suspend fun routeVia(points: List<Point>, profile: String): Outcome<RouteResult> {
+        val key = (listOf(profile) + points.flatMap { listOf(it.lat, it.lon) }).joinToString("|")
         routeCache.get(key)?.let { return Outcome.Ok(it) }
-        val base = config.osrmUrlTemplate.replace("{profile}", profile)
-        val url = "$base${from.lon.plain()},${from.lat.plain()};${to.lon.plain()},${to.lat.plain()}"
+        val url = config.osrmUrlTemplate.replace("{profile}", profile) + lonLats(points)
         val params = listOf("overview" to "simplified", "geometries" to "geojson", "alternatives" to "false", "steps" to "false")
-        val f = fetch(osrm, url, params)
-        val text = when (f) {
+        val text = when (val f = fetch(osrm, url, params)) {
             is Fetch.Body -> f.text
             is Fetch.Status -> if (f.code == 400) f.text else return Outcome.Unavailable
             else -> return f.asFailure()
@@ -99,6 +102,32 @@ class Providers(private val config: GatewayConfig, private val upstream: Upstrea
             OsrmParsed.Invalid -> Outcome.Unavailable
         }
     }
+
+    /**
+     * The order of visit from OSRM `trip` (ADR-0012 point 1): indexes into [points] (already
+     * coarsened), starting with 0, the source. With [fixedLast], the last point stays last
+     * (`roundtrip=false&destination=last`); without, the trip is a round trip and the caller
+     * drops the closing leg by never routing it (KC-196).
+     */
+    suspend fun trip(points: List<Point>, profile: String, fixedLast: Boolean): Outcome<List<Int>> {
+        val key = (listOf(profile, fixedLast) + points.flatMap { listOf(it.lat, it.lon) }).joinToString("|")
+        tripCache.get(key)?.let { return Outcome.Ok(it) }
+        val url = config.osrmTripUrlTemplate.replace("{profile}", profile) + lonLats(points)
+        val shape = if (fixedLast) listOf("roundtrip" to "false", "destination" to "last") else listOf("roundtrip" to "true")
+        val params = listOf("source" to "first") + shape + listOf("overview" to "false", "steps" to "false")
+        val text = when (val f = fetch(osrm, url, params)) {
+            is Fetch.Body -> f.text
+            is Fetch.Status -> if (f.code == 400) f.text else return Outcome.Unavailable
+            else -> return f.asFailure()
+        }
+        return when (val parsed = parseOsrmTrip(text, points.size)) {
+            is OsrmTripParsed.Order -> Outcome.Ok(parsed.order.also { tripCache.put(key, it) })
+            OsrmTripParsed.NoTrip -> Outcome.NoRoute
+            OsrmTripParsed.Invalid -> Outcome.Unavailable
+        }
+    }
+
+    private fun lonLats(points: List<Point>) = points.joinToString(";") { "${it.lon.plain()},${it.lat.plain()}" }
 
     private suspend fun fetch(gate: ProviderGate, url: String, params: List<Pair<String, String>>): Fetch {
         if (!gate.acquire()) return Fetch.Busy
@@ -175,12 +204,47 @@ internal fun parseOsrm(text: String): OsrmParsed = runCatching {
                 val a = pair.jsonArray
                 listOf(Coarse.round(a[1].jsonPrimitive.double, 5), Coarse.round(a[0].jsonPrimitive.double, 5))
             }
-            OsrmParsed.Route(RouteResult(route["distance"]!!.jsonPrimitive.double, route["duration"]!!.jsonPrimitive.double, thin(coords, Providers.MAX_GEOMETRY_POINTS)))
+            val legs = (route["legs"] as? JsonArray).orEmpty().map { leg ->
+                val l = leg.jsonObject
+                LegDto(l["distance"]!!.jsonPrimitive.double, l["duration"]!!.jsonPrimitive.double)
+            }
+            OsrmParsed.Route(RouteResult(route["distance"]!!.jsonPrimitive.double, route["duration"]!!.jsonPrimitive.double, thin(coords, Providers.MAX_GEOMETRY_POINTS), legs))
         }
         "NoRoute", "NoSegment" -> OsrmParsed.NoRoute
         else -> OsrmParsed.Invalid
     }
 }.getOrDefault(OsrmParsed.Invalid)
+
+internal sealed interface OsrmTripParsed {
+    data class Order(val order: List<Int>) : OsrmTripParsed
+
+    /** NoTrips, NoRoute or NoSegment, or the points split into more than one trip. */
+    data object NoTrip : OsrmTripParsed
+
+    data object Invalid : OsrmTripParsed
+}
+
+/**
+ * An OSRM trip answer for [count] input points: the input indexes sorted by each waypoint's
+ * `waypoint_index`. Every point must be in the one trip, and the order a permutation.
+ */
+internal fun parseOsrmTrip(text: String, count: Int): OsrmTripParsed = runCatching {
+    val root = Json.parseToJsonElement(text).jsonObject
+    when (root.str("code")) {
+        "Ok" -> {
+            val waypoints = root["waypoints"]!!.jsonArray.map { it.jsonObject }
+            val split = waypoints.any { (it["trips_index"]?.jsonPrimitive?.doubleOrNull ?: 0.0) != 0.0 }
+            val order = waypoints.withIndex().sortedBy { it.value["waypoint_index"]!!.jsonPrimitive.double }.map { it.index }
+            when {
+                split -> OsrmTripParsed.NoTrip
+                waypoints.size != count || order.firstOrNull() != 0 -> OsrmTripParsed.Invalid
+                else -> OsrmTripParsed.Order(order)
+            }
+        }
+        "NoTrips", "NoRoute", "NoSegment" -> OsrmTripParsed.NoTrip
+        else -> OsrmTripParsed.Invalid
+    }
+}.getOrDefault(OsrmTripParsed.Invalid)
 
 /** Every k-th point, always keeping the first and the last. */
 internal fun <T> thin(points: List<T>, max: Int): List<T> {

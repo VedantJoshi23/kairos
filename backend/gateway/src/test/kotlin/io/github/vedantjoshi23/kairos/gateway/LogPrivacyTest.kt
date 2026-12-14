@@ -53,6 +53,10 @@ class LogPrivacyTest {
         "/v1/reverse" to """{"point":$point}""",
         "/v1/route" to """{"from":$point,"to":{"lat":28.6328,"lon":77.2195},"profile":"bike"}""",
         "/v1/route" to """{"from":$point,"to":$point,"profile":"bike","label":"Home"}""",
+        "/v1/route/multi" to """{"origin":$point,"stops":[{"lat":28.6328,"lon":77.2195},$point],"profile":"foot","optimise":true}""",
+        "/v1/route/multi" to """{"origin":$point,"stops":[$point],"profile":"car","optimise":false}""",
+        "/v1/route/multi" to """{"origin":$point,"stops":[{"lat":28.6328,"lon":77.2195,"label":"Grocer A"}],"profile":"foot"}""",
+        "/v1/route/multi?lat=${Secret.LAT}" to """{"stops":[$point,$point],"profile":"foot"}""",
         "/v1/search" to """{"q":"x","bias":$point""",
         "/v1/search?lat=${Secret.LAT}&lon=${Secret.LON}" to """{"q":"chai"}""",
         "/v1/${Secret.LAT},${Secret.LON}" to point,
@@ -77,7 +81,8 @@ class LogPrivacyTest {
         val lines = appender.list.map { e ->
             listOfNotNull(e.loggerName, e.formattedMessage, e.throwableProxy?.className, e.throwableProxy?.message).joinToString(" ")
         }
-        assertTrue(lines.any { it.contains("POST /v1/route") }, "the access log ran: $lines")
+        assertTrue(lines.any { it.contains("POST /v1/route ") }, "the access log ran: $lines")
+        assertTrue(lines.any { it.contains("POST /v1/route/multi ") }, "the multi-stop route was logged: $lines")
         val decimal = Regex("\\d{1,3}\\.\\d{3,}")
         lines.forEach { line ->
             Secret.fragments.forEach { if (line.contains(it)) fail("log line holds a coordinate fragment '$it': $line") }
@@ -86,7 +91,13 @@ class LogPrivacyTest {
     }
 
     @Test fun successLogsHoldNoCoordinates() {
-        exercise { req -> if (req.url.host == "osrm.test") json(OSRM_OK) else json(PHOTON_ONE) }
+        exercise { req ->
+            when {
+                req.url.encodedPath.contains("/trip/") -> json(OSRM_TRIP)
+                req.url.host == "osrm.test" -> json(OSRM_MULTI)
+                else -> json(PHOTON_ONE)
+            }
+        }
         assertNoCoordinates()
     }
 

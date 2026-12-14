@@ -41,4 +41,19 @@ class ParsersTest {
         assertEquals(4_999, thinned.last())
         assertEquals(points.take(10), thin(points.take(10), 1_000))
     }
+
+    @Test fun aTripAnswerBecomesTheOrderOfVisit() {
+        assertEquals(OsrmTripParsed.Order(listOf(0, 3, 1, 2)), parseOsrmTrip(OSRM_TRIP, 4))
+        assertEquals(OsrmTripParsed.NoTrip, parseOsrmTrip(OSRM_NO_TRIPS, 4))
+        assertEquals(OsrmTripParsed.Invalid, parseOsrmTrip(OSRM_TRIP, 5), "a missing point is not an order")
+        assertEquals(OsrmTripParsed.Invalid, parseOsrmTrip("<html>", 4))
+        val split = OSRM_TRIP.replace("\"waypoint_index\":1,\"trips_index\":0", "\"waypoint_index\":1,\"trips_index\":1")
+        assertEquals(OsrmTripParsed.NoTrip, parseOsrmTrip(split, 4), "points in two trips cannot be one errand")
+    }
+
+    @Test fun aRouteThroughSeveralPointsKeepsItsLegs() {
+        val route = assertIs<OsrmParsed.Route>(parseOsrm(OSRM_MULTI)).result
+        assertEquals(listOf(LegDto(1000.0, 800.0), LegDto(2000.0, 1600.0), LegDto(3000.0, 2400.0)), route.legs)
+        assertEquals(listOf(18.922, 72.8258), route.geometry.first())
+    }
 }
