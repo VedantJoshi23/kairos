@@ -9,9 +9,10 @@ import io.github.vedantjoshi23.kairos.core.kernel.LatLng
  */
 enum class RouteMode { WALK, CYCLE, DRIVE, RAIL }
 
-/** Where an order or a multi-stop line came from. Only [STRAIGHT_LINE] exists until the gateway's multi-stop route (slice R1). */
+/** Where an order or a multi-stop line came from: the device's straight line, or the gateway's road router (slice R1). */
 enum class RouteSource {
     STRAIGHT_LINE,
+    ROAD,
 }
 
 /**
@@ -32,20 +33,32 @@ enum class StraightLineCause(val label: String) {
 /**
  * A suggested order of visit. [order] lists indexes into the stops that were passed in, each
  * once. [label] is shown with it, and [cause] says why a straight-line order was given (null
- * only for a road order, from slice R1). A suggestion carries no ETA: it is never an alarm
+ * only for a road order, [RouteSource.ROAD]). A suggestion carries no ETA: it is never an alarm
  * promise (Law 2; DOM-ROUTING Invariant 1).
  */
 data class OrderSuggestion(val order: List<Int>, val source: RouteSource, val label: String, val cause: StraightLineCause? = null)
 
-/** One leg of a [MultiRoute]: straight-line metres, and a duration only from a road route (none offline). */
+/** One leg of a [MultiRoute]: road metres and the router's seconds from a road route; straight-line metres and no duration otherwise. */
 data class RouteLeg(val distanceM: Double, val durationS: Double?)
 
 /**
  * The line through the stops in the given order (DOM-ROUTING §4 `multiRoute`). [points] is the
- * origin, if there was one, then every stop, in order; [legs] joins consecutive points.
+ * origin, if there was one, then every stop, in order; [legs] joins consecutive points. [line]
+ * is what the map draws: the road geometry for a [RouteSource.ROAD] route, else [points].
+ * [attribution] names the router (R11). Display only: it never reaches an alarm (Law 2).
  */
-data class MultiRoute(val points: List<LatLng>, val legs: List<RouteLeg>, val source: RouteSource, val label: String) {
+data class MultiRoute(
+    val points: List<LatLng>,
+    val legs: List<RouteLeg>,
+    val source: RouteSource,
+    val label: String,
+    val line: List<LatLng> = points,
+    val attribution: String? = null,
+) {
     val totalM: Double get() = legs.sumOf { it.distanceM }
+
+    /** The total road estimate, only when every leg has one. */
+    val totalS: Double? get() = legs.takeIf { l -> l.isNotEmpty() && l.all { it.durationS != null } }?.sumOf { it.durationS ?: 0.0 }
 }
 
 /** Why a road preview is not shown (FEAT-ROUTE-PREVIEW §3, §7). The visible text and the TalkBack text are the same. */

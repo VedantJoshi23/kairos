@@ -60,9 +60,9 @@ object StraightLinePath {
 }
 
 /**
- * [RoutingApi] with no network (slice E5; Law 9). There is no gateway yet, so every mode gets
- * the straight-line answer, and Rail always will (DOM-ROUTING v1.2.0 §4). Nothing is queued
- * for later (FEAT-ERRAND-TRIP §7).
+ * [RoutingApi] with no network (slice E5; Law 9): every mode gets the straight-line answer, and
+ * Rail always does (DOM-ROUTING v1.2.0 §4). [GatewayRouting] falls back to it. Nothing is
+ * queued for later (FEAT-ERRAND-TRIP §7).
  */
 class OfflineRouting : RoutingApi {
     override suspend fun suggestOrder(origin: LatLng?, stops: List<LatLng>, mode: RouteMode, fixedLast: Int?): OrderSuggestion =

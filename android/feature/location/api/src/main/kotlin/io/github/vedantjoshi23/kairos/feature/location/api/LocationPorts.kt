@@ -24,6 +24,27 @@ interface ConsentApi {
 
     /** When the consent now in force was given (wall-clock ms), or null if none is in force. Read-only, for Settings. */
     suspend fun recordedAtMillis(kind: ConsentKind): Long? = null
+
+    /**
+     * The disclosure wording ([DisclosureVersion]) of the consent now in force, or null if none
+     * is in force (FEAT-LOCATION-CONSENT v1.1.0 §3). [record] always stores the current wording.
+     */
+    suspend fun inForceVersion(kind: ConsentKind): Int? = null
+}
+
+/**
+ * The prominent disclosure's wording, recorded with each consent (FEAT-LOCATION-CONSENT v1.1.0
+ * §3). A consent of an earlier wording still covers alarms, locate-me, parking and reveal; route
+ * and order requests and guidance need [ROUTES] or later, shown before the first such request.
+ */
+object DisclosureVersion {
+    /** v1.0.0: alarms, locate-me, parking and the exploration map. */
+    const val FIRST = 1
+
+    /** v1.1.0: adds errand route and order requests and turn-by-turn guidance (ADR-0012, ADR-0013). */
+    const val ROUTES = 2
+
+    const val CURRENT = ROUTES
 }
 
 /**

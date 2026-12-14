@@ -105,6 +105,9 @@ object RouteText {
         is RoutePreview.Unavailable -> null
     }
 
+    /** True when the shown preview follows the roads. */
+    fun isRoad(state: RouteState): Boolean = (state as? RouteState.Shown)?.preview is RoutePreview.Road
+
     /** The points to draw: the road line or Rail's straight line; nothing when unavailable. */
     fun line(state: RouteState): List<LatLng> = ((state as? RouteState.Shown)?.preview).let { p ->
         when (p) {
@@ -138,9 +141,12 @@ class RouteRunner(
     }
 }
 
-/** The line on the map: the previewed route when there is one, else the errand path (both PATH overlays, in order). */
-fun lineOverlays(routeLine: List<LatLng>, errandRoute: MultiRoute?): List<Overlay> = when {
-    routeLine.isNotEmpty() -> routeLine.mapIndexed { i, p -> Overlay("route-$i", Overlay.Kind.PATH, p.lat, p.lon, "") }
+/**
+ * The line on the map: the previewed route when there is one, else the trip or errand line, in
+ * order. Road geometry is drawn solid (ROAD_PATH), a straight line dashed (PATH).
+ */
+fun lineOverlays(routeLine: List<LatLng>, errandRoute: MultiRoute?, routeIsRoad: Boolean = false): List<Overlay> = when {
+    routeLine.isNotEmpty() -> routeLine.mapIndexed { i, p -> Overlay("route-$i", if (routeIsRoad) Overlay.Kind.ROAD_PATH else Overlay.Kind.PATH, p.lat, p.lon, "") }
     else -> pathOverlays(errandRoute)
 }
 

@@ -38,9 +38,11 @@ import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
 /**
  * Prominent disclosure, a full-screen route shown before any system location prompt
  * (R6; STD-COMPLIANCE rule 2; FEAT-LOCATION-CONSENT §3; UX-BRIEF §3.8). It says
- * "location", names all four location features and states trip-time collection.
- * System back means "Not now". The copy was reviewed against KC-092 by the owner proxy;
- * later edits need a new proxy review.
+ * "location", names every location feature and states trip-time collection.
+ * System back means "Not now". The v1.0.0 copy was reviewed against KC-092 by the owner
+ * proxy. The v1.1.0 wording (DisclosureVersion.ROUTES; slice R1) adds errand routes and
+ * order and turn-by-turn guidance, which send positions to Kairos's server transiently,
+ * as FEAT-LOCATION-CONSENT v1.1.0 §3 requires; it awaits the same proxy review.
  */
 @Composable
 fun DisclosureScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
@@ -68,6 +70,12 @@ fun DisclosureScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
                     FeatureRow(KairosIcons.MyLocation, "Locate me", ", to show where you are on the map.")
                     FeatureRow(KairosIcons.LocalParking, "Parking", ", to remember where you parked, when you use it.")
                     FeatureRow(KairosIcons.Explore, "Exploration map", ", to reveal places you visit, if you turn it on.")
+                    FeatureRow(
+                        KairosIcons.Navigation,
+                        "Errand routes and turn-by-turn guidance",
+                        ", to suggest an order for your stops and draw road routes. During a trip, your position and your stops' " +
+                            "positions are sent to Kairos's server for these requests, and are not kept.",
+                    )
                 }
                 Surface(
                     color = MaterialTheme.colorScheme.secondaryContainer,

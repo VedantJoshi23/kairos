@@ -1,0 +1,105 @@
+package io.github.vedantjoshi23.kairos
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import io.github.vedantjoshi23.kairos.core.kernel.LatLng
+import io.github.vedantjoshi23.kairos.feature.location.ui.DisclosureScreen
+import io.github.vedantjoshi23.kairos.feature.routing.api.MultiRoute
+import io.github.vedantjoshi23.kairos.feature.routing.api.RouteMode
+import io.github.vedantjoshi23.kairos.feature.routing.api.RoutingApi
+import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/*
+ * The road line in the composition root (slice R1; ADR-0012; FEAT-ROUTE-PREVIEW v1.1.0 §3).
+ * During a trip, single-destination or errand, and in the errand plan, the line runs from "You"
+ * through the stops still to visit, along the roads in Walk, Cycle and Road, and straight in
+ * Rail or when the road router can't answer. It is display only: alarms stay on straight-line
+ * distance and never wait for it (Law 2; DOM-ROUTING Invariant 1).
+ */
+
+/**
+ * Whether the v1.1.0 disclosure, which names route and order requests, is in force
+ * (FEAT-LOCATION-CONSENT v1.1.0 §3). Routing reads it before every multi-stop request; until
+ * it is true, every line and order is the straight one and nothing is sent.
+ */
+@Singleton
+class RouteDisclosureGate @Inject constructor() {
+    @Volatile var allowed: Boolean = false
+}
+
+/** The stops a running trip's line goes through: an errand's stops still to visit, or the one destination. */
+fun activeTripPathStops(t: TripService.Companion.Status): List<PathStop> =
+    if (t.errand) tripPathStops(t) else listOf(PathStop("destination", t.label, LatLng(t.lat, t.lon)))
+
+/**
+ * True when drawing these stops would ask the road router (Walk, Cycle or Road, with at least
+ * two points), so the v1.1.0 disclosure must come first.
+ */
+fun wantsRoadRoute(stops: List<PathStop>, mode: RouteMode, hasFix: Boolean): Boolean =
+    mode != RouteMode.RAIL && stops.isNotEmpty() && stops.size + (if (hasFix) 1 else 0) >= 2
+
+/**
+ * Where a road line starts (ADR-0012 point 2: a route request goes out on a user action or a
+ * stop edit, never polled). The origin is the fix held when the stops, their order, the mode
+ * or the consent last changed, or the first fix after that; later fixes don't move it, so a
+ * walk along the line asks nothing. A straight line (Rail, or no consent) has no request to
+ * save and follows the fix.
+ */
+class PathOrigin {
+    private var held: LatLng? = null
+
+    fun of(me: LatLng?, followsFix: Boolean): LatLng? {
+        if (followsFix) return me
+        if (held == null) held = me
+        return held
+    }
+}
+
+/**
+ * The line through [stops] in order (slice R1). Asked again only when the stops, the order, the
+ * mode, the consent or the held origin change; the last line stays drawn until the new one is
+ * in, and [RoutingApi] answers repeats from memory.
+ */
+@Composable
+fun rememberErrandPath(routing: RoutingApi, me: LatLng?, stops: List<PathStop>, mode: RouteMode, roadAllowed: Boolean): MultiRoute? {
+    val anchor = remember(stops, mode, roadAllowed) { PathOrigin() }
+    val origin = anchor.of(me, followsFix = mode == RouteMode.RAIL || !roadAllowed)
+    var route by remember { mutableStateOf<MultiRoute?>(null) }
+    LaunchedEffect(routing, origin, stops, mode, roadAllowed) {
+        route = if (stops.isEmpty()) null else routing.multiRoute(origin, stops.map { it.position }, mode)
+    }
+    return route
+}
+
+/** True when [route] starts at "You" for [stops] (the origin plus every stop). */
+fun startsAtYou(route: MultiRoute?, stops: List<PathStop>): Boolean = route != null && route.points.size == stops.size + 1
+
+/**
+ * The v1.1.0 disclosure for a user whose consent was given on the earlier wording
+ * (FEAT-LOCATION-CONSENT v1.1.0 §3), in its own full-screen window like the first one. Back or
+ * outside is "Not now".
+ */
+@Composable
+fun RouteDisclosureDialog(onAccept: () -> Unit, onDecline: () -> Unit) {
+    Dialog(
+        onDismissRequest = onDecline,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false),
+    ) {
+        FullScreenDialogWindow()
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            DisclosureScreen(onAccept = onAccept, onDecline = onDecline)
+        }
+    }
+}

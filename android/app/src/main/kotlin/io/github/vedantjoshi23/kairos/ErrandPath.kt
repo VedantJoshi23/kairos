@@ -1,11 +1,10 @@
 package io.github.vedantjoshi23.kairos
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.produceState
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.map.platform.Overlay
 import io.github.vedantjoshi23.kairos.feature.routing.api.MultiRoute
 import io.github.vedantjoshi23.kairos.feature.routing.api.RouteMode
+import io.github.vedantjoshi23.kairos.feature.routing.api.RouteSource
 import io.github.vedantjoshi23.kairos.feature.routing.api.RoutingApi
 import io.github.vedantjoshi23.kairos.feature.trip.domain.StopState
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
@@ -36,25 +35,25 @@ fun TravelMode.routeMode(): RouteMode = when (this) {
 }
 
 /**
- * The errand path (slice E5; ADR-0012 point 3): from "You" when a fix is held, through [stops]
- * in order. Recomputed when the fix, the stops or the mode change; it never moves the camera.
+ * The path for the sheets: legs named "You" and by stop, with the road estimate per leg and in
+ * total and the router's attribution on a road route (slice R1); null until the line matches [stops].
  */
-@Composable
-fun rememberErrandPath(routing: RoutingApi, me: LatLng?, stops: List<PathStop>, mode: RouteMode): MultiRoute? =
-    produceState<MultiRoute?>(null, routing, me, stops, mode) {
-        value = if (stops.isEmpty()) null else routing.multiRoute(me, stops.map { it.position }, mode)
-    }.value
-
-/** The path for the sheets: legs named "You" and by stop; null until the line matches [stops]. */
 fun pathView(route: MultiRoute?, hasOrigin: Boolean, stops: List<PathStop>): PathView? {
     val names = listOfNotNull("You".takeIf { hasOrigin }) + stops.map { it.name }
     if (route == null || route.points.size != names.size) return null
-    return PathView(route.label, route.legs.mapIndexed { i, leg -> PathLegView(names[i], names[i + 1], leg.distanceM) })
+    val legs = route.legs.mapIndexed { i, leg -> PathLegView(names[i], names[i + 1], leg.distanceM, leg.durationS?.let(RouteText::duration)) }
+    return PathView(route.label, legs, route.totalS?.let(RouteText::duration), route.attribution)
 }
 
-/** The line on the map: its points as PATH overlays, in the planned order (DOM-MAP v1.1.0 §4). */
-fun pathOverlays(route: MultiRoute?): List<Overlay> =
-    route?.points.orEmpty().mapIndexed { i, p -> Overlay("path-$i", Overlay.Kind.PATH, p.lat, p.lon, "") }
+/**
+ * The line on the map, in the planned order (DOM-MAP v1.1.0 §4): a road route's geometry as
+ * ROAD_PATH overlays (drawn solid), else the straight segments as PATH overlays (dashed).
+ */
+fun pathOverlays(route: MultiRoute?): List<Overlay> {
+    val road = route?.source == RouteSource.ROAD
+    val kind = if (road) Overlay.Kind.ROAD_PATH else Overlay.Kind.PATH
+    return (if (road) route?.line else route?.points).orEmpty().mapIndexed { i, p -> Overlay("path-$i", kind, p.lat, p.lon, "") }
+}
 
 /** "Suggest order" in the plan (FEAT-ERRAND-TRIP §3): from the held fix, or the first stop with none. */
 suspend fun suggestPlanOrder(state: ErrandUiState, routing: RoutingApi, me: LatLng?, mode: RouteMode) {

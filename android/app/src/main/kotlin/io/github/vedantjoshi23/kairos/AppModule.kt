@@ -37,9 +37,16 @@ object AppModule {
     fun gatewayTransport(bootstrap: dagger.Lazy<BootstrapClient>): GatewayTransport =
         HttpsGatewayTransport(baseUrl = { bootstrap.get().current().config.apiBaseUrl })
 
-    /** BC7: the road preview through the gateway; the order of visit and the errand line stay on the device until R1 (Law 9). */
+    /**
+     * BC7: the road preview, the order of visit and the trip and errand line through the gateway
+     * (slices 3 and R1). Multi-stop requests wait for the v1.1.0 disclosure ([RouteDisclosureGate]);
+     * offline or failing, every call answers by straight line (Law 9).
+     */
     @Provides @Singleton
-    fun routing(transport: GatewayTransport): RoutingApi = GatewayRouting(GatewayRoutePort(transport))
+    fun routing(transport: GatewayTransport, gate: RouteDisclosureGate): RoutingApi {
+        val port = GatewayRoutePort(transport)
+        return GatewayRouting(port, multiPort = port, roadAllowed = { gate.allowed })
+    }
 
     /** BC6: search through the gateway, falling back to the device (FEAT-PLACE-SEARCH §3; DIV-011). */
     @Provides @Singleton

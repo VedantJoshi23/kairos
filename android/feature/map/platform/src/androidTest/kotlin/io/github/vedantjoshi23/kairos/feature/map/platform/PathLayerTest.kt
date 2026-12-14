@@ -15,6 +15,7 @@ import org.junit.runner.RunWith
 import org.maplibre.android.MapLibre
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.geojson.LineString
 import java.util.concurrent.CountDownLatch
@@ -80,10 +81,29 @@ class PathLayerTest {
         }
     }
 
+    @Test fun aRoadLineIsSolidAndAStraightLineDashedOnTheSameSource() {
+        val style = loadStyle()
+        fun visibility(id: String) = (style.getLayer(id) as LineLayer).visibility.value
+        rule.runOnUiThread { drawOverlaysForTest(style, withPath(path, kind = Overlay.Kind.ROAD_PATH)) }
+        rule.runOnIdle {
+            assertEquals(Property.VISIBLE, visibility(ROAD_PATH_LAYER))
+            assertEquals(Property.NONE, visibility(PATH_LAYER))
+            assertEquals(PATH_SOURCE, (style.getLayer(ROAD_PATH_LAYER) as LineLayer).sourceId)
+            val ids = style.layers.map { it.id }
+            assertTrue("the road line under the markers", ids.indexOf(ROAD_PATH_LAYER) < ids.indexOf(MARKER_BASE_LAYER))
+        }
+        // Offline, the same stops fall back to the dashed straight line.
+        rule.runOnUiThread { drawOverlaysForTest(style, withPath(path)) }
+        rule.runOnIdle {
+            assertEquals(Property.NONE, visibility(ROAD_PATH_LAYER))
+            assertEquals(Property.VISIBLE, visibility(PATH_LAYER))
+        }
+    }
+
     /** A stop marker, then the path points in order, as app/ passes them. */
-    private fun withPath(points: List<Pair<Double, Double>>) =
+    private fun withPath(points: List<Pair<Double, Double>>, kind: Overlay.Kind = Overlay.Kind.PATH) =
         listOf(Overlay("s1", Overlay.Kind.DESTINATION, 19.02, 72.84, "1 · A")) +
-            points.mapIndexed { i, p -> Overlay("path-$i", Overlay.Kind.PATH, p.first, p.second, "") }
+            points.mapIndexed { i, p -> Overlay("path-$i", kind, p.first, p.second, "") }
 
     /** A real MapView with an offline style (a background only), on the test activity. */
     private fun loadStyle(): Style {

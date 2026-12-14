@@ -52,6 +52,9 @@ data class Overlay(val id: String, val kind: Kind, val lat: Double, val lon: Dou
 
         /** A point of the errand path (slice E5): the PATH points, in list order, draw one line with no marker or label. */
         PATH,
+
+        /** A point of a road line (slice R1): like [PATH], but drawn solid, because it follows the roads. */
+        ROAD_PATH,
     }
 }
 
@@ -313,6 +316,7 @@ internal const val MARKER_BASE_LAYER = "kairos-destination-edge"
 internal const val PATH_SOURCE = "kairos-path"
 internal const val PATH_CASING_LAYER = "kairos-path-casing"
 internal const val PATH_LAYER = "kairos-path"
+internal const val ROAD_PATH_LAYER = "kairos-path-road"
 
 /** One straight [LineString] through [path] ((lat, lon) pairs) in the given order; nothing for fewer than 2 points. */
 internal fun pathCollection(path: List<Pair<Double, Double>>): FeatureCollection =
@@ -323,16 +327,18 @@ internal fun pathCollection(path: List<Pair<Double, Double>>): FeatureCollection
     }
 
 /**
- * The errand path (DOM-MAP v1.1.0 §4, "the multi-stop route line"; ADR-0012 point 3): straight
- * segments in the planned order. A fixed brand colour with an Ink casing, like the markers, so
- * it reads on every skin (UX-BRIEF §1.3 rule 5); dashed, because it is a straight line and not
- * a road. Its own GeoJSON source, so it never uses the skin's `boundary` source-layer (Law 12).
+ * The errand path and route line (DOM-MAP v1.1.0 §4, "the multi-stop route line"; ADR-0012):
+ * the points in the planned order. A fixed brand colour with an Ink casing, like the markers, so
+ * it reads on every skin (UX-BRIEF §1.3 rule 5). Dashed when it is a straight line; solid when
+ * [road], because it follows the roads (slice R1): two line layers on one source, one visible.
+ * Its own GeoJSON source, so it never uses the skin's `boundary` source-layer (Law 12).
  */
-internal fun drawPath(style: Style, path: List<Pair<Double, Double>>) {
+internal fun drawPath(style: Style, path: List<Pair<Double, Double>>, road: Boolean = false) {
     val collection = pathCollection(path)
     val existing = style.getSourceAs<GeoJsonSource>(PATH_SOURCE)
     if (existing != null) {
         existing.setGeoJson(collection)
+        showPathKind(style, road)
         return
     }
     style.addSource(GeoJsonSource(PATH_SOURCE, collection))
@@ -348,13 +354,22 @@ internal fun drawPath(style: Style, path: List<Pair<Double, Double>>) {
         PropertyFactory.lineDasharray(arrayOf(2f, 1.5f)),
         PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
     )
-    if (style.getLayer(MARKER_BASE_LAYER) != null) {
-        style.addLayerBelow(casing, MARKER_BASE_LAYER)
-        style.addLayerBelow(line, MARKER_BASE_LAYER)
-    } else {
-        style.addLayer(casing)
-        style.addLayer(line)
+    val roadLine = LineLayer(ROAD_PATH_LAYER, PATH_SOURCE).withProperties(
+        PropertyFactory.lineColor(Amber),
+        PropertyFactory.lineWidth(4f),
+        PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+        PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+    )
+    for (layer in listOf(casing, line, roadLine)) {
+        if (style.getLayer(MARKER_BASE_LAYER) != null) style.addLayerBelow(layer, MARKER_BASE_LAYER) else style.addLayer(layer)
     }
+    showPathKind(style, road)
+}
+
+/** Shows the solid road layer or the dashed straight one, never both. */
+private fun showPathKind(style: Style, road: Boolean) {
+    style.getLayer(PATH_LAYER)?.setProperties(PropertyFactory.visibility(if (road) Property.NONE else Property.VISIBLE))
+    style.getLayer(ROAD_PATH_LAYER)?.setProperties(PropertyFactory.visibility(if (road) Property.VISIBLE else Property.NONE))
 }
 
 /** [drawOverlays] for the instrumented tests. */
@@ -365,8 +380,10 @@ internal fun drawOverlaysForTest(style: Style, overlays: List<Overlay>) = drawOv
  * never moves the camera: only the user, locate-me and a trip's follow do (EVD-077).
  */
 private fun drawOverlays(style: Style, overlays: List<Overlay>) {
-    drawPath(style, overlays.filter { it.kind == Overlay.Kind.PATH }.map { it.lat to it.lon })
-    val features = overlays.filter { it.kind != Overlay.Kind.PATH }.map { o ->
+    val road = overlays.filter { it.kind == Overlay.Kind.ROAD_PATH }
+    val line = road.ifEmpty { overlays.filter { it.kind == Overlay.Kind.PATH } }
+    drawPath(style, line.map { it.lat to it.lon }, road = road.isNotEmpty())
+    val features = overlays.filter { it.kind != Overlay.Kind.PATH && it.kind != Overlay.Kind.ROAD_PATH }.map { o ->
         Feature.fromGeometry(Point.fromLngLat(o.lon, o.lat)).also {
             it.addStringProperty("kind", o.kind.name)
             it.addStringProperty("label", o.label)

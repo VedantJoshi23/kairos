@@ -60,7 +60,7 @@ class GatewayRoutingTest {
         }
     }
 
-    @Test fun orderAndLineStayOnTheDeviceUntilR1() = runBlocking<Unit> {
+    @Test fun withNoMultiStopPortOrderAndLineStayOnTheDevice() = runBlocking<Unit> {
         val port = RecordingPort(ok)
         val routing = GatewayRouting(port)
         routing.suggestOrder(from, listOf(to, from), RouteMode.WALK)
