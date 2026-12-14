@@ -96,4 +96,7 @@ dependencies {
     // The errand alarm screen over the keyguard (FEAT-ERRAND-TRIP §3; slice E4).
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
+    // createComposeRule's host activity for the trip widget semantics test (layout rework); debug builds only.
+    debugImplementation(platform(libs.compose.bom))
+    debugImplementation(libs.compose.ui.test.manifest)
 }
