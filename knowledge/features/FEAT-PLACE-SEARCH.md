@@ -1,7 +1,7 @@
 ---
 id: FEAT-PLACE-SEARCH
 title: "Kairos — Feature: Place Search (Online + Offline)"
-version: 1.2.0
+version: 1.2.1
 status: Frozen
 owner: Vedant Joshi
 reviewers:
@@ -37,7 +37,10 @@ complexity: Medium
 
 ## Feature: Place Search (Online + Offline)
 
-> **v1.2.0 is Frozen** (2026-12-14, EVD-080, EVD-083), after owner-proxy
+> **v1.2.1 is Frozen** (2026-12-14, EVD-087), after owner-proxy approval
+> (KC-247): result rows carry a category icon, identical rows show once
+> (DIV-016), and boost-query extras that repeat a listed row are dropped.
+> **v1.2.0 was Frozen** (2026-12-14, EVD-080, EVD-083), after owner-proxy
 > approval with edits P1–P3 (KC-241): the tier B table follows the tags
 > Photon and the pack actually return (KC-238).
 > **v1.1.0 was Frozen** (2026-12-10, EVD-062, ADR-0014,
@@ -93,9 +96,27 @@ add no module dependency.
 
   Then everything else. Rules:
   - the order is stable within each tier: provider order first, then boost-query extras;
+  - *(v1.2.1)* a boost-query extra that repeats a row already listed is
+    dropped before ranking: the same place (same name and tag within
+    25 m), or, outside tier A, a row of the same name (case and outer
+    spaces ignored) within 500 m, so a station's stop positions,
+    platforms and entrances cannot fill the list (KC-241 watch item).
+    Extras are not results of the unboosted query, so Invariant 4 is
+    untouched;
   - **never a filter:** the rules of DOM-PLACES Invariant 4 apply;
   - at most 10 rows are shown;
-  - each boosted row carries a small mode icon, labelled for TalkBack ("Railway station").
+  - *(v1.2.1)* every row has a **category icon** on the left, from its
+    OSM key and value (train, tram, subway, bus, parking, fuel, taxi,
+    bike, shop; a plain pin otherwise). A boosted row tints its icon and
+    labels it for TalkBack with what the place is ("Railway station");
+    an unboosted row's icon is decorative. A boosted row with no
+    category shows the mode's icon. Rows stay at least 48 dp tall.
+  - *(v1.2.1)* **identical rows show once:** rows with the same name and
+    the same detail line (case and outer spaces ignored) are one row,
+    in the best-ranked position. This is display only, after ranking
+    and the 10-row cap; the ranker's output, and the Invariant 4 and
+    minimum-3 checks on it, are unchanged. Rows the user cannot tell
+    apart count as one place.
   - *(v1.2.0)* no `public_transport=*` entry: Photon reports the railway,
     highway or amenity tag instead, and the pack's POI layer does not
     export the key (KC-238). railway=stop sits in tier B because its rows
@@ -107,6 +128,9 @@ add no module dependency.
   - per boost, the tier order on a fixed fixture;
   - stability within a tier;
   - the never-a-filter set equality and minimum-3 rule;
+  - *(v1.2.1)* extras that repeat a listed row are dropped, and the
+    minimum-3 rule still holds with them (a station with several stops);
+  - *(v1.2.1)* the category of each tag, and the identical-row collapse;
   - WALK distance tiering with a fake clock and position;
   - online and offline parity on the same fixture.
 
@@ -139,6 +163,13 @@ add no module dependency.
   every service road. They still appear in their provider position, never
   filtered (DOM-PLACES Invariant 4). Revisit if a later check finds them
   tagged as stations or stops.
+- *(v1.2.1)* **Two places that look identical** (for example a bus stop
+  on each side of one road, with the same name and street): they show
+  as one row and the pick drops the pin on the best-ranked one; the
+  long-press pin remains for the other. Before the offline index ships
+  (DIV-011), its rows must carry a detail line (a locality), or the
+  collapse must also compare position, so that same-named offline
+  places far apart are not merged.
 
 ### 8. Non-Functional Considerations
 
@@ -173,3 +204,5 @@ Result: passes (KC-166).
 *Revision 1.1.0 (2026-12-10): commute-mode boost tiers, online and offline, with tests (EVD-062; ADR-0014). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).*
 
 *Revision 1.2.0 (2026-12-14): tier-table correction from live Photon and pack evidence (EVD-080, KC-238). Rail tier B drops public_transport=station and public_transport=platform and adds railway=train_station_entrance, railway=platform, railway=stop and building=train_station; Road tier B drops public_transport=station; tier A, Cycle and Walk are unchanged. Adds the offline mapping note and the unboosted-station edge case (Ahmedabad BRTS). Approved by the owner proxy with edits P1 (building=train_station in Rail tier B), P2 (offline mapping note) and P3 (BRTS edge case), and Frozen (KC-241, EVD-083).*
+
+*Revision 1.2.1 (2026-12-14, patch): ratifies the result rows built at the owner's request (B3, EVD-084, EVD-085) and the M3 extras rule (EVD-086). Every row carries a category icon, boosted rows tint it and keep the TalkBack label; rows with the same name and detail show once, display only, after ranking (DIV-016); a boost-query extra that repeats a listed row (same place, or outside tier A the same name within 500 m) is dropped. Adds the identical-places edge case and the offline condition for DIV-011. Tiers, the ranker's order, the cap and DOM-PLACES Invariant 4 are unchanged. Approved by the owner proxy and Frozen (KC-247, EVD-087).*

@@ -4873,6 +4873,83 @@ claims:
 
 ---
 
+## EVD-087
+
+```yaml
+id: EVD-087
+type: conversation
+source: Owner-proxy review (ADR-0001; PRM-REVIEW) of DIV-015, DIV-016 and DIV-017, which come from the owner's UI requests of 2026-12-14 (EVD-084, EVD-085, EVD-086; UX-BRIEF §3.2 amendments), 2026-12-14
+received: 2026-12-14
+summary: >
+  All three gaps are layouts the owner asked for himself, so the specs follow
+  the build. Checks, each against the code on m8/slice-1 and its tests:
+  (1) FEAT-COMMUTE-MODE §1 "always visible": the right-rail mode button shows
+  whenever the map chrome shows, during a trip too (R29 mid-trip change), and
+  the full-screen search panel, which hides the map chrome, carries its own
+  mode button inside the field; the placeholder still follows the mode; one
+  `commuteMode` behind every control. Pass. (2) Law 14 and STD-ACCESSIBILITY
+  rule 2: the rail and in-field mode buttons are 48 dp and read "Travel mode:
+  <mode>. Double-tap to change." ("not chosen" before the first choice), with
+  an anchored menu (CommuteModeSemanticsTest, SearchModeSemanticsTest); the
+  chooser and arm form pass at 200% font (CommuteModeSemanticsTest); result
+  rows are at least 48 dp and clickable with a label, boosted icons keep the
+  TalkBack label and unboosted icons are decorative. Pass. The rail button is
+  not under a 200% font test; its label is a 10 sp caption under an icon and
+  its content description carries the mode, so this is a follow-up, not a
+  blocker. (3) DOM-PLACES Invariant 4 and the minimum-3 rule: the identical-row
+  collapse (PlaceRows.dedupe) runs on the display list after ranking and the
+  10-row cap, so the ranker's output is unchanged; the M3 extras rule drops
+  only boost-query extras, which are not unboosted results. Pass. Risk found:
+  the collapse keys on name and detail only. Online, the gateway's detail line
+  holds street, district, city, state and country, so only places on the same
+  street merge; offline rows may have no detail line, which would merge
+  same-named places far apart once the pack index ships (DIV-011). Laws 2, 3, 5
+  and 9 are not touched (no timing, no location request, nothing sent or
+  stored, the same pure ranker online and offline). Verdict: APPROVE DIV-015
+  and DIV-017 as FEAT-COMMUTE-MODE v0.1.1 (mode at the top of the right rail;
+  inside the search field at the trailing end before Clear), and DIV-016 as
+  FEAT-PLACE-SEARCH v1.2.1 (category icons, the display-only collapse, the M3
+  extras rule) with two edits: an edge case for two real places that look
+  identical, and the condition that the offline index gives rows a detail line
+  or the collapse also compares position. Both revisions are Frozen; the three
+  DIVs close as spec-updated. UX-BRIEF §3.2 gains an M3 note.
+pipeline: vision
+processed: true
+claims:
+  - id: KC-246
+    statement: >
+      Owner proxy approved FEAT-COMMUTE-MODE v0.1.1 on 2026-12-14 and froze
+      it: the 48 dp mode button sits at the top of the right rail on the home
+      map, during a trip too, and in the full-screen search panel it is an
+      icon button inside the field at the trailing end before Clear; the
+      placeholder follows the mode; labels, menu and `commuteMode` unchanged.
+      DIV-015 and DIV-017 are spec-updated.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-087, EVD-084, EVD-085, EVD-086]
+    investigation: recommendations
+    notes: >
+      No escalation: owner-requested layout, no Law, spend, identity or store
+      risk. Follow-up for a later slice: a Compose test of the rail mode
+      button at 200% font (label not clipped, 48 dp kept).
+  - id: KC-247
+    statement: >
+      Owner proxy approved FEAT-PLACE-SEARCH v1.2.1 on 2026-12-14 and froze
+      it: every result row has a category icon (boosted rows tint it and keep
+      the TalkBack label); rows with the same name and detail show once,
+      display only, after ranking; a boost-query extra that repeats a listed
+      row (same place, or outside tier A the same name within 500 m) is
+      dropped. DOM-PLACES Invariant 4 is unchanged. DIV-016 is spec-updated.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-087, EVD-084, EVD-086, EVD-083]
+    investigation: recommendations
+    notes: >
+      Binds the offline slice (DIV-011): offline rows carry a detail line, or
+      the collapse also compares position, before the pack index ships.
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

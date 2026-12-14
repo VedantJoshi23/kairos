@@ -263,6 +263,8 @@ DISC-USER-JOURNEYS J1 (Frozen) says the app "opens straight onto the map … no 
 
 > **Amended again (owner request, 2026-12-14, second round).** (1) The map style control is the **skin pill** described below again (layers icon, name with ellipsis, 3D badge, `expand_more`; swipe, tap and TalkBack actions unchanged), min width 104 dp, at most 45% of the row (220 dp cap), between the search bar and Settings. The search bar gives way: when its placeholder does not fit it shows "Search" ("Search is off" during a trip; TalkBack reads the full words). On rows under 320 dp, or at a font scale of 150% and more, the pill takes its own row under the search bar (up to 70% wide). (2) Tapping the search bar opens a **full-screen search panel** (not a bottom sheet): the field (back arrow "Close search", placeholder of the mode, ✕ "Clear search") is pinned at the top under the status bar; the hint, notice, results (category icons, dedupe) and attribution list top-down below it; the panel ends at the keyboard (imePadding) and the results scroll in the height left. System back or the arrow closes it; picking a result drops the pin. Field and results are at most 560 dp wide, at the start edge in landscape. Status-bar icons follow the app theme while it is open.
 
+> **M3 (2026-12-14; DIV-017).** The search panel's field also holds the travel mode: a 48 dp icon button at the trailing end, before ✕ "Clear search" (the back arrow keeps the leading slot), with the rail button's TalkBack words and menu. FEAT-COMMUTE-MODE v0.1.1 §3 records the rail and in-field placement (KC-246).
+
 The map is full-bleed and edge-to-edge. Layout, top to bottom:
 
 **Top row** (y = `statusBars + 8 dp`, height 48 dp, side margins 16 dp):

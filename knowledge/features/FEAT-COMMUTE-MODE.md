@@ -1,13 +1,13 @@
 ---
 id: FEAT-COMMUTE-MODE
 title: "Kairos — Feature: Commute Mode First, Visible Everywhere"
-version: 0.1.0
+version: 0.1.1
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-14
 milestone: M6
 category: Features
 priority: High
@@ -45,9 +45,10 @@ complexity: Medium
 ## Feature: Commute Mode First, Visible Everywhere
 
 Authored under Oriveda `OV-007` (Frozen) through `PRM-FEATURE` (Draft).
-Lifecycle: **Frozen** v0.1.0 (2026-12-10). Approved by the owner proxy
-(ADR-0001) with edits K1–K6 (KC-217), then Frozen once slice M1a
-code-fixed DIV-007 (KC-219; Oriveda ADR-0005 rule 4). Source: KC-210 to KC-212, read as KC-213 to KC-215.
+Lifecycle: **Frozen** v0.1.1 (2026-12-14). v0.1.0 was approved by the
+owner proxy (ADR-0001) with edits K1–K6 (KC-217), then Frozen once slice
+M1a code-fixed DIV-007 (KC-219; Oriveda ADR-0005 rule 4). v0.1.1 moves the
+mode button to the owner's 2026-12-14 layout (DIV-015, DIV-017; KC-246). Source: KC-210 to KC-212, read as KC-213 to KC-215.
 
 **Context.**
 - **Binds (Frozen):** CONST-CORE v1.0.1, STD-* v1.0.0, DOM-LOCATION
@@ -109,22 +110,24 @@ dependency.
 - [ ] **Search before choosing.** Search works before a mode is chosen
   (no boost), and the row stays above the results until a chip is
   tapped.
-- [ ] **Home map placement (UX-BRIEF §3.2).**
-  - Before search ships: a 48 dp **mode button** in the top row, after
-    the skin pill. It shows the current mode's icon with a 10 sp label,
-    in the same style as the 2D/3D toggle. Top row order: skin pill ·
-    8 dp gap · mode button (48 dp) · flexible gap · Settings (48 dp). The
-    skin pill's max width becomes screen width − 144 dp (16 + 8 + 48 + 8 +
-    48 + 16); its name ellipsises. The mode button's contentDescription:
-    'Travel mode: <mode>. Double-tap to change.' (UX-BRIEF §3.2 is amended
-    by reference.)
-  - Once search ships: the mode is the **leading icon button inside the
-    search field**. The placeholder follows the mode: "Search stations
-    and places" (Rail), "Search stops and places" (Road), "Search
-    places" (Cycle, Walk).
-  - In both cases, a tap opens an anchored menu of the four modes. One
-    tap selects.
-  - TalkBack: "Travel mode: Rail. Double-tap to change."
+- [ ] **Home map placement (UX-BRIEF §3.2).** *(v0.1.1, owner layout
+  of 2026-12-14; DIV-015, DIV-017)*
+  - **Home map:** a 48 dp **mode button** at the top of the right rail,
+    above 2D/3D and locate-me. It shows the current mode's icon with a
+    10 sp label, in the same style as the 2D/3D toggle. It is shown
+    whenever the map's chrome is, during a trip too (it changes the
+    running trip's mode, R29), in portrait and landscape.
+  - **Search:** the top row is the search bar. Its placeholder follows
+    the mode: "Search stations and places" (Rail), "Search stops and
+    places" (Road), "Search places" (Cycle, Walk). In the full-screen
+    search panel, whose leading icon is the back arrow "Close search",
+    the mode is a 48 dp **icon button inside the search field**, at the
+    trailing end before ✕ "Clear search". While the panel covers the map,
+    this button is the visible mode.
+  - In every place, a tap opens an anchored menu of the four modes. One
+    tap selects. Every place reads and writes the same `commuteMode`.
+  - TalkBack: "Travel mode: Rail. Double-tap to change." Before the first
+    choice: "Travel mode: not chosen. Double-tap to choose."
 - [ ] **Arm form (R22).** The arm form's mode control is preselected with
   `commuteMode` and stays editable. Changing it there updates
   `commuteMode`. The hard-coded "Rail" default is removed.
@@ -235,3 +238,5 @@ control it explains)**
 - [ ] The owner's go-ahead covers the slice (ADR-0001 rule 6).
 
 *Revision 0.1.0 (2026-12-10): Frozen, with no content change. DIV-007 was code-fixed in slice M1a: the `commuteMode` setting, the first-planning chooser, the top-row mode button, the arm-form preselect with the hard-coded Rail removed, and the three hint lines, with Compose semantics tests (EVD-065, KC-219). M1b (mid-trip change) and M2+ are still to build against it.*
+
+*Revision 0.1.1 (2026-12-14, patch): "Home map placement" follows the owner's layout requests of 2026-12-14 (EVD-084, EVD-085, EVD-086). The mode button moves from the top row to the top of the right rail (DIV-015), and inside the full-screen search panel it is the trailing icon button of the field, because the owner's back arrow holds the leading slot (DIV-017). The mode stays visible on the home map and in search; labels, 48 dp targets, the anchored menu and the single `commuteMode` are unchanged. Approved by the owner proxy and Frozen (KC-246, EVD-087).*

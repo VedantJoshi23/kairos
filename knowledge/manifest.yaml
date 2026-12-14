@@ -326,7 +326,7 @@ documents:
     title: "Kairos — Feature: Place Search (Online + Offline)"
     path: knowledge/features/FEAT-PLACE-SEARCH.md
     status: Frozen
-    version: 1.2.0
+    version: 1.2.1
     milestone: M6
   - id: FEAT-ROUTE-PREVIEW
     title: "Kairos — Feature: Route Preview"
@@ -404,5 +404,5 @@ documents:
     title: "Kairos — Feature: Commute Mode First, Visible Everywhere"
     path: knowledge/features/FEAT-COMMUTE-MODE.md
     status: Frozen
-    version: 0.1.0
+    version: 0.1.1
     milestone: M6

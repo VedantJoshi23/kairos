@@ -77,9 +77,9 @@ rule 1).
 | DIV-012 | `FEAT-PROVIDER-GATEWAY` §3, §4; `STD-API` rules 5, 6 | `/v1/crash` (ACRA ingest), Play Integrity on gateway sessions (flagged), an OpenAPI spec generated from code with a CI diff | Slice 3 ships `/health`, `/metrics`, `/v1/search`, `/v1/reverse` and `/v1/route` with caps, coarsened caches, pacing and log tests. Not yet: `/v1/crash`, Play Integrity sessions (rate-limit-only, which the spec allows on quota exhaustion), and the generated OpenAPI with its CI diff; each endpoint's limit is documented in `backend/gateway` `ClientLimits` and the Notes. See Notes | `m8/slice-1` | open | 2027-03-31 |  |
 | DIV-013 | `STD-TESTING` rule 5; `ERRAND-SLICE-PLAN` R1 done-when | Backend route tests for BC10 run against Testcontainers | Slices 3 and R1 test every gateway route end to end through the Ktor module (`testApplication`) with the providers mocked by Ktor's `MockEngine`, not in containers: no OSRM, Photon or Nominatim container with map data exists for CI, and the public providers must not be hit from tests (R10). CI then builds the Docker image and checks `/health` and the query-string refusal on it. See Notes | `m8/slice-1` (R1) | open | 2027-03-31 |  |
 | DIV-014 | `FEAT-ROUTE-PREVIEW` v1.1.0 §7 | OSRM `NoTrips`: the straight-line order, and the affected leg says 'No road route' | `/v1/route/multi` answers `NoTrips` or `NoRoute` with 503 (`ADR-0012` point 1) and does not say which leg failed, so the app shows the straight-line order and line labelled "(road route unavailable)" (DIV-010 ruling) with no per-leg 'No road route'. See Notes | `m8/slice-1` (R1) | open | 2027-03-31 |  |
-| DIV-015 | `FEAT-COMMUTE-MODE` §3 "Home map placement" (Frozen v0.1.0); UX-BRIEF §3.2 | Before search ships the mode button sits in the top row after the skin pill; once search ships it is the leading icon button inside the search field | Owner request 2026-12-14 (layout rework): the top bar is a persistent search bar (its placeholder still follows the mode), a 48 dp map style button (swipe and TalkBack actions kept) and Settings; the mode button itself (48 dp, anchored menu, "Travel mode: <mode>. Double-tap to change.") moves to the right rail above 2D/3D and locate-me, out of the top row. Single source of truth unchanged (`commuteMode`); first-planning chooser, arm-form preselect and hints unchanged. See Notes | `m8/slice-1` (layout rework) | open | 2027-01-15 |  |
-| DIV-016 | `FEAT-PLACE-SEARCH` §3 (Frozen v1.2.0): never a filter; each boosted row carries a small mode icon | Every unboosted result stays in the list (DOM-PLACES Invariant 4); boosted rows carry the mode icon | B3 (lead's walkthrough 2026-12-14): every row now has a category icon on the left (train, tram, subway, bus, parking, fuel, taxi, bike, shop; a plain pin otherwise); boosted rows tint it and keep the TalkBack label ("Railway station"). Rows with the same name and detail (case and outer spaces ignored) show once, in their best-ranked position; the ranker itself is unchanged. See Notes | `m8/slice-1` (layout rework) | open | 2027-01-15 |  |
-| DIV-017 | `FEAT-COMMUTE-MODE` §3 "Home map placement" (Frozen v0.1.0): once search ships, the mode is the leading icon button inside the search field | The mode is the leading icon button inside the search field | M3: the full-screen search panel (owner request, second round; DIV-015) keeps its back arrow "Close search" as the leading icon, so the mode is a 48 dp icon button at the trailing end of the field, before ✕ "Clear search", with the same TalkBack words and menu as the rail button; the rail button stays (DIV-015). A change there re-ranks in place (§7). See Notes | `m8/slice-1` (M3) | open | 2027-01-15 |  |
+| DIV-015 | `FEAT-COMMUTE-MODE` §3 "Home map placement" (Frozen v0.1.0); UX-BRIEF §3.2 | Before search ships the mode button sits in the top row after the skin pill; once search ships it is the leading icon button inside the search field | Owner request 2026-12-14 (layout rework): the top bar is a persistent search bar (its placeholder still follows the mode), a 48 dp map style button (swipe and TalkBack actions kept) and Settings; the mode button itself (48 dp, anchored menu, "Travel mode: <mode>. Double-tap to change.") moves to the right rail above 2D/3D and locate-me, out of the top row. Single source of truth unchanged (`commuteMode`); first-planning chooser, arm-form preselect and hints unchanged. Resolved by owner-proxy ruling 2026-12-14: FEAT-COMMUTE-MODE v0.1.1 §3 places the mode button at the top of the right rail (KC-246). See Notes | `m8/slice-1` (layout rework) | spec-updated | 2027-01-15 | 2026-12-14 |
+| DIV-016 | `FEAT-PLACE-SEARCH` §3 (Frozen v1.2.0): never a filter; each boosted row carries a small mode icon | Every unboosted result stays in the list (DOM-PLACES Invariant 4); boosted rows carry the mode icon | B3 (lead's walkthrough 2026-12-14): every row now has a category icon on the left (train, tram, subway, bus, parking, fuel, taxi, bike, shop; a plain pin otherwise); boosted rows tint it and keep the TalkBack label ("Railway station"). Rows with the same name and detail (case and outer spaces ignored) show once, in their best-ranked position; the ranker itself is unchanged. Resolved by owner-proxy ruling 2026-12-14: FEAT-PLACE-SEARCH v1.2.1 §3 adds the category icons, the display-only collapse and the M3 extras rule (KC-247). See Notes | `m8/slice-1` (layout rework) | spec-updated | 2027-01-15 | 2026-12-14 |
+| DIV-017 | `FEAT-COMMUTE-MODE` §3 "Home map placement" (Frozen v0.1.0): once search ships, the mode is the leading icon button inside the search field | The mode is the leading icon button inside the search field | M3: the full-screen search panel (owner request, second round; DIV-015) keeps its back arrow "Close search" as the leading icon, so the mode is a 48 dp icon button at the trailing end of the field, before ✕ "Clear search", with the same TalkBack words and menu as the rail button; the rail button stays (DIV-015). A change there re-ranks in place (§7). Resolved by owner-proxy ruling 2026-12-14: FEAT-COMMUTE-MODE v0.1.1 §3 puts the mode inside the field at the trailing end (KC-246). See Notes | `m8/slice-1` (M3) | spec-updated | 2027-01-15 | 2026-12-14 |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -108,6 +108,14 @@ and Settings, and the search field opens at the top in a full-screen panel
 whose leading icon is the back arrow. The mode button stays in the right rail;
 the proposed patch above is unchanged.
 
+Resolution (owner proxy, ADR-0001, 2026-12-14; EVD-087, KC-246): APPROVE.
+The owner asked for this layout himself, so the spec follows the build.
+FEAT-COMMUTE-MODE §1 "always visible on the home map" still holds: the rail
+button shows whenever the map chrome shows, during a trip too, and the search
+panel carries its own mode button. Law 14 and STD-ACCESSIBILITY rule 2: 48 dp,
+labelled, anchored menu (CommuteModeSemanticsTest, SearchModeSemanticsTest).
+Written as FEAT-COMMUTE-MODE v0.1.1, Frozen. Status: spec-updated.
+
 #### DIV-017
 
 Found in M3. The leading slot of the search field holds the back arrow the
@@ -119,6 +127,10 @@ Proposed patch revision, with DIV-015's: FEAT-COMMUTE-MODE v0.1.1 §3 says "an
 icon button inside the search field" without "leading". Closes as
 spec-updated on approval.
 
+Resolution (owner proxy, ADR-0001, 2026-12-14; EVD-087, KC-246): APPROVE,
+with DIV-015, in FEAT-COMMUTE-MODE v0.1.1 §3 ("inside the search field, at
+the trailing end before Clear"). Status: spec-updated.
+
 #### DIV-016
 
 The duplicates seen on the device ("Ankleshwar GIDC Road" twice) are separate
@@ -129,6 +141,15 @@ tests and Invariant 4's count over distinct places are unchanged. Proposed
 patch revision: FEAT-PLACE-SEARCH v1.2.1 §3 adds "rows identical in name and
 detail show once" and "every row has a category icon, boosted rows tint it and
 carry the TalkBack label". Closes as spec-updated on approval.
+
+Resolution (owner proxy, ADR-0001, 2026-12-14; EVD-087, KC-247): APPROVE
+with two edits written into the spec: an edge case for two real places that
+look identical (one row; the long-press pin remains), and a condition on the
+offline index (DIV-011): its rows carry a detail line, or the collapse also
+compares position, so same-named offline places far apart are never merged.
+DOM-PLACES Invariant 4 is unchanged: it holds on the ranker's output, and the
+dropped M3 extras are not unboosted results. Written as FEAT-PLACE-SEARCH
+v1.2.1, Frozen. Status: spec-updated.
 
 #### DIV-011
 
