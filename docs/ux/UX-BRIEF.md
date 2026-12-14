@@ -265,6 +265,8 @@ DISC-USER-JOURNEYS J1 (Frozen) says the app "opens straight onto the map … no 
 
 > **M3 (2026-12-14; DIV-017).** The search panel's field also holds the travel mode: a 48 dp icon button at the trailing end, before ✕ "Clear search" (the back arrow keeps the leading slot), with the rail button's TalkBack words and menu. FEAT-COMMUTE-MODE v0.1.1 §3 records the rail and in-field placement (KC-246).
 
+> **S1 (2026-12-14; FEAT-ERRAND-TRIP §2–3; DIV-018).** Search is no longer off during a trip: the bar is the same as before a trip (the running trip's mode sets its placeholder and the mode in the field, which changes the trip's mode like the rail button). Opening it hands the camera to the user; locate-me resumes following. A result picked during a trip opens a **place card** in the bottom slot (in place of the trip widget until closed): the name, the straight-line distance, "It joins this trip with its own alarm." and one main action, **"Add as stop N"** (off at 10 stops, with "Up to 10 stops per trip"); ✕ "Close place" or back closes it. There is no 'Wake me here' (it would replace the trip) and no 'Route' (DIV-018). "Add as stop" opens the same new-stop editor as the long-press "Add stop here?", named after the place. If the stop does not reach the trip with all its alarms, a dialog "Stop not added" says its alarm is not set.
+
 The map is full-bleed and edge-to-edge. Layout, top to bottom:
 
 **Top row** (y = `statusBars + 8 dp`, height 48 dp, side margins 16 dp):

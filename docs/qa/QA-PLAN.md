@@ -33,7 +33,7 @@ For the owner to run by hand on the phone (Nothing A142) or an emulator, with no
 ## Still known in this build
 
 - **Force stop gives no alert** (Android limit, TD6), as §8.11 says.
-- **Not built yet:** "Done here" on the alarm screen (it's in the stop list), editing a stop's alarms mid-trip, the route line, place search, turn-by-turn.
+- **Not built yet:** "Done here" on the alarm screen (it's in the stop list), editing a stop's alarms mid-trip, adding a stop from the Codex (the Codex isn't built, DIV-018), turn-by-turn.
 
 ## Before you start
 
@@ -129,7 +129,7 @@ New in the layout-rework build (see EVD-084 for the commit and CI run). Do each 
 - [ ] L.5 Start a trip: the bottom shows a small widget (dot, destination, distance and next alarm, a red ✕ and an expand arrow), not the big card. In landscape it sits at the bottom left and leaves the map visible.
 - [ ] L.6 Tap the widget: the full card opens (stops, checklists, path, End trip, developer simulate) with a collapse arrow; collapse it again. Rotate while expanded: it stays expanded. In landscape, End trip is visible or reachable by scrolling the card, never cut off.
 - [ ] L.7 The ✕ on the collapsed widget opens "End this trip?"; Keep trip keeps it.
-- [ ] L.8 During the trip the search bar stays in place, greyed: "Search is off during a trip". Long-press still offers "Add stop here?".
+- [ ] L.8 During the trip the search bar works (see the S1 checks). Long-press still offers "Add stop here?".
 - [ ] L.9 Landscape: the pin card, the arm form and the errand plan sheet are no wider than about half the screen, and their buttons (Wake me here, Start trip, Start plan) are reachable.
 - [ ] L.10 With TalkBack: the collapsed widget reads as one line ("Trip active. …"), then "End trip", then "Show trip details". At 200% font size both actions stay on screen.
 - [ ] L.11 Arm form with a warning (e.g. battery optimisation on): the first Start shows the warnings and "Check the warnings above, then tap Start anyway."; the second tap starts.
@@ -143,6 +143,18 @@ New in the layout-rework build (see EVD-084 for the commit and CI run). Do each 
 - [ ] M3.3 Re-rank in place: with Rail results showing, switch to Walk in the field. The same rows reorder at once, with no "Searching…". Switch to Road: bus stops and stations move to the top (a short search may run for Road's extra results).
 - [ ] M3.4 Never a filter: in Rail, search a shop or a street. It is still found; only the order changes.
 - [ ] M3.5 Flaky network: with mobile data weak, searching in Rail still answers (the extra station query is skipped silently, no error).
+
+## S1 checks: search stops (5 min, needs a connection)
+
+- [ ] S1.1 Plan: search a shop, pick it, tap "Add stop" on its pin card. The stop editor opens with the shop's name filled in (not "Stop 1"). Save; the plan lists it by name.
+- [ ] S1.2 Start a trip (one destination or an errand). The search bar is not greyed; tap it: search opens, and the map stops following you.
+- [ ] S1.3 Pick a result during the trip: the map moves to it, a marker with its name appears, and the bottom shows its card with "Add as stop N" (N = stops so far + 1) and ✕. There is no "Wake me here" and the trip is still running.
+- [ ] S1.4 Tap "Add as stop N": the stop editor opens with the place's name and one alarm. Set the alarm (try 2 alarms), tap Add stop. If you are already inside its distance, "Arm anyway" is asked first. The stop list shows the new stop with its alarms; the trip widget says "stop … of N"; the notification says "N stops".
+- [ ] S1.5 The line on the map now goes through the new stop (along roads in Walk, Cycle or Road; straight in Rail), within a few seconds online; "Suggest order" in the stop list offers to reorder with it.
+- [ ] S1.6 Walk or simulate to the new stop: its alarm rings like any other stop's.
+- [ ] S1.7 Tap locate-me: the map follows you again. Pick a result and tap ✕ (or back) on its card: the card and its marker go, the trip widget is back, nothing was added.
+- [ ] S1.8 With 10 stops in the trip: the card's "Add as stop 11" is greyed with "Up to 10 stops per trip".
+- [ ] S1.9 TalkBack on the card: "Add <name> to this trip as stop N", then "Close place". At 200% font the add button stays reachable.
 
 ## 8. Alarm reliability (the most important section, 30–45 min)
 

@@ -4950,6 +4950,65 @@ claims:
 
 ---
 
+## EVD-088
+
+```yaml
+id: EVD-088
+type: repository
+source: Slice S1 on m8/slice-1, commits d5e182c, bd85296 and 6ea176c; CI run 49287137923 on 6ea176c (every job green, the emulator job running the app's Compose semantics tests), artifact kairos-debug-apk; runs 49284535657 and 49285888631 failed only on the LocationInterpolation detekt rule, fixed in 6ea176c
+received: 2026-12-14
+summary: >
+  S1 builds search stops through app/ (FEAT-ERRAND-TRIP v0.2.1 §2 "via
+  app/" and §3 "Adding stops"; FEAT-PLACE-SEARCH v1.2.1). The search bar is
+  no longer off during a trip: it opens the same full-screen panel, with the
+  running trip's mode as its placeholder and boost (a change there changes
+  the trip's mode, like the rail button). Opening it hands the camera to the
+  user (EVD-077); locate-me resumes following. A result picked during a trip
+  draws a labelled marker and opens a place card in the bottom slot: the
+  name, the straight-line distance (Law 2), "Add as stop N" (off at 10 stops
+  with "Up to 10 stops per trip") and Close; no 'Wake me here', which would
+  replace the trip. "Add as stop" opens the existing new-stop editor
+  (AddStopSheet) named after the place (60 characters at most) with one
+  alarm, so pre-flight (R26), the R4 dialog and the 1-3 alarm cap apply as
+  for the long-press "Add stop here?", which still works. The trip service
+  arms the stop's alarms at once (TripSession.addStop). Law 1: the app waits
+  up to 5 s for the stop to appear in the trip's status with every alarm;
+  otherwise a dialog says "Couldn't add <name> to the trip. Its alarm is not
+  set." While planning, a searched place's "Add stop" now keeps its name.
+  The road line refreshes through the new stop because the line's request is
+  keyed on the stops (rememberErrandPath, one request per edit, never
+  polled); the applied-order label drops, so "Suggest order" is offered
+  again; the trip widget and notification count the new stop from the
+  status. The Codex half and 'Route' on the mid-trip card are open as
+  DIV-018. Tests: SearchStopsTest (JVM: editor opened with the place's name,
+  name cap, plan naming, overlays with and without a trip, the landed check,
+  log-safe toString), SearchStopsSemanticsTest (Compose: Add as stop N with
+  no Wake me, cap disabled with the reason, 48 dp Close, 200% font, the
+  failure dialog), and TripWidgetSemanticsTest (the bar is enabled and
+  opens search). No domain change; MainActivity shrank (overlays and the
+  no-map trip card moved out).
+pipeline: repository
+processed: true
+claims:
+  - id: KC-248
+    statement: >
+      During a trip the user can search and add a searched place as a stop of
+      the running trip; the new stop goes through the same pre-flight, R4 and
+      alarm-cap path as a long-press stop, its alarms are armed by the trip
+      service, and a stop that does not reach the trip is reported, never
+      silent (Law 1). The road line, Suggest order and the trip widget follow
+      the new stop without extra requests.
+    status: fact
+    confidence: 80
+    evidence_ids: [EVD-088]
+    investigation: technical-architecture
+    notes: >
+      Covered by JVM and Compose tests and the green CI run; not yet seen on
+      the owner's phone (QA-PLAN S1.1-S1.9). Open: DIV-018 (Codex entries and
+      'Route' on the mid-trip place card), DIV-011.
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |
