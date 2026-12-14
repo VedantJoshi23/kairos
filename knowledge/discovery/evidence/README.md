@@ -4682,6 +4682,65 @@ claims:
 
 ---
 
+## EVD-084
+
+```yaml
+id: EVD-084
+type: repository
+source: Layout rework on m8/slice-1 (owner request relayed by the lead, 2026-12-14), commits 08ff170, c886fa3, 7536153 and 4955ca8; CI run 49273387155 on 4955ca8 (every job green), artifact kairos-debug-apk
+received: 2026-12-14
+summary: >
+  The owner asked that a running trip shrink to a small widget instead of
+  covering half the screen (landscape clipped End trip), that search stay
+  pinned at the top, and that the travel mode move elsewhere. Built: during a
+  trip, single-destination and errand, the bottom slot shows a collapsed
+  widget (amber border and pulsing dot; the destination or "Next stop: name";
+  the straight-line distance with the next alarm, or "stop N of M"; 48 dp
+  "End trip", which opens the same confirm dialog, and "Show trip details").
+  A tap expands it to the full trip card, which gains "Hide trip details";
+  the state is kept across rotation and each new trip starts collapsed. The
+  top bar is a persistent search bar (placeholder follows the mode; disabled
+  with "Search is off during a trip", because S1 is not built), a 48 dp map
+  style button (swipe and TalkBack actions kept) and Settings. The travel-mode
+  button moves to the top of the right rail, above 2D/3D and locate-me
+  (DIV-015). In landscape the bottom slot is at most 480 dp wide at the start
+  edge beside the rail and scrolls in the measured height between the top bar
+  and the bottom; the arm, search and errand sheets cap at 480 dp. Bugs from
+  the lead's walkthrough: B1, the route preview now resets (and drops a late
+  answer) on a new pin, a re-picked result or a mode change; B2, a straight
+  (Rail) preview no longer repeats the pin card's distance; B3, search rows
+  carry a category icon on the left (plain pin otherwise) and identical
+  name-and-detail rows show once (DIV-016); B4, no lost tap was found: the
+  second tap is the R26 warnings-first "Start anyway" (UX-BRIEF §3.5), and the
+  form now says so beside the button. Tests: LayoutReworkTest (JVM) and
+  TripWidgetSemanticsTest (Compose: one-line TalkBack reading, 48 dp actions,
+  End trip one tap away with its dialog, expand and collapse, 200% font, the
+  disabled search bar). MapScreen is split into MapTopChrome and
+  MapBottomChrome, and its two stale detekt baseline entries are removed;
+  MainActivity did not grow (the disclosure dialog moved to DialogWindows).
+pipeline: repository
+processed: true
+claims:
+  - id: KC-243
+    statement: >
+      During a trip the map shows a small collapsed trip widget with End trip
+      one tap away, expandable to the full card; search is a bar pinned at the
+      top; the travel mode sits in the right rail; in landscape cards and
+      sheets are width-capped and scroll instead of clipping; and B1 to B3 are
+      fixed, with B4 explained and clarified in the UI.
+    status: fact
+    confidence: 75
+    evidence_ids: [EVD-084]
+    investigation: technical-architecture
+    notes: >
+      Covered by JVM and Compose semantics tests and the green CI run; not yet
+      seen on the owner's phone in portrait or landscape (QA-PLAN "Layout
+      rework checks"). Open: DIV-015 and DIV-016 await owner-proxy patch
+      revisions of FEAT-COMMUTE-MODE and FEAT-PLACE-SEARCH.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |
