@@ -4,10 +4,13 @@ import io.github.vedantjoshi23.kairos.core.config.GatewayResponse
 import io.github.vedantjoshi23.kairos.core.config.GatewayTransport
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.places.api.Place
+import io.github.vedantjoshi23.kairos.feature.places.api.SearchBoost
+import io.github.vedantjoshi23.kairos.feature.places.domain.FoundPlaces
 import io.github.vedantjoshi23.kairos.feature.places.domain.PlacesAnswer
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -29,6 +32,30 @@ class GatewayPlacesTest {
         assertEquals(setOf("q", "bias", "limit", "lang"), body.keys)
         places.search("delhi", null, 8)
         assertEquals(setOf("q", "limit", "lang"), Json.parseToJsonElement(sent!!.second).jsonObject.keys)
+    }
+
+    @Test fun aBoostedSearchNamesTheModeAndSplitsPrimaryFromExtras() = runBlocking<Unit> {
+        // FEAT-PROVIDER-GATEWAY v1.2.1 §3: the first primaryCount results are the unboosted query.
+        val answer = """{"results":[{"name":"Andheri","lat":19.1197,"lon":72.8464,"osmKey":"place","osmValue":"suburb"},
+            {"name":"Andheri","lat":19.1197,"lon":72.8464,"osmKey":"railway","osmValue":"station"}],
+            "primaryCount":1,"boostApplied":true,"attribution":"Search by Photon","attributionUrl":"u"}"""
+        var sent = ""
+        val places = GatewayPlaces({ _, json ->
+            sent = json
+            GatewayResponse.Ok(answer)
+        })
+        val found = places.searchBoosted("andheri", null, 8, SearchBoost.RAIL)
+        val suburb = Place("Andheri", null, LatLng(19.1197, 72.8464), "place", "suburb")
+        val rail = Place("Andheri", null, LatLng(19.1197, 72.8464), "railway", "station")
+        assertEquals(PlacesAnswer.Ok(FoundPlaces(listOf(suburb), listOf(rail), boosted = true), "Search by Photon"), found)
+        val body = Json.parseToJsonElement(sent).jsonObject
+        assertEquals(setOf("q", "limit", "lang", "boost"), body.keys)
+        assertEquals("RAIL", body.getValue("boost").jsonPrimitive.content)
+        // NONE sends no boost; an answer without primaryCount (an older gateway) is all primary.
+        places.searchBoosted("andheri", null, 8, SearchBoost.NONE)
+        assertEquals(setOf("q", "limit", "lang"), Json.parseToJsonElement(sent).jsonObject.keys)
+        val old = GatewayPlaces({ _, _ -> GatewayResponse.Ok(results) }).searchBoosted("delhi", null, 8, SearchBoost.ROAD)
+        assertEquals(PlacesAnswer.Ok(FoundPlaces(listOf(station), emptyList(), boosted = false), "Search by Photon"), old)
     }
 
     @Test fun reverseReadsOnePlaceOrNone() = runBlocking<Unit> {
