@@ -4272,6 +4272,112 @@ claims:
 
 ---
 
+## EVD-079
+
+```yaml
+id: EVD-079
+type: repository
+source: Slice 3 on m8/slice-1, commits fb54725, 581203e, 02ba9b7 and 0820cb9; CI run 49228749412 on 0820cb9 (every job green, the new gateway job included); artifact kairos-gateway (id 16724252151) with kairos-gateway.jar, its sha256 and the Dockerfile
+received: 2026-12-14
+summary: >
+  Slice 3 ships FEAT-PROVIDER-GATEWAY's first endpoints and the app's online
+  place search and single-leg route preview. backend/gateway is a separate
+  Gradle build (Ktor 3.0.3 on CIO, JVM 21, kotlinx.serialization, logback; one
+  shadow jar) per ADR-0007: GET /health and /metrics, POST /v1/search (Photon),
+  /v1/reverse (Photon, then Nominatim) and /v1/route (the FOSSGIS-hosted OSRM
+  demo, routed-foot, routed-bike and routed-car). Coordinates go in POST
+  bodies only; a request with any query string gets 400 and reaches no
+  provider. Unknown fields are rejected, so no label, note or trip id can ride
+  along. The search bias is coarsened to 2 decimals before Photon sees it, and
+  route and reverse points to 4 decimals for the query and the cache key alike.
+  Caches are in memory with a short TTL and name no client. Per-client caps per
+  minute (search 30, reverse 20, route 10) answer 429 with Retry-After, keyed
+  by a salted hash of the address nginx forwards. Provider pacing holds
+  Nominatim and OSRM to 1 request/s and Photon to 2 requests/s, refuses a
+  request that would wait over 3 s (503), and cools a provider off for 60 s
+  after it answers 429. Timeouts are 6 s. Errors are RFC 9457 problems that
+  never echo the input. Every provider request carries the User-Agent
+  "KairosGateway/0.1.0 (+https://github.com/VedantJoshi23/kairos)" and every
+  answer carries the provider's attribution; routes also carry the "fix the
+  map" link. The access log holds method, a known endpoint (else "(other)"),
+  status and duration; provider failures log the provider and the exception
+  class only. LogPrivacyTest drives every endpoint with a precise position in
+  the body, the URL and the path, through success, provider 502, provider 429,
+  network exceptions that quote the URL, and timeouts, with the shipped
+  logback.xml and the gateway's loggers at TRACE, and finds no coordinate
+  fragment in any log line. The CI job runs the tests, ktlint, the fat jar,
+  then builds the Docker image (eclipse-temurin:21-jre, multi-arch, non-root,
+  -Xmx256m) and checks /health and the query-string refusal on
+  127.0.0.1:8787. On the app side, core/config gains HttpsGatewayTransport
+  (HTTPS only, body only, 4 s connect and 8 s read timeouts, a 512 KB cap),
+  reading the API base URL from the bootstrap client per request. The built-in
+  API host and the exact-host allowlist are whisperingorion.duckdns.org. New
+  modules feature/places/api, domain and platform (BC6) and
+  feature/routing/platform (BC7) are pure JVM. PlaceSearch debounces typeahead
+  to 300 ms and 3 characters, coarsens the viewport-centre bias (else the last
+  held fix) to 2 decimals inside BC6, and falls back to the device with a
+  notice when offline or throttled. GatewayRouting.preview asks /v1/route for
+  foot, bike or car, answers Rail with a straight line and no request, and
+  reports offline, busy or no-route as unavailable. The order of visit and the
+  errand line stay on the device until R1. In the app, a search button in the
+  map's top row opens the search sheet; a result becomes the pin, with its
+  name carried into the arm form; the pin card's "Preview route" draws the
+  line and shows distance, the estimate, the attribution and "Improve the
+  map". docs/pages/bootstrap.json and .github/workflows/pages.yml publish only
+  that file to GitHub Pages; the github-pages environment deploys from main
+  only, so on m8/slice-1 the workflow checks and packages the file and skips
+  the deploy.
+pipeline: repository
+processed: true
+claims:
+  - id: KC-236
+    statement: >
+      Slice 3's gateway, search and route preview are built and tested in CI:
+      the gateway takes coordinates in POST bodies only, coarsens them for
+      cache keys and the Photon bias, paces each provider within its published
+      limit, caps each client with 429 and Retry-After, answers provider
+      failures with 503 or 422, carries attribution and an identifying
+      User-Agent, and logs no coordinates on any tested path. The app reaches it
+      only through core/config's HTTPS transport and the bootstrap's allowlisted
+      host. Search falls back to the device with a notice and route preview
+      says unavailable offline, so Law 9 holds, and the alarm path never calls
+      either (Law 2).
+    status: fact
+    confidence: 80
+    evidence_ids: [EVD-079]
+    investigation: technical-architecture
+    notes: >
+      Confidence is 80: covered by JVM tests with mocked providers and the
+      image smoke test, not yet by a deployed gateway or a device. Not deployed
+      (the lead deploys after CI). The Pages file is not live until the
+      workflow runs on main or the github-pages environment allows this
+      branch. Open: DIV-011 (no offline pack index or Codex, so offline search
+      finds nothing yet) and DIV-012 (/v1/crash, Play Integrity and the
+      generated OpenAPI). Left for later slices: M2 ranker, M3 boost, R1
+      multi-stop route, N1 guidance.
+  - id: KC-237
+    statement: >
+      The FOSSGIS-hosted OSRM demo serves car, bike and foot profiles under the
+      usage policy "use a valid user agent", "one request per second max" and
+      "no scraping, no heavy usage", with attribution and a "fix the map" link
+      required. The gateway assumes the per-profile paths
+      routing.openstreetmap.de/routed-{car,bike,foot}/route/v1/driving/; the
+      demo-server wiki and the about page do not spell those paths out, so the
+      template is configurable (KAIROS_OSRM_URL_TEMPLATE).
+    status: inference
+    confidence: 70
+    evidence_ids: [EVD-079]
+    investigation: technical-architecture
+    notes: >
+      Read on 2026-12-14 with a fetch tool from
+      github.com/Project-OSRM/osrm-backend/wiki/Demo-server and
+      routing.openstreetmap.de/about.html (model-extracted digests, so capped).
+      The full German policy at fossgis.de was not read. The path template is
+      to be confirmed by the first live route after deployment.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

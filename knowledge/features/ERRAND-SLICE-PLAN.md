@@ -16,8 +16,8 @@ them, under the scope in EVD-060 (ADR-0001 rule 6).
 | DIV-002: safety-path instrumented tests and the trip-domain coverage gate | **Closed** (code-fixed 2026-12-10, KC-220) | Close **before E2**, because E2 rewrites the alarm engine |
 | DIV-001: ktlint, detekt, module-boundary and denylist CI checks | **Closed** (code-fixed 2026-12-11, KC-225) | **Close before E5** (E5's done-when uses the module-boundary check) and before T0 |
 | DIV-003 (bootstrap fetch, last-known-good) | **Closed** (code-fixed 2026-12-11, KC-226) | Close before R1 (the app must reach the gateway through `core/config`) |
-| Slice 3: FEAT-PROVIDER-GATEWAY deployed | Not started | R1, S1, N1 |
-| Slice 3: FEAT-PLACE-SEARCH, FEAT-ROUTE-PREVIEW v1.0.1 | Not started | S1, R1 |
+| Slice 3: FEAT-PROVIDER-GATEWAY deployed | Built and green in CI (EVD-079, KC-236); deployment by the lead pending | R1, S1, N1 |
+| Slice 3: FEAT-PLACE-SEARCH, FEAT-ROUTE-PREVIEW v1.0.1 | Built and green in CI (EVD-079, KC-236); offline search source open as DIV-011 | S1, R1 |
 
 ## Ships without the gateway (fully offline, Law 9)
 
@@ -53,7 +53,7 @@ says so.
 | E3 | **Plan and trip UI.** Stop list sheet; add by long-press (planning and during a trip); stop editor (name, note, checklist, 1–3 alarms); reorder by drag and by Move up / Move down; numbered markers; trip card "next stop"; FGS notification text | FEAT-ERRAND-TRIP §3 | L | Compose semantics tests pass for TalkBack labels and 200% font |
 | E4 | **Alarm screen for errands.** One card per ringing alarm; checklist ticking over the lock screen; the lock-screen details setting; the R25 text with stop labels; the end-of-trip summary card | FEAT-ERRAND-TRIP §3 (Law 14) | M | A device check of two close stops ringing together; the manual Law 14 pass is queued |
 | E5 | **Offline order.** The `feature/routing` module with the straight-line nearest-neighbour `suggestOrder` (no network yet); "Suggest order" wired through `app/`; straight overview segments | DOM-ROUTING v1.1.0; ADR-0012 point 3 | S | A unit test of the ordering heuristic; the boundary check confirms that trip never imports routing |
-| — | *Slice 3 (existing plan):* gateway, place search, single-leg route preview | FEAT-PROVIDER-GATEWAY, FEAT-PLACE-SEARCH, FEAT-ROUTE-PREVIEW | — | Deployed |
+| — | *Slice 3 (existing plan):* gateway, place search, single-leg route preview. **Built 2026-12-14 (EVD-079)**; deployment pending | FEAT-PROVIDER-GATEWAY, FEAT-PLACE-SEARCH, FEAT-ROUTE-PREVIEW | — | Deployed |
 | R1 | **Road order and line.** `/v1/route/multi` (OSRM trip and route, caps, coarsened cache, Law 5 log tests); `suggestOrder` online with fallback; leg list with ETA; disclosure v1.1.0 shown before the first request | FEAT-PROVIDER-GATEWAY v1.1.0; FEAT-ROUTE-PREVIEW v1.1.0; FEAT-LOCATION-CONSENT v1.1.0 | M | Testcontainers route tests; a throttling test shows the client falls back |
 | S1 | **Search stops.** "Add as stop" from the place card and the Codex through `app/` | FEAT-ERRAND-TRIP §2 | S | UI test |
 | T0 | **Research and allowlist.** EVD entries for the FOSSGIS Valhalla terms (KC-198) and a re-check of the SDK version, licence and telemetry (KC-197). Add `navigation-core` to the STD-CODE v1.1.0 allowlist check in CI (no `navigation-location-gms-android`, no `navigation-ui-android`, denylist clean) | ADR-0013; STD-CODE v1.1.0 | S | The CI dependency check is green |
@@ -111,6 +111,16 @@ leg's distance and the total in the sheets. Done-when: the ordering unit tests
 pass, and the module-boundary check now also checks imports (rule R1i), so trip
 never imports routing. DIV-010 records two readings of the Frozen text (the Rail
 label for the order, and where done stops go mid-trip) for the owner proxy.
+
+Slice 3 was built on 2026-12-14 (EVD-079, KC-236): `backend/gateway` (Ktor, JVM 21)
+with /health, /metrics, /v1/search, /v1/reverse and /v1/route, its CI job and the
+`kairos-gateway` artifact (fat jar plus Dockerfile); `core/config`'s HTTPS gateway
+transport; `feature/places` (api, domain, platform) and `feature/routing/platform`;
+the search sheet and "Preview route" on the pin card; and the Pages workflow for
+`bootstrap.json`. Open: DIV-011 (offline search has no pack index or Codex yet) and
+DIV-012 (/v1/crash, Play Integrity, the generated OpenAPI). Pending: the lead's
+deployment on 127.0.0.1:8787 and the Pages deploy from main. M2 and M3 may start
+after deployment; R1 adds /v1/route/multi to the same gateway.
 
 **Build order:** E1 → M1a → E2 → M1b → E3 → E4 → E5 (DIV-001 closed
 before E5) → slice 3 (DIV-003 closed first) → M2 → M3 → R1 with M4 →
