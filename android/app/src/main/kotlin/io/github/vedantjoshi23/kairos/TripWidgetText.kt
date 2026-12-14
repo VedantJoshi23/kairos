@@ -170,3 +170,24 @@ internal fun RunningTripSlot(
         )
     }
 }
+
+/** The full trip card on the map-error screen (it can't collapse there); null with no trip. */
+internal fun mapErrorTripCard(
+    t: TripService.Companion.Status?,
+    me: LatLng?,
+    modeSection: (@Composable () -> Unit)?,
+    errand: (@Composable () -> Unit)?,
+    onEnd: () -> Unit,
+): (@Composable () -> Unit)? = t?.let {
+    {
+        TripCard(
+            label = if (it.errand) "Errand trip" else it.label,
+            distanceM = me?.let { m -> Geo.distanceMeters(m, LatLng(it.lat, it.lon)) },
+            alarms = CardAlarms.of(it),
+            modeSection = modeSection,
+            errand = errand,
+            onEnd = onEnd,
+            developer = null,
+        )
+    }
+}

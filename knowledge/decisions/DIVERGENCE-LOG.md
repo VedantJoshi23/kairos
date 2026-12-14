@@ -80,6 +80,7 @@ rule 1).
 | DIV-015 | `FEAT-COMMUTE-MODE` §3 "Home map placement" (Frozen v0.1.0); UX-BRIEF §3.2 | Before search ships the mode button sits in the top row after the skin pill; once search ships it is the leading icon button inside the search field | Owner request 2026-12-14 (layout rework): the top bar is a persistent search bar (its placeholder still follows the mode), a 48 dp map style button (swipe and TalkBack actions kept) and Settings; the mode button itself (48 dp, anchored menu, "Travel mode: <mode>. Double-tap to change.") moves to the right rail above 2D/3D and locate-me, out of the top row. Single source of truth unchanged (`commuteMode`); first-planning chooser, arm-form preselect and hints unchanged. Resolved by owner-proxy ruling 2026-12-14: FEAT-COMMUTE-MODE v0.1.1 §3 places the mode button at the top of the right rail (KC-246). See Notes | `m8/slice-1` (layout rework) | spec-updated | 2027-01-15 | 2026-12-14 |
 | DIV-016 | `FEAT-PLACE-SEARCH` §3 (Frozen v1.2.0): never a filter; each boosted row carries a small mode icon | Every unboosted result stays in the list (DOM-PLACES Invariant 4); boosted rows carry the mode icon | B3 (lead's walkthrough 2026-12-14): every row now has a category icon on the left (train, tram, subway, bus, parking, fuel, taxi, bike, shop; a plain pin otherwise); boosted rows tint it and keep the TalkBack label ("Railway station"). Rows with the same name and detail (case and outer spaces ignored) show once, in their best-ranked position; the ranker itself is unchanged. Resolved by owner-proxy ruling 2026-12-14: FEAT-PLACE-SEARCH v1.2.1 §3 adds the category icons, the display-only collapse and the M3 extras rule (KC-247). See Notes | `m8/slice-1` (layout rework) | spec-updated | 2027-01-15 | 2026-12-14 |
 | DIV-017 | `FEAT-COMMUTE-MODE` §3 "Home map placement" (Frozen v0.1.0): once search ships, the mode is the leading icon button inside the search field | The mode is the leading icon button inside the search field | M3: the full-screen search panel (owner request, second round; DIV-015) keeps its back arrow "Close search" as the leading icon, so the mode is a 48 dp icon button at the trailing end of the field, before ✕ "Clear search", with the same TalkBack words and menu as the rail button; the rail button stays (DIV-015). A change there re-ranks in place (§7). Resolved by owner-proxy ruling 2026-12-14: FEAT-COMMUTE-MODE v0.1.1 §3 puts the mode inside the field at the trailing end (KC-246). See Notes | `m8/slice-1` (M3) | spec-updated | 2027-01-15 | 2026-12-14 |
+| DIV-018 | `FEAT-ERRAND-TRIP` §3 "Adding stops" (a place card or Codex entry offers 'Add as stop'), §2 "via app/"; `FEAT-PLACE-SEARCH` §3 (the place card offers 'Wake me', 'Mark as…' and 'Route') | A Codex entry offers 'Add as stop'; the place card offers 'Route' | S1: the place card offers 'Add as stop' while planning and during a trip (the 'Wake me' handoff adds a stop when a trip exists, §2). Not built: 'Add as stop' from a Codex entry, because the Codex (FEAT-CODEX-PARKING) does not exist (DIV-011). During a trip the place card offers 'Add as stop N' and Close, with no 'Route': the single-leg preview is drawn only with no trip running, and once added the stop joins the trip's own line. See Notes | `m8/slice-1` (S1) | open | 2027-03-31 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -405,3 +406,23 @@ The owner proxy ruled on the stale-arming-fix edge: "Arm anyway" stores
 DISC-DATA-MODEL v1.5.2).
 
 Resolution note: pending state resolves on the first fix; R4 never later than RADIUS except once confirmed (owner-proxy ruling, EVD-070 follow-up).
+
+#### DIV-018
+
+Found in S1 (search stops). FEAT-ERRAND-TRIP §3 asks for 'Add as stop' on a place card
+and on a Codex entry. The place-card half is built: while planning, a searched place's pin
+card adds it as the next stop under its own name; during a trip the search bar works, and a
+picked result opens a place card whose main action is "Add as stop N" (off at 10 stops with
+"Up to 10 stops per trip"). That action opens the same new-stop editor as the long-press
+"Add stop here?" path, so pre-flight, the R4 dialog and the 1–3 alarm cap apply unchanged,
+and the stop's alarms are armed by the trip service at once (Law 2 per stop). The app checks
+that the stop reached the running trip with all its alarms within 5 s, and if not it says so
+in a dialog ("Couldn't add … Its alarm is not set"), so no failure is silent (Law 1).
+
+Not built: the Codex half, because FEAT-CODEX-PARKING is not built (the same gap as DIV-011's
+'Mark as…'); it closes when Codex entries exist and offer 'Add as stop' through `app/`.
+Also open: the mid-trip place card has no 'Route' (FEAT-PLACE-SEARCH §3). The single-leg
+preview (FEAT-ROUTE-PREVIEW) is drawn only with no trip running; during a trip the road line
+is the trip's own, which redraws through the new stop once it is added. The owner proxy may
+rule for a spec patch (no 'Route' during a trip) or a code fix (a preview that replaces the
+trip line while the card is open).

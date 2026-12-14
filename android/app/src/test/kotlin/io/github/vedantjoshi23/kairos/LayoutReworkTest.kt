@@ -29,10 +29,9 @@ class LayoutReworkTest {
     }
 
     @Test fun aNarrowSearchBarShowsShortWordsBesideTheStylePill() {
-        assertEquals("Search stations and places", SearchCopy.shown(TravelMode.RAIL, enabled = true, fullFits = true))
-        assertEquals("Search", SearchCopy.shown(TravelMode.RAIL, enabled = true, fullFits = false))
-        assertEquals(SearchCopy.DURING_TRIP, SearchCopy.shown(null, enabled = false, fullFits = true))
-        assertEquals("Search is off", SearchCopy.shown(null, enabled = false, fullFits = false))
+        assertEquals("Search stations and places", SearchCopy.shown(TravelMode.RAIL, fullFits = true))
+        assertEquals("Search", SearchCopy.shown(TravelMode.RAIL, fullFits = false))
+        assertEquals("Search places", SearchCopy.shown(null, fullFits = true))
     }
 
     @Test fun theStylePillSharesTheTopRowAndDropsToItsOwnRowWhenItCannotFit() {

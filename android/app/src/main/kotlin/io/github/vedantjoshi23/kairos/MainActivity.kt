@@ -71,7 +71,6 @@ import io.github.vedantjoshi23.kairos.feature.location.api.LocationSource
 import io.github.vedantjoshi23.kairos.feature.map.domain.SkinMeta
 import io.github.vedantjoshi23.kairos.feature.map.platform.CameraRequest
 import io.github.vedantjoshi23.kairos.feature.map.platform.DeviceClass
-import io.github.vedantjoshi23.kairos.feature.map.platform.Overlay
 import io.github.vedantjoshi23.kairos.feature.map.platform.SkinAssets
 import io.github.vedantjoshi23.kairos.feature.map.ui.LocateState
 import io.github.vedantjoshi23.kairos.feature.map.ui.MapScreen
@@ -390,7 +389,7 @@ class MainActivity : ComponentActivity() {
             { ErrandTripSummary(tripStopViews(t, me?.position)) { errand.sheet = ErrandSheet.TripStops } }
         }
 
-        val lightMap = if (searchOpen && !tripActive) themeBarsLight() else skin?.isLight ?: true
+        val lightMap = if (searchOpen) themeBarsLight() else skin?.isLight ?: true
         // Re-asserted on every composition: sheets and dialogs can reset the bar appearance (EVD-057).
         SideEffect { systemBarsFor(lightMap) }
 
@@ -480,19 +479,7 @@ class MainActivity : ComponentActivity() {
             me?.position?.let { route.run(it, to, mode) } ?: withLocation { locateOnce { route.run(it.position, to, mode) } }
         }
 
-        val tripDestination = trip?.let { LatLng(it.lat, it.lon) }
-        val overlays = buildList {
-            me?.let { add(Overlay("me", Overlay.Kind.ME, it.position.lat, it.position.lon, "You")) }
-            val running = trip?.takeIf { tripActive }
-            if (running != null && running.errand) {
-                addAll(tripOverlays(running))
-            } else {
-                if (!tripActive) addAll(planOverlays(errand.plan))
-                (tripDestination.takeIf { tripActive } ?: destination)?.let {
-                    add(Overlay("destination", Overlay.Kind.DESTINATION, it.lat, it.lon, trip?.label?.takeIf { tripActive } ?: destinationLabel))
-                }
-            }
-        }
+        val overlays = mapOverlays(me?.position, trip?.takeIf { tripActive }, errand, destination?.let { PickedPlace(it, destinationLabel) })
         // The trip and errand line (slices E5 and R1; ADR-0012): in the plan, and during any trip
         // from You through the stops still to visit. Along the roads in Walk, Cycle and Road once
         // the v1.1.0 disclosure is in force; straight in Rail, offline or on failure. No camera move.
@@ -516,6 +503,7 @@ class MainActivity : ComponentActivity() {
             else -> LocateState.IDLE
         }
         val slotKey: Any? = when {
+            tripActive && errand.tripPlace != null -> "place"
             tripActive -> "trip"
             destination != null -> "pin"
             errand.plan.isNotEmpty() -> "plan"
@@ -526,16 +514,25 @@ class MainActivity : ComponentActivity() {
         }
 
         // Search opens at the top, over the map: the field under the status bar, results below it.
+        // During a trip (slice S1) it searches in the trip's mode, and a result is offered as a stop.
         SearchOverlayHost(
-            open = searchOpen && !tripActive,
+            open = searchOpen,
             search = {
                 ModeSearchPanel(
                     places = places,
-                    mode = commuteMode,
-                    onModeChange = chooseMode,
+                    mode = runningTrip?.mode ?: commuteMode,
+                    onModeChange = if (runningTrip != null) changeTripMode else chooseMode,
                     bias = { viewportCentre ?: me?.position },
                     walkFrom = { me?.position },
-                    onPick = { place -> dropPin(place.position, place.name) },
+                    onPick = { place ->
+                        if (tripActive) {
+                            searchOpen = false
+                            errand.tripPlace = PickedPlace(place.position, place.name)
+                            camera = CameraRequest.Reveal(place.position.lat, place.position.lon)
+                        } else {
+                            dropPin(place.position, place.name)
+                        }
+                    },
                     onClose = { searchOpen = false },
                 )
             },
@@ -584,8 +581,17 @@ class MainActivity : ComponentActivity() {
                         val running = trip?.takeIf { tripActive }
                         TravelModeButton(mode = running?.mode ?: commuteMode, onSelect = if (running != null) changeTripMode else chooseMode)
                     },
-                    // Pinned at the top; disabled, not removed, during a trip, so nothing jumps.
-                    searchBar = { m -> MapSearchBar(commuteMode, enabled = !tripActive, onClick = { searchOpen = true }, modifier = m) },
+                    // Pinned at the top. Searching hands the camera to the user; locate-me resumes following (EVD-077).
+                    searchBar = { m ->
+                        MapSearchBar(
+                            runningTrip?.mode ?: commuteMode,
+                            onClick = {
+                                searchOpen = true
+                                following = false
+                            },
+                            modifier = m,
+                        )
+                    },
                     onCameraIdle = { lat, lon -> viewportCentre = LatLng(lat, lon) },
                     onOpenSettings = onOpenSettings,
                     onShowCredits = { showCredits = true },
@@ -621,6 +627,10 @@ class MainActivity : ComponentActivity() {
                                     },
                                 )
                             }
+                            "place" -> errand.tripPlace?.let { p ->
+                                val away = me?.let { Geo.distanceMeters(it.position, p.position) }
+                                TripPlaceCard(p, away, trip?.stops?.size ?: 0, onAddStop = errand::addTripPlace, onClose = { errand.tripPlace = null })
+                            }
                             "pin" -> destination?.let { d ->
                                 DestinationCard(
                                     label = destinationLabel,
@@ -631,7 +641,7 @@ class MainActivity : ComponentActivity() {
                                     onRemove = { destination = null },
                                     planCount = errand.plan.size,
                                     onAddStop = {
-                                        errand.addPin(d)
+                                        errand.addPin(d, destinationLabel.takeIf { it != PIN_LABEL }.orEmpty())
                                         destination = null
                                         camera = CameraRequest.Reveal(d.lat, d.lon)
                                     },
@@ -665,19 +675,7 @@ class MainActivity : ComponentActivity() {
                         mapError = null
                         onRetryStyle()
                     },
-                    tripCard = trip?.takeIf { tripActive }?.let { t ->
-                        {
-                            TripCard(
-                                label = if (t.errand) "Errand trip" else t.label,
-                                distanceM = me?.let { Geo.distanceMeters(it.position, LatLng(t.lat, t.lon)) },
-                                alarms = CardAlarms.of(t),
-                                modeSection = tripModeSection,
-                                errand = errandSummary,
-                                onEnd = { endTrip() },
-                                developer = null,
-                            )
-                        }
-                    },
+                    tripCard = mapErrorTripCard(trip?.takeIf { tripActive }, me?.position, tripModeSection, errandSummary) { endTrip() },
                 )
             }
         }

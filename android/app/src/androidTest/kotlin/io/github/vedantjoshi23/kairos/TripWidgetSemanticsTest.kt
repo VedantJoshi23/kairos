@@ -7,7 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -26,8 +26,8 @@ import org.junit.runner.RunWith
 
 /**
  * The layout rework through Compose semantics (Law 14): the collapsed trip widget reads as one
- * line, keeps "End trip" one tap away at 48 dp, expands and collapses, and the search bar is
- * disabled, not removed, during a trip.
+ * line, keeps "End trip" one tap away at 48 dp, expands and collapses, and the search bar works
+ * during a trip (slice S1).
  */
 @RunWith(AndroidJUnit4::class)
 class TripWidgetSemanticsTest {
@@ -80,8 +80,10 @@ class TripWidgetSemanticsTest {
         rule.onNodeWithText("End trip").assertExists()
     }
 
-    @Test fun theSearchBarIsDisabledNotRemovedDuringATrip() {
-        rule.setContent { KairosTheme { MapSearchBar(TravelMode.RAIL, enabled = false, onClick = {}) } }
-        rule.onNodeWithContentDescription(SearchCopy.DURING_TRIP).assertIsNotEnabled()
+    @Test fun theSearchBarIsEnabledAndOpensSearch() {
+        var opened = 0
+        rule.setContent { KairosTheme { MapSearchBar(TravelMode.RAIL, onClick = { opened++ }) } }
+        rule.onNodeWithContentDescription(SearchCopy.placeholder(TravelMode.RAIL)).assertIsEnabled().performClick()
+        rule.runOnIdle { assertEquals(1, opened) }
     }
 }

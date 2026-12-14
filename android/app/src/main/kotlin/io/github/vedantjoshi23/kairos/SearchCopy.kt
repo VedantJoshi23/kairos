@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -41,43 +40,36 @@ object SearchCopy {
         TravelMode.CYCLE, TravelMode.WALK, null -> "Search places"
     }
 
-    /** During a trip search is off (S1, "search stops mid-trip", is not built); a long-press adds a stop. */
-    const val DURING_TRIP = "Search is off during a trip"
-
     /**
-     * The words shown on the bar: the full ones when they fit, else short ones (the bar has given
-     * way to the map style pill). TalkBack always reads the full ones.
+     * The words shown on the bar: the full ones when they fit, else "Search" (the bar has given
+     * way to the map style pill). TalkBack always reads the full ones. Search works during a
+     * trip too (slice S1): a result picked then is offered as a stop of the running trip.
      */
-    fun shown(mode: TravelMode?, enabled: Boolean, fullFits: Boolean): String = when {
-        fullFits -> if (enabled) placeholder(mode) else DURING_TRIP
-        enabled -> "Search"
-        else -> "Search is off"
-    }
+    fun shown(mode: TravelMode?, fullFits: Boolean): String = if (fullFits) placeholder(mode) else "Search"
 }
 
 /**
  * The persistent search bar at the top of the map (layout rework, owner request 2026-12-14):
  * 48 dp, full shape, the search icon and the mode's placeholder (short words when the map style
  * pill leaves it narrow). A tap opens the search panel with its field in the same place, at the
- * top (PlaceSearchPanel). During a trip it stays in place, disabled, so nothing jumps (search
- * mid-trip is not built).
+ * top (PlaceSearchPanel). It works the same during a trip (slice S1), where a picked result
+ * opens the trip's place card ("Add as stop").
  */
 @Composable
-fun MapSearchBar(mode: TravelMode?, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val text = if (enabled) SearchCopy.placeholder(mode) else SearchCopy.DURING_TRIP
-    val tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.6f)
+fun MapSearchBar(mode: TravelMode?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val text = SearchCopy.placeholder(mode)
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.bodyLarge
     val chrome = with(LocalDensity.current) { 64.dp.roundToPx() } // padding, icon and gap
     BoxWithConstraints(modifier) {
         val fits = measurer.measure(text, style, maxLines = 1).size.width <= constraints.maxWidth - chrome
-        val shown = SearchCopy.shown(mode, enabled, fits)
+        val shown = SearchCopy.shown(mode, fits)
         ChromeSurface(
-            onClick = if (enabled) onClick else null,
+            onClick = onClick,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
                 contentDescription = text
                 role = Role.Button
-                if (!enabled) disabled()
             },
         ) {
             Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp).clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically) {

@@ -30,6 +30,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.PlanRules
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightItem
 import io.github.vedantjoshi23.kairos.feature.trip.domain.StopDetails
 import io.github.vedantjoshi23.kairos.feature.trip.domain.StopPlan
+import io.github.vedantjoshi23.kairos.feature.trip.domain.StopRules
 import io.github.vedantjoshi23.kairos.feature.trip.domain.StopState
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 import io.github.vedantjoshi23.kairos.feature.trip.platform.ErrandIntents
@@ -75,6 +76,15 @@ class ErrandUiState {
     var sheet by mutableStateOf<ErrandSheet?>(null)
     var addHere by mutableStateOf<LatLng?>(null)
 
+    /** A searched place picked during a trip, on its place card (slice S1). */
+    var tripPlace by mutableStateOf<PickedPlace?>(null)
+
+    /** A stop sent to the running trip and not yet seen in its status (Law 1; [StopAddCheck]). */
+    var awaitingStop by mutableStateOf<AwaitedStop?>(null)
+
+    /** Why the last stop sent to the trip did not arrive there, shown until the user closes it. */
+    var addFailure by mutableStateOf<String?>(null)
+
     /** The suggested order the user last applied, by stop id; its label shows while the order still matches. */
     var applied by mutableStateOf<AppliedOrder?>(null)
 
@@ -90,9 +100,16 @@ class ErrandUiState {
         applied = AppliedOrder(plan.map { it.id }, label)
     }
 
-    /** "Add stop" on a dropped pin: the stop editor for a new stop at it. */
-    fun addPin(p: LatLng) {
-        sheet = ErrandSheet.EditPlanStop(null, StopDraft.at(p.lat, p.lon))
+    /** "Add stop" on a dropped pin: the stop editor for a new stop at it, named after a searched place. */
+    fun addPin(p: LatLng, name: String = "") {
+        sheet = ErrandSheet.EditPlanStop(null, StopDraft.at(p.lat, p.lon).copy(name = TripPlaceText.stopName(name)))
+    }
+
+    /** "Add as stop" on the trip's place card (slice S1): the new-stop editor at the place, named after it. */
+    fun addTripPlace() {
+        val place = tripPlace ?: return
+        tripPlace = null
+        sheet = ErrandSheet.AddTripStop(StopDraft.at(place.position.lat, place.position.lon).copy(name = TripPlaceText.stopName(place.name)))
     }
 
     fun save(index: Int?, draft: StopDraft) {
@@ -148,10 +165,30 @@ fun tripOverlays(t: TripService.Companion.Status): List<Overlay> = t.stops.mapIn
     Overlay("stop-" + s.id, Overlay.Kind.DESTINATION, s.lat, s.lon, "${i + 1} · ${s.name}$done")
 }
 
+/**
+ * Everything drawn on the map: "You", then the running trip's stops (or its one destination) and
+ * a place picked during it (slice S1), or, with no trip, the plan's numbered stops and the pin.
+ */
+fun mapOverlays(me: LatLng?, running: TripService.Companion.Status?, errand: ErrandUiState, pin: PickedPlace?): List<Overlay> = buildList {
+    me?.let { add(Overlay("me", Overlay.Kind.ME, it.lat, it.lon, "You")) }
+    when {
+        running == null -> {
+            addAll(planOverlays(errand.plan))
+            pin?.let { add(Overlay("destination", Overlay.Kind.DESTINATION, it.position.lat, it.position.lon, it.name)) }
+        }
+        running.errand -> addAll(tripOverlays(running))
+        else -> add(Overlay("destination", Overlay.Kind.DESTINATION, running.lat, running.lon, running.label))
+    }
+    if (running != null) addAll(pickedPlaceOverlay(errand.tripPlace))
+}
+
 /** Sends a stop edit to the running trip; a failure is recorded, never a crash (the trip runs on). */
 private fun sendToTrip(ctx: Context, intent: Intent) {
     runCatching { ctx.startService(intent) }.onFailure { CrashGuard.record(ctx, "errandEdit", it) }
 }
+
+/** The stop editor's [AwaitedStop] for [stop]: its id, the name it will show, and its alarms. */
+private fun awaited(stop: StopPlan, number: Int): AwaitedStop = AwaitedStop(stop.id.value, StopRules.name(stop.name, number), stop.alarms.size)
 
 /**
  * The errand sheets (FEAT-ERRAND-TRIP §3): the plan, the stop editor, and during a trip the
@@ -173,6 +210,9 @@ fun ErrandSheets(
     routing: RoutingApi,
     path: PathView?,
 ) {
+    StopAddCheck(state)
+    // A place picked during a trip belongs to that trip: it goes when the trip ends.
+    if (trip == null && state.tripPlace != null) LaunchedEffect(Unit) { state.tripPlace = null }
     state.addHere?.let { at ->
         AddStopHereDialog(
             canAdd = trip != null && PlanRules.canAddStop(trip.stops.size),
@@ -272,6 +312,7 @@ private fun TripSheets(
             context = context,
             mode = trip.mode,
             onAdd = { stop ->
+                state.awaitingStop = awaited(stop, trip.stops.size + 1)
                 sendToTrip(ctx, ErrandIntents.addStop(ctx, stop))
                 state.sheet = ErrandSheet.TripStops
             },
