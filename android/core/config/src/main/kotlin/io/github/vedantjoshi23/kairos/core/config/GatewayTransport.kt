@@ -1,5 +1,6 @@
 package io.github.vedantjoshi23.kairos.core.config
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import java.io.IOException
 import java.io.InputStream
@@ -44,12 +45,16 @@ class HttpsGatewayTransport(
     override suspend fun post(path: String, json: String): GatewayResponse {
         val target = runCatching { URI(baseUrl().trimEnd('/') + path).toURL() }.getOrNull()
         if (target == null || target.protocol != "https" || target.query != null) return GatewayResponse.Refused(0)
-        return runInterruptible {
+        // Off the main thread: Android throws NetworkOnMainThreadException otherwise (crash on device, 2026-12-14).
+        return runInterruptible(Dispatchers.IO) {
             try {
                 exchange(target.openConnection() as HttpURLConnection, json)
             } catch (ignored: SocketTimeoutException) {
                 GatewayResponse.Unreachable(timedOut = true)
             } catch (ignored: IOException) {
+                GatewayResponse.Unreachable(timedOut = false)
+            } catch (ignored: RuntimeException) {
+                // A platform refusal (e.g. a strict-mode network check or a security exception) must not crash the app.
                 GatewayResponse.Unreachable(timedOut = false)
             }
         }
