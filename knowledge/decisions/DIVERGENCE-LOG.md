@@ -75,6 +75,8 @@ rule 1).
 | DIV-010 | `FEAT-ERRAND-TRIP` §3 "Order and line", §7; `FEAT-ROUTE-PREVIEW` v1.2.0 §3; `ADR-0012` point 3 | The order on Rail is always the straight-line nearest neighbour (v0.2.0), and the only order label given is "Straight-line order (offline)". A mid-trip "Suggest order" is offered again (§7), with no rule for stops already done | Was: every mode labelled the order "Straight-line order (offline)", and the mid-trip handling of done stops was unstated. Now, per the owner-proxy ruling 2026-12-11: three order labels by cause (`StraightLineCause`: Rail "Straight-line order"; no network "(offline)"; gateway 429, 5xx, NoTrips or timeout "(road route unavailable)", wired for R1); done stops stay first, in place, dimmed with a check mark and read "Stop N, name, done"; only pending and arrived stops are ordered, from the fix, else the most recently done stop, else the first stop left. FEAT-ERRAND-TRIP v0.2.1 records it. See Notes | `m8/slice-1` (E5) | code-fixed | 2027-01-15 | 2026-12-11 |
 | DIV-011 | `FEAT-PLACE-SEARCH` §3 (offline results; place card; v1.1.0 offline boost), §6 | Offline or throttled, results come from the pack index and the Codex; the place card offers 'Wake me', 'Mark as…' and 'Route'; `places.db` stores osmKey and osmValue so offline search ranks by mode | Slice 3: online search through the gateway with the coarsened viewport bias; offline or throttled it falls back through `OfflinePlaces`, which finds nothing yet because the pack index (FEAT-OFFLINE-PACKS) and the Codex (FEAT-CODEX-PARKING) are not built, and shows a notice pointing to the long-press pin. The picked place opens the pin card with 'Wake me' and 'Preview route'; 'Mark as…' waits for the Codex. M2: the mode ranker runs on offline results too, but `places.db` and its osmKey and osmValue columns wait for the pack index. See Notes | `m8/slice-1` | open | 2027-03-31 |  |
 | DIV-012 | `FEAT-PROVIDER-GATEWAY` §3, §4; `STD-API` rules 5, 6 | `/v1/crash` (ACRA ingest), Play Integrity on gateway sessions (flagged), an OpenAPI spec generated from code with a CI diff | Slice 3 ships `/health`, `/metrics`, `/v1/search`, `/v1/reverse` and `/v1/route` with caps, coarsened caches, pacing and log tests. Not yet: `/v1/crash`, Play Integrity sessions (rate-limit-only, which the spec allows on quota exhaustion), and the generated OpenAPI with its CI diff; each endpoint's limit is documented in `backend/gateway` `ClientLimits` and the Notes. See Notes | `m8/slice-1` | open | 2027-03-31 |  |
+| DIV-013 | `STD-TESTING` rule 5; `ERRAND-SLICE-PLAN` R1 done-when | Backend route tests for BC10 run against Testcontainers | Slices 3 and R1 test every gateway route end to end through the Ktor module (`testApplication`) with the providers mocked by Ktor's `MockEngine`, not in containers: no OSRM, Photon or Nominatim container with map data exists for CI, and the public providers must not be hit from tests (R10). CI then builds the Docker image and checks `/health` and the query-string refusal on it. See Notes | `m8/slice-1` (R1) | open | 2027-03-31 |  |
+| DIV-014 | `FEAT-ROUTE-PREVIEW` v1.1.0 §7 | OSRM `NoTrips`: the straight-line order, and the affected leg says 'No road route' | `/v1/route/multi` answers `NoTrips` or `NoRoute` with 503 (`ADR-0012` point 1) and does not say which leg failed, so the app shows the straight-line order and line labelled "(road route unavailable)" (DIV-010 ruling) with no per-leg 'No road route'. See Notes | `m8/slice-1` (R1) | open | 2027-03-31 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -120,6 +122,24 @@ that would wait over 3 s is refused with 503, and a provider 429 starts a 60 s
 cool-off. `/v1/crash` and Play Integrity need the app's ACRA and session work;
 the OpenAPI generation and diff need a release to diff against. Closes when
 those land (with the account-sync backend at the latest).
+
+#### DIV-013
+
+Found in R1 (EVD-082). The gateway's route, cap, cache and log-privacy tests
+(`GatewayRoutesTest`, `MultiRouteTest`, `LogPrivacyTest`) run the real Ktor
+module, routing, limiter and caches; only the provider HTTP is mocked, so the
+URLs, parameters and coarsening sent to OSRM, Photon and Nominatim are asserted
+exactly. Testcontainers would add a container for the gateway itself, which the
+CI image smoke test already starts. Closes with a Testcontainers suite that runs
+the built image against stub provider containers, or a STD-TESTING revision that
+accepts mocked providers for BC10.
+
+#### DIV-014
+
+Found in R1 (EVD-082). OSRM `trip` reports `NoTrips` for the whole request
+and `route` reports `NoRoute` without naming a leg. Closes when the gateway
+probes the legs (one `route` call each, under the 1 request/s pace) or the
+spec drops the per-leg wording; the owner proxy chooses.
 
 #### DIV-010
 

@@ -4513,6 +4513,87 @@ claims:
       icon and placeholder in the search field).
 ```
 
+## EVD-082
+
+```yaml
+id: EVD-082
+type: repository
+source: Slice R1 on m8/slice-1, commits 484f27a, ffa787d, 636c350, 0d7b747 and 71f538b; CI run 49251705392 on 71f538b (every job green), artifact kairos-debug-apk; gateway artifact from CI run 49250513696 (gateway job green on 636c350, gateway source unchanged since) deployed on the VM as kairos-gateway:636c350 and checked live over https://whisperingorion.duckdns.org on 2026-12-14
+received: 2026-12-14
+summary: >
+  R1 adds the road order and line (ADR-0012; FEAT-PROVIDER-GATEWAY v1.1.0;
+  FEAT-ROUTE-PREVIEW v1.1.0; FEAT-LOCATION-CONSENT v1.1.0). The gateway (0.2.0)
+  gains POST /v1/route/multi: an optional origin and 1 to 10 stops, the
+  profile, optimise and fixedLast, nothing else (unknown fields are refused).
+  Points are coarsened to 4 decimals for the provider queries and the cache
+  keys. Optimised, it asks the FOSSGIS OSRM trip service (source=first;
+  roundtrip=true, or roundtrip=false&destination=last with a fixed last stop)
+  for the order only, then the route service through the stops in that order
+  for the legs and the line, so the round trip's closing leg is never drawn
+  (KC-196). A fixed order asks route alone. Both answers are cached for 10
+  minutes and count against OSRM's 1 request/s pace. NoTrips, NoRoute and
+  provider failures are 503; the per-client cap is 6 a minute (429 with
+  Retry-After). MultiRouteTest covers the trip and route URLs and parameters,
+  fixed last, fixed order, no origin, one stop, NoTrips, failures, leg-count
+  checks, the cache, the cap and strict bodies; LogPrivacyTest now drives the
+  endpoint too. In the app, GatewayRoutePort posts /v1/route/multi through
+  core/config's HttpsGatewayTransport (off the main thread, never throws).
+  GatewayRouting.suggestOrder returns the road order for Walk, Cycle and Road,
+  with the road line for that order kept in memory, so drawing it asks
+  nothing more; multiRoute returns the road line, legs with road distance and
+  duration, and the OSRM attribution. Rail never asks (ADR-0014). Offline the
+  order and line are straight and labelled "(offline)"; throttled, failing,
+  NoTrips, over the client's own pace, or before the v1.1.0 disclosure, they
+  are straight and labelled "(road route unavailable)" (DIV-010 ruling). The
+  client keeps to 5 requests a minute, waits out Retry-After (30 s when none
+  is given) and keeps lines in memory for 10 minutes, matching the same mode
+  and stops from an origin within 150 m. The line's origin is the fix held
+  when the stops, their order, the mode or the consent last changed (or the
+  first fix after that), so a walk along it sends nothing (ADR-0012 point 2:
+  never polled); a stop marked done changes the stops, so the line is
+  refetched from You through the stops still to visit. The active trip line,
+  single-destination and errand alike, follows the roads in Walk, Cycle and
+  Road (owner request on the device walkthrough, 2026-12-14). The map draws a
+  road line solid and a straight line dashed, from one source (PathLayerTest).
+  The path panel lists each leg with distance and road estimate, the total and
+  the attribution; the trip card's next-stop distance stays straight-line
+  (Law 2). location.db v2 adds disclosureVersion to ConsentRecord (existing rows
+  are 1); the disclosure names errand routes and order and turn-by-turn
+  guidance, which send positions to Kairos's server transiently during a trip,
+  and records version 2. A user whose consent is on version 1 sees it once a
+  session before the first route request; alarms keep working on version 1,
+  and "Not now" records nothing. Live check: /health answers version 0.2.0;
+  /v1/route (Mumbai, foot) 200 in 1.7 s; /v1/route/multi optimised (Colaba
+  and three stops, foot) 200 in 1.2 s with order [1, 0, 2], three legs and a
+  40-point line; fixed order (car) 200 with two legs; a labelled stop 400; the
+  access log holds method, path, status and duration only.
+pipeline: repository
+processed: true
+claims:
+  - id: KC-240
+    statement: >
+      Errand orders and trip lines follow the roads in Walk, Cycle and Road:
+      the gateway's /v1/route/multi answers the OSRM trip order and a route
+      line with per-leg distance and duration, live on the deployed gateway,
+      and the app draws it from You through the stops still to visit, for
+      errands and single-destination trips. Offline, throttled or failing it
+      falls back to the straight line with the DIV-010 labels, Rail stays
+      straight with no request, requests wait for the v1.1.0 disclosure and
+      are never polled, and alarms never read any of it (Law 2).
+    status: fact
+    confidence: 80
+    evidence_ids: [EVD-082]
+    investigation: technical-architecture
+    notes: >
+      Covered by JVM tests (gateway, routing domain and port, app), the
+      instrumented map layer test and the live gateway check; not yet seen on
+      the owner's phone. Open: DIV-013 (mocked providers, not Testcontainers),
+      DIV-014 (no per-leg "No road route" on NoTrips), the owner-proxy review
+      of the v1.1.0 disclosure lines against KC-092 (FEAT-LOCATION-CONSENT §9),
+      and no refetch on a large move without a stop change, which ADR-0012
+      point 2 does not allow (the line keeps its start until a stop changes).
+```
+
 ---
 
 ## Investigation Coverage (OV-000 exit criteria)
