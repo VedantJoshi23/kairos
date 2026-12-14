@@ -1,0 +1,73 @@
+package io.github.vedantjoshi23.kairos.gateway
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/*
+ * The gateway's JSON contract (STD-API rules 1, 2 and 4). Coordinates arrive in POST bodies
+ * only; unknown fields are rejected (FEAT-PROVIDER-GATEWAY §3, Law 5), so a client can never
+ * send a label, note or trip id along with a query.
+ */
+
+@Serializable
+data class Point(val lat: Double, val lon: Double) {
+    fun isValid(): Boolean = lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
+}
+
+@Serializable
+data class SearchRequest(val q: String, val bias: Point? = null, val limit: Int = 8, val lang: String? = null)
+
+@Serializable
+data class ReverseRequest(val point: Point)
+
+/** [profile] is foot, bike or car. */
+@Serializable
+data class RouteRequest(val from: Point, val to: Point, val profile: String)
+
+/** A place. [osmKey] and [osmValue] are the OSM tag, e.g. railway and station. */
+@Serializable
+data class PlaceDto(
+    val name: String,
+    val detail: String? = null,
+    val lat: Double,
+    val lon: Double,
+    val osmKey: String? = null,
+    val osmValue: String? = null,
+)
+
+/** Every answer carries the provider's attribution for display (R11; DOM-GATEWAY Invariant 3). */
+@Serializable
+data class SearchResponse(val results: List<PlaceDto>, val attribution: String, val attributionUrl: String)
+
+@Serializable
+data class ReverseResponse(val place: PlaceDto?, val attribution: String, val attributionUrl: String)
+
+/** [geometry] is a list of [lat, lon] pairs. [fixTheMapUrl] is the FOSSGIS policy's "fix the map" link. */
+@Serializable
+data class RouteResponse(
+    val profile: String,
+    val distanceM: Double,
+    val durationS: Double,
+    val geometry: List<List<Double>>,
+    val attribution: String,
+    val attributionUrl: String,
+    val fixTheMapUrl: String,
+)
+
+/** RFC 9457 problem details (STD-API rule 2): no stack traces, no internal ids, no echo of input. */
+@Serializable
+data class Problem(val type: String, val title: String, val status: Int, val detail: String? = null)
+
+/** Strict: an unknown key is an error, never ignored. */
+val GatewayJson = Json {
+    ignoreUnknownKeys = false
+    encodeDefaults = true
+}
+
+object Attribution {
+    const val OSM_COPYRIGHT = "https://www.openstreetmap.org/copyright"
+    const val FIX_THE_MAP = "https://www.openstreetmap.org/fixthemap"
+    const val PHOTON = "Search by Photon (komoot) · © OpenStreetMap contributors, ODbL"
+    const val NOMINATIM = "Nominatim · © OpenStreetMap contributors, ODbL"
+    const val OSRM = "Route by OSRM (FOSSGIS) · © OpenStreetMap contributors, ODbL"
+}

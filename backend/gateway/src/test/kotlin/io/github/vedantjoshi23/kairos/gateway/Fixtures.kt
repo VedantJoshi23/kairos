@@ -1,0 +1,58 @@
+package io.github.vedantjoshi23.kairos.gateway
+
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import java.util.Collections
+
+class FakeClock(var now: Long = 1_000_000) : Clock {
+    override fun nowMs(): Long = now
+}
+
+/** A precise position whose digits must never appear in a log (Law 5). */
+object Secret {
+    const val LAT = 28.613912
+    const val LON = 77.209023
+    val fragments = listOf("28.6139", "77.2090", "28.61", "77.21", "77.20", "613912", "209023")
+}
+
+const val PHOTON_ONE = """{"type":"FeatureCollection","features":[{"type":"Feature",
+  "geometry":{"type":"Point","coordinates":[77.2195,28.6328]},
+  "properties":{"name":"New Delhi","city":"New Delhi","state":"Delhi","country":"India","osm_key":"railway","osm_value":"station","extent":[1,2,3,4]}}]}"""
+
+const val PHOTON_EMPTY = """{"type":"FeatureCollection","features":[]}"""
+
+const val OSRM_OK = """{"code":"Ok","routes":[{"distance":1234.5,"duration":321.0,
+  "geometry":{"type":"LineString","coordinates":[[77.2090,28.6139],[77.2100,28.6200],[77.2195,28.6328]]}}],"waypoints":[]}"""
+
+const val OSRM_NO_ROUTE = """{"code":"NoRoute","message":"Impossible route between points"}"""
+
+const val NOMINATIM_ONE = """{"place_id":1,"lat":"28.6139","lon":"77.2090","category":"highway","type":"residential",
+  "name":"Janpath","display_name":"Janpath, New Delhi, Delhi, India"}"""
+
+/** A MockEngine that records every request and answers with [handler]. */
+class Providers4Test(val handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData) {
+    val requests: MutableList<HttpRequestData> = Collections.synchronizedList(mutableListOf())
+    val engine = MockEngine { request ->
+        requests += request
+        handler(request)
+    }
+}
+
+fun MockRequestHandleScope.json(text: String, status: HttpStatusCode = HttpStatusCode.OK) =
+    respond(text, status, headersOf(HttpHeaders.ContentType, "application/json"))
+
+/** A config with no pacing gaps, so tests never wait on the 1 request/s slots. */
+fun testConfig(limits: ClientLimits = ClientLimits(), timeoutMs: Long = 500) = GatewayConfig(
+    photonUrl = "https://photon.test",
+    nominatimUrl = "https://nominatim.test",
+    osrmUrlTemplate = "https://osrm.test/routed-{profile}/route/v1/driving/",
+    providerTimeoutMs = timeoutMs,
+    limits = limits,
+    pacing = ProviderPacing(photonIntervalMs = 0, nominatimIntervalMs = 0, osrmIntervalMs = 0),
+)

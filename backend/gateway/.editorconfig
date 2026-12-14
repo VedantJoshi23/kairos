@@ -1,0 +1,11 @@
+# ktlint configuration (STD-CODE rule 6, DIV-001). The style is the Kotlin official code
+# conventions (gradle.properties: kotlin.code.style=official), which ktlint calls intellij_idea.
+# House style keeps wide lines, so line length is not limited and the function-signature rule,
+# which joins any body expression that "fits" an unlimited line, is off.
+root = true
+
+[*.{kt,kts}]
+ktlint_code_style = intellij_idea
+max_line_length = off
+ktlint_function_naming_ignore_when_annotated_with = Composable
+ktlint_standard_function-signature = disabled

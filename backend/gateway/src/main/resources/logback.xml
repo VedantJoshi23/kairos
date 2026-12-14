@@ -1,0 +1,19 @@
+<!--
+  Gateway logs (Law 5; STD-SECURITY rule 7; FEAT-PROVIDER-GATEWAY §3): the gateway writes only
+  method, endpoint, status and duration, and provider outcomes by name. Library loggers stay at
+  WARN, because Ktor's client and routing trace lines include request URLs, which carry
+  coordinates on the way to a provider. LogPrivacyTest checks this file as shipped.
+-->
+<configuration>
+    <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{ISO8601} %-5level %logger{0} %msg%n</pattern>
+        </encoder>
+    </appender>
+    <logger name="io.ktor" level="WARN"/>
+    <logger name="io.netty" level="WARN"/>
+    <logger name="io.github.vedantjoshi23.kairos" level="INFO"/>
+    <root level="WARN">
+        <appender-ref ref="STDOUT"/>
+    </root>
+</configuration>

@@ -1,0 +1,67 @@
+name: pages
+
+# The bootstrap file on GitHub Pages (ADR-0009; FEAT-SKINNED-MAP §3; KC-226): source endpoints
+# only, never a style or a secret. Only docs/pages/bootstrap.json is published, at
+# https://vedantjoshi23.github.io/kairos/bootstrap.json. The github-pages environment deploys
+# from main; on other branches the file is only checked.
+on:
+  push:
+    branches: [main, "m8/**"]
+    paths:
+      - docs/pages/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Check and package the bootstrap file
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # STD-SECURITY rule 4: version 1, HTTPS everywhere, the API on its exact host, no style.
+      - name: Check bootstrap.json
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          from urllib.parse import urlparse
+          d = json.load(open("docs/pages/bootstrap.json"))
+          assert set(d) <= {"version", "apiBaseUrl", "tileUrl", "glyphUrl", "demUrl"}, sorted(d)
+          assert d["version"] == 1
+          assert urlparse(d["apiBaseUrl"]).scheme == "https"
+          assert urlparse(d["apiBaseUrl"]).hostname == "whisperingorion.duckdns.org"
+          for k in ("tileUrl", "demUrl", "glyphUrl"):
+              if d.get(k) is not None:
+                  assert d[k].startswith("https://"), k
+          assert len(open("docs/pages/bootstrap.json", "rb").read()) < 16 * 1024
+          print("bootstrap.json ok")
+          PY
+      - name: Stage only the bootstrap file
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          cp docs/pages/bootstrap.json "$RUNNER_TEMP/site/bootstrap.json"
+          touch "$RUNNER_TEMP/site/.nojekyll"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}bootstrap.json
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
