@@ -9,6 +9,35 @@ permissions:
   contents: read
 
 jobs:
+  # Decides which of the expensive jobs this push needs, so a docs-only or gateway-only change
+  # doesn't rebuild the app (and vice versa). Anything it can't decide runs everything.
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.filter.outputs.app }}
+      gateway: ${{ steps.filter.outputs.gateway }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: filter
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          everything() { echo "app=true" >> "$GITHUB_OUTPUT"; echo "gateway=true" >> "$GITHUB_OUTPUT"; echo "Running every job: $1"; exit 0; }
+          case "$BASE" in ""|0000000000000000000000000000000000000000) everything "no base commit (new branch)";; esac
+          git cat-file -e "$BASE^{commit}" 2>/dev/null || everything "base commit not in history (force push?)"
+          files=$(git diff --name-only "$BASE" HEAD) || everything "diff failed"
+          echo "Changed files:"; echo "$files"
+          if echo "$files" | grep -qE '^\.github/workflows/ci\.yml$'; then everything "the workflow itself changed"; fi
+          app=false; gateway=false
+          # The app jobs read android/, the bundled skins/, the emulator script in ci/ and the checks in tools/.
+          if echo "$files" | grep -qE '^(android|skins|ci|tools)/'; then app=true; fi
+          if echo "$files" | grep -qE '^backend/'; then gateway=true; fi
+          echo "app=$app" >> "$GITHUB_OUTPUT"; echo "gateway=$gateway" >> "$GITHUB_OUTPUT"
+          echo "app=$app gateway=$gateway"
+
   specs:
     name: Specs and skins
     runs-on: ubuntu-latest
@@ -27,6 +56,8 @@ jobs:
 
   static:
     name: Lint and boundaries
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     env:
       KTLINT_VERSION: "1.5.0"
@@ -72,6 +103,8 @@ jobs:
 
   jvm:
     name: Domain tests (JVM)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -91,6 +124,8 @@ jobs:
 
   gateway:
     name: Gateway (build, tests, image)
+    needs: changes
+    if: needs.changes.outputs.gateway == 'true'
     runs-on: ubuntu-latest
     env:
       KTLINT_VERSION: "1.5.0"
@@ -142,6 +177,8 @@ jobs:
 
   android:
     name: Android build
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -187,6 +224,8 @@ jobs:
 
   emulator:
     name: Emulator smoke test
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
