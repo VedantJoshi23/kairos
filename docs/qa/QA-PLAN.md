@@ -136,6 +136,14 @@ New in the layout-rework build (see EVD-084 for the commit and CI run). Do each 
 - [ ] L.12 Top search (second round): tap the search bar. The field opens at the very top under the status bar, focused, with the keyboard up; type a station: results list down from the field, the last one reachable by scrolling above the keyboard, the attribution line under them. Pick one: the pin card opens. Open again; system back (or the arrow) closes it. Repeat in landscape: the field and results stay at the left, about half the width.
 - [ ] L.13 Map style pill: the top row shows the search bar ("Search" when short), a pill with the layers icon and the style name ("Terrain Sepia ⌄"), and Settings. Swipe left/right across the pill: the style changes (the content nudges with the finger); tap opens the picker. At 200% font the pill sits on its own row under the search bar; in landscape it sits beside Settings. TalkBack: "Map style: …", with Next/Previous map style actions.
 
+## M3 checks: search by travel mode (5 min, needs a connection)
+
+- [ ] M3.1 Mode in the field: open search. Right of the field, before ✕, a mode icon (train, car, bike, walker; a compass before any choice). TalkBack: "Travel mode: Rail. Double-tap to change." Tap it: the four modes; pick Road. The placeholder becomes "Search stops and places", and the rail button on the map shows Road too.
+- [ ] M3.2 Rail: type "Andheri" (or a station near you). The station is first, with a tinted train icon; stop and platform rows named like the station come after it, never above it, and other places (the area, the suburbs) are still listed. "Ankleshwar": Ankleshwar Junction first, Udyog Nagar (halt) next.
+- [ ] M3.3 Re-rank in place: with Rail results showing, switch to Walk in the field. The same rows reorder at once, with no "Searching…". Switch to Road: bus stops and stations move to the top (a short search may run for Road's extra results).
+- [ ] M3.4 Never a filter: in Rail, search a shop or a street. It is still found; only the order changes.
+- [ ] M3.5 Flaky network: with mobile data weak, searching in Rail still answers (the extra station query is skipped silently, no error).
+
 ## 8. Alarm reliability (the most important section, 30–45 min)
 
 Use real settings: PIN lock on, battery as normal.

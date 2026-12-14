@@ -79,6 +79,7 @@ rule 1).
 | DIV-014 | `FEAT-ROUTE-PREVIEW` v1.1.0 §7 | OSRM `NoTrips`: the straight-line order, and the affected leg says 'No road route' | `/v1/route/multi` answers `NoTrips` or `NoRoute` with 503 (`ADR-0012` point 1) and does not say which leg failed, so the app shows the straight-line order and line labelled "(road route unavailable)" (DIV-010 ruling) with no per-leg 'No road route'. See Notes | `m8/slice-1` (R1) | open | 2027-03-31 |  |
 | DIV-015 | `FEAT-COMMUTE-MODE` §3 "Home map placement" (Frozen v0.1.0); UX-BRIEF §3.2 | Before search ships the mode button sits in the top row after the skin pill; once search ships it is the leading icon button inside the search field | Owner request 2026-12-14 (layout rework): the top bar is a persistent search bar (its placeholder still follows the mode), a 48 dp map style button (swipe and TalkBack actions kept) and Settings; the mode button itself (48 dp, anchored menu, "Travel mode: <mode>. Double-tap to change.") moves to the right rail above 2D/3D and locate-me, out of the top row. Single source of truth unchanged (`commuteMode`); first-planning chooser, arm-form preselect and hints unchanged. See Notes | `m8/slice-1` (layout rework) | open | 2027-01-15 |  |
 | DIV-016 | `FEAT-PLACE-SEARCH` §3 (Frozen v1.2.0): never a filter; each boosted row carries a small mode icon | Every unboosted result stays in the list (DOM-PLACES Invariant 4); boosted rows carry the mode icon | B3 (lead's walkthrough 2026-12-14): every row now has a category icon on the left (train, tram, subway, bus, parking, fuel, taxi, bike, shop; a plain pin otherwise); boosted rows tint it and keep the TalkBack label ("Railway station"). Rows with the same name and detail (case and outer spaces ignored) show once, in their best-ranked position; the ranker itself is unchanged. See Notes | `m8/slice-1` (layout rework) | open | 2027-01-15 |  |
+| DIV-017 | `FEAT-COMMUTE-MODE` §3 "Home map placement" (Frozen v0.1.0): once search ships, the mode is the leading icon button inside the search field | The mode is the leading icon button inside the search field | M3: the full-screen search panel (owner request, second round; DIV-015) keeps its back arrow "Close search" as the leading icon, so the mode is a 48 dp icon button at the trailing end of the field, before ✕ "Clear search", with the same TalkBack words and menu as the rail button; the rail button stays (DIV-015). A change there re-ranks in place (§7). See Notes | `m8/slice-1` (M3) | open | 2027-01-15 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -106,6 +107,17 @@ swipeable pill again (layers icon and style name) between a compact search bar
 and Settings, and the search field opens at the top in a full-screen panel
 whose leading icon is the back arrow. The mode button stays in the right rail;
 the proposed patch above is unchanged.
+
+#### DIV-017
+
+Found in M3. The leading slot of the search field holds the back arrow the
+owner's second-round layout asked for (UX-BRIEF §3.2 amendment), so the mode
+button takes the trailing slot. Everything else in FEAT-COMMUTE-MODE §3 holds:
+the mode's icon, "Travel mode: <mode>. Double-tap to change.", an anchored menu
+of the four modes, one tap selects, and the placeholder follows the mode.
+Proposed patch revision, with DIV-015's: FEAT-COMMUTE-MODE v0.1.1 §3 says "an
+icon button inside the search field" without "leading". Closes as
+spec-updated on approval.
 
 #### DIV-016
 

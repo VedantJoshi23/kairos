@@ -4796,6 +4796,83 @@ claims:
 
 ---
 
+## EVD-086
+
+```yaml
+id: EVD-086
+type: repository
+source: Slice M3 on m8/slice-1, commits eb5d032, a9199a0 and f1521c0; CI runs 49279094948 on eb5d032 and 49280111467 on f1521c0 (every job green), artifacts kairos-gateway and kairos-debug-apk; gateway 0.3.0 from run 49279094948 deployed on the VM as kairos-gateway:eb5d032 and checked live over https://whisperingorion.duckdns.org on 2026-12-14
+received: 2026-12-14
+summary: >
+  M3 adds the online mode boost (ADR-0014; FEAT-PROVIDER-GATEWAY v1.2.1;
+  DOM-GATEWAY v1.2.0; FEAT-PLACE-SEARCH v1.2.0; FEAT-COMMUTE-MODE §3, §7).
+  Ranker: ModeRanker's tables move to v1.2.0 (Rail tier B subway and train
+  station entrances, platform, stop, building=train_station; Road tier B
+  parking, fuel, taxi; no public_transport entry). Extras from the boost
+  query that repeat a listed row are dropped: the same place, or, outside
+  tier A, a row of the same name within 500 m, so a station's stop
+  positions cannot fill the list (the KC-241 watch item; tested on an
+  Andheri fixture with five stops, a platform and the station building, and
+  on a 14-row list where min(3, n) others survive). Gateway 0.3.0:
+  POST /v1/search takes boost (RAIL, ROAD, CYCLE, WALK, NONE; anything else
+  400). For Rail, Road and Cycle one Photon query with the mode's tier A and
+  B osm_tag filters (limit 5, the same coarse bias and language) runs beside
+  the primary one, at the next Photon slot, both cached for 10 minutes under
+  coarsened keys; extras that repeat a primary result are dropped and follow
+  it, with primaryCount and boostApplied in the answer. The boost query is
+  decided before the primary takes its slot and skipped when Photon said 429
+  or 5xx in the last 60 s, is cooling off or has a queue; a failure, a
+  timeout (3 s budget) or a skip returns the primary results with
+  boostApplied false, never an error; the search counts once against the
+  client cap. Metrics count skipped and failed boosts. BoostSearchTest (Ktor
+  testApplication, MockEngine; DIV-013) covers the URL and filters per mode,
+  merge and dedupe, Walk and none, the 400, a 5xx then the 60 s skip, slow
+  and timed-out boosts, a primary failure, a 429, a Photon queue, the caches
+  and the client cap; LogPrivacyTest drives boosted searches. App:
+  GatewayPlaces sends the boost (a category; none for NONE) and splits the
+  answer at primaryCount; PlaceSearch ranks primary plus extras and keeps
+  the unranked answer. In the full-screen search panel the mode is a 48 dp
+  icon button inside the field before Clear (DIV-017), with the rail
+  button's TalkBack words and menu; the placeholder follows the mode
+  ("Search stations and places", "Search stops and places", "Search
+  places"). A mode change re-ranks the shown rows on the device, and the
+  query goes out again only when the new mode has a boost query the answer
+  lacks (SearchModeSemanticsTest). Live: /health 0.3.0; a plain search 200;
+  Rail "Andheri" (Mumbai bias) boostApplied true with 8 primary rows
+  (station, stops, platform, building, all named Andheri; the boost answer
+  only repeated them); Rail "Ankleshwar" boostApplied true, two extra
+  railway=platform rows named Ankleshwar Junction (which the ranker drops as
+  repeats of the station); Road "Geeta Mandir" boostApplied true; boost
+  "TRAIN" 400. Seven searches 2 s apart (9 Photon requests); the container
+  log holds method, path, status and duration only, no decimal coordinate.
+pipeline: repository
+processed: true
+claims:
+  - id: KC-245
+    statement: >
+      Search boosts by travel mode online: the deployed gateway adds one
+      tag-filtered Photon query for Rail, Road and Cycle under the Photon pace
+      and caches and falls back to the primary results whenever it is
+      skipped or fails, and the app ranks primary results plus extras with
+      the v1.2.0 tiers, never dropping a primary result and never letting a
+      station's repeated stop rows crowd the list. The mode can be changed
+      inside the search field, which re-ranks in place.
+    status: fact
+    confidence: 80
+    evidence_ids: [EVD-086, EVD-080, EVD-083]
+    investigation: technical-architecture
+    notes: >
+      Covered by JVM, gateway and Compose tests, the green CI runs and the
+      live check; not yet seen on the owner's phone (QA-PLAN M3.1-M3.5).
+      Open: DIV-013 (mocked providers, not Testcontainers, also for M3),
+      DIV-017 (mode button at the trailing end of the field), DIV-011
+      (offline index without osmKey and osmValue). Photon request volume per
+      settled query is 1-2 (TD1 watch item), with the boost answer reused
+      across limits for 10 minutes.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

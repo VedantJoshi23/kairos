@@ -142,6 +142,16 @@ The offline half (`places.db` osmKey and osmValue at index time) waits for the p
 index, which is recorded under DIV-011. M3 can start: it adds the boost query's extras
 through `ModeRanker.rank(extras = …)`.
 
+M3 was built on 2026-12-14 (EVD-086, KC-245; CI runs 49279094948 and 49280111467 green,
+on eb5d032 and f1521c0). `ModeRanker` and its tests follow FEAT-PLACE-SEARCH v1.2.0, and
+boost-query extras that repeat a station (its stop rows) are dropped. Gateway 0.3.0 adds
+`boost` to `/v1/search`: one `osm_tag` Photon query (tier A and B, limit 5) for Rail, Road
+and Cycle, paced and cached with the primary query, skipped after a Photon 429 or 5xx or
+with a queue, and falling back to the primary results on any failure; it is deployed on
+the VM and checked live. The app sends the boost, ranks the extras, shows the mode as an
+icon button inside the search field (DIV-017) with the mode's placeholder, and re-ranks
+in place on a mode change. Tests use mocked providers (DIV-013). Next: S1, N1, N2.
+
 **Build order:** E1 → M1a → E2 → M1b → E3 → E4 → E5 (DIV-001 closed
 before E5) → slice 3 (DIV-003 closed first) → M2 → M3 → R1 with M4 →
 S1 → N1 → N2 with M4. M0 runs in parallel and must finish before M2.
