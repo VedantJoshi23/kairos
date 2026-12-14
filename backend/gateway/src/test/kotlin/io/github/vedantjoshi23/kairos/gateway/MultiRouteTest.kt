@@ -144,7 +144,8 @@ class MultiRouteTest {
         assertEquals(HttpStatusCode.OK, postJson(single, path = "/v1/route").status)
     }
 
-    @Test fun onlyCoordinatesAndTheModeAreAccepted() = run(osrm) {
+    // Refused bodies still count against the cap (it is checked first), so this test lifts it.
+    @Test fun onlyCoordinatesAndTheModeAreAccepted() = run(osrm, testConfig(limits = ClientLimits(multiRoutePerMinute = 100))) {
         // ADR-0012 point 4: no label, note, items, alarm data or trip id.
         val labelled = """{"origin":$origin,"stops":[{"lat":18.9398,"lon":72.8347,"label":"Grocer A"}],"profile":"foot"}"""
         assertEquals(HttpStatusCode.BadRequest, postJson(labelled).status)
