@@ -122,7 +122,7 @@ New in build `3a98658` (slice E5; CI run 48789797369, all jobs green). Plan in a
 
 New in the layout-rework build (see EVD-084 for the commit and CI run). Do each in portrait and in landscape.
 
-- [ ] L.1 Top: a search bar across the top ("Search places", or "Search stations and places" in Rail, "Search stops and places" in Road), then the layers (map style) button and Settings. Tapping the bar opens search; tapping layers opens the style picker; swiping on layers changes the style.
+- [ ] L.1 Top: a search bar across the top ("Search places", or "Search stations and places" in Rail, "Search stops and places" in Road), then the map style pill and Settings (see L.13). Tapping the bar opens search at the top (L.12).
 - [ ] L.2 The travel-mode button is at the top of the right rail, above 2D/3D and locate-me; its menu changes the mode. The top row has no mode button.
 - [ ] L.3 Search a station: each row has an icon on the left (train, bus, …, or a pin); no row appears twice.
 - [ ] L.4 Rail: drop a pin, Preview route ("Rail: straight line …", the distance shown once). Switch the mode to Road: the preview clears and "Preview route" is back. Re-pick the same search result: it starts fresh too.
@@ -130,9 +130,11 @@ New in the layout-rework build (see EVD-084 for the commit and CI run). Do each 
 - [ ] L.6 Tap the widget: the full card opens (stops, checklists, path, End trip, developer simulate) with a collapse arrow; collapse it again. Rotate while expanded: it stays expanded. In landscape, End trip is visible or reachable by scrolling the card, never cut off.
 - [ ] L.7 The ✕ on the collapsed widget opens "End this trip?"; Keep trip keeps it.
 - [ ] L.8 During the trip the search bar stays in place, greyed: "Search is off during a trip". Long-press still offers "Add stop here?".
-- [ ] L.9 Landscape: the pin card, the arm form, the search sheet and the errand plan sheet are no wider than about half the screen, and their buttons (Wake me here, Start trip, Start plan) are reachable.
+- [ ] L.9 Landscape: the pin card, the arm form and the errand plan sheet are no wider than about half the screen, and their buttons (Wake me here, Start trip, Start plan) are reachable.
 - [ ] L.10 With TalkBack: the collapsed widget reads as one line ("Trip active. …"), then "End trip", then "Show trip details". At 200% font size both actions stay on screen.
 - [ ] L.11 Arm form with a warning (e.g. battery optimisation on): the first Start shows the warnings and "Check the warnings above, then tap Start anyway."; the second tap starts.
+- [ ] L.12 Top search (second round): tap the search bar. The field opens at the very top under the status bar, focused, with the keyboard up; type a station: results list down from the field, the last one reachable by scrolling above the keyboard, the attribution line under them. Pick one: the pin card opens. Open again; system back (or the arrow) closes it. Repeat in landscape: the field and results stay at the left, about half the width.
+- [ ] L.13 Map style pill: the top row shows the search bar ("Search" when short), a pill with the layers icon and the style name ("Terrain Sepia ⌄"), and Settings. Swipe left/right across the pill: the style changes (the content nudges with the finger); tap opens the picker. At 200% font the pill sits on its own row under the search bar; in landscape it sits beside Settings. TalkBack: "Map style: …", with Next/Previous map style actions.
 
 ## 8. Alarm reliability (the most important section, 30–45 min)
 

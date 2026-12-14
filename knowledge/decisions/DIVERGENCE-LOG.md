@@ -101,6 +101,12 @@ FEAT-COMMUTE-MODE v0.1.1 §3 "Home map placement" becomes "a 48 dp mode button a
 the top of the right rail; the search bar's placeholder follows the mode", and
 UX-BRIEF §3.2 records the new top bar. Closes as spec-updated on approval.
 
+Update (owner request, 2026-12-14, second round): the map style control is a
+swipeable pill again (layers icon and style name) between a compact search bar
+and Settings, and the search field opens at the top in a full-screen panel
+whose leading icon is the back arrow. The mode button stays in the right rail;
+the proposed patch above is unchanged.
+
 #### DIV-016
 
 The duplicates seen on the device ("Ankleshwar GIDC Road" twice) are separate

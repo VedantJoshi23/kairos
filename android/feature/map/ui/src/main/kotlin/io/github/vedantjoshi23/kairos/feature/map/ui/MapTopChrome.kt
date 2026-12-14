@@ -5,6 +5,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.gestures.DraggableState
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -27,10 +28,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -124,29 +124,17 @@ fun MapStylePill(skins: MapSkins, onOpen: () -> Unit, modifier: Modifier = Modif
         if (ordered.isEmpty()) return
         skins.onSelectSkin(ordered[((if (index < 0) 0 else index) + by).mod(ordered.size)].id)
     }
-    var drag by remember { mutableFloatStateOf(0f) }
+    val drag = remember { mutableFloatStateOf(0f) }
+    val swipe = rememberDraggableState { drag.floatValue += it }
     val density = LocalDensity.current
     val threshold = with(density) { 48.dp.toPx() }
     val fling = with(density) { 600.dp.toPx() }
-    val nudge = with(density) { 16.dp.toPx() }
     val name = skins.selected?.let { SkinNames.of(it.id) } ?: "Map style"
     val threeD = if (skins.tilted) ", 3D" else ""
     ChromeSurface(
         onClick = onOpen,
         modifier = modifier.height(48.dp)
-            .draggable(
-                rememberDraggableState { drag += it },
-                Orientation.Horizontal,
-                onDragStarted = { drag = 0f },
-                onDragStopped = { velocity ->
-                    if (drag < -threshold || velocity < -fling) {
-                        step(1)
-                    } else if (drag > threshold || velocity > fling) {
-                        step(-1)
-                    }
-                    drag = 0f
-                },
-            )
+            .styleSwipe(swipe, drag, threshold, fling, ::step)
             .semantics {
                 contentDescription = "Map style: $name$threeD. Double-tap to open map styles."
                 customActions = listOf(
@@ -161,23 +149,50 @@ fun MapStylePill(skins: MapSkins, onOpen: () -> Unit, modifier: Modifier = Modif
                 )
             },
     ) {
-        Row(
-            Modifier.padding(start = 14.dp, end = 10.dp)
-                .offset { IntOffset((drag * 0.25f).coerceIn(-nudge, nudge).roundToInt(), 0) }
-                .clearAndSetSemantics { },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(KairosIcons.Layers, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(8.dp))
-            Crossfade(name, animationSpec = tween(motionMs(150)), label = "skin-name", modifier = Modifier.weight(1f, fill = false)) {
-                Text(it, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        PillContent(name, skins.tilted, drag)
+    }
+}
+
+/**
+ * The swipe strip: a drag of more than 48 dp, or a fling above 600 dp/s, steps one style; to the
+ * left is the next. [drag] holds the distance so far, for the content to follow the finger;
+ * [threshold] and [fling] are in pixels.
+ */
+private fun Modifier.styleSwipe(state: DraggableState, drag: MutableFloatState, threshold: Float, fling: Float, step: (Int) -> Unit): Modifier =
+    draggable(
+        state,
+        Orientation.Horizontal,
+        onDragStarted = { drag.floatValue = 0f },
+        onDragStopped = { velocity ->
+            val moved = drag.floatValue
+            if (moved < -threshold || velocity < -fling) {
+                step(1)
+            } else if (moved > threshold || velocity > fling) {
+                step(-1)
             }
-            if (skins.tilted) {
-                Spacer(Modifier.width(4.dp))
-                ThreeDBadge()
-            }
-            Icon(KairosIcons.ExpandMore, null, Modifier.size(18.dp))
+            drag.floatValue = 0f
+        },
+    )
+
+@Composable
+private fun PillContent(name: String, tilted: Boolean, drag: MutableFloatState) {
+    val nudge = with(LocalDensity.current) { 16.dp.toPx() }
+    Row(
+        Modifier.padding(start = 14.dp, end = 10.dp)
+            .offset { IntOffset((drag.floatValue * 0.25f).coerceIn(-nudge, nudge).roundToInt(), 0) }
+            .clearAndSetSemantics { },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(KairosIcons.Layers, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(8.dp))
+        Crossfade(name, animationSpec = tween(motionMs(150)), label = "skin-name", modifier = Modifier.weight(1f, fill = false)) {
+            Text(it, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        if (tilted) {
+            Spacer(Modifier.width(4.dp))
+            ThreeDBadge()
+        }
+        Icon(KairosIcons.ExpandMore, null, Modifier.size(18.dp))
     }
 }
 
