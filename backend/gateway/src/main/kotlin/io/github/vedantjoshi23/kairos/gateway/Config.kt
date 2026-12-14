@@ -19,6 +19,9 @@ data class ClientLimits(
     val routePerMinute: Int = 10,
     /** ADR-0012 point 2: the multi-stop route, at most 6 a minute per client. */
     val multiRoutePerMinute: Int = 6,
+    /** ADR-0013 point 6: guidance, at most 4 a minute and 30 an hour per client. */
+    val guidancePerMinute: Int = 4,
+    val guidancePerHour: Int = 30,
 )
 
 /**
@@ -47,6 +50,12 @@ data class GatewayConfig(
     val osrmUrlTemplate: String = "https://routing.openstreetmap.de/routed-{profile}/route/v1/driving/",
     /** The same demo's `trip` service, for the suggested order of visit (ADR-0012 point 1). */
     val osrmTripUrlTemplate: String = "https://routing.openstreetmap.de/routed-{profile}/trip/v1/driving/",
+    /** FOSSGIS Valhalla (KC-248): the same terms and the same 1 request/s as the OSRM demo. */
+    val valhallaUrl: String = "https://valhalla1.openstreetmap.de",
+    /** The guidance provider tried first, valhalla or osrm; swapped here, never in the app (ADR-0013 point 5). */
+    val guidanceProvider: String = Providers.VALHALLA,
+    /** Whether guidance tries the other provider when the first is unavailable. */
+    val guidanceFallback: Boolean = true,
     val providerTimeoutMs: Long = 6_000,
     /** The longest a search waits for its boost query, pacing slot included, before answering without it (ADR-0014). */
     val boostTimeoutMs: Long = 3_000,
@@ -54,10 +63,12 @@ data class GatewayConfig(
     val pacing: ProviderPacing = ProviderPacing(),
 ) {
     companion object {
-        const val VERSION = "0.3.0"
+        const val VERSION = "0.4.0"
 
         /** R10: an identifying User-Agent with a contact point (KC-088). */
         const val DEFAULT_USER_AGENT = "KairosGateway/$VERSION (+https://github.com/VedantJoshi23/kairos)"
+
+        val GUIDANCE_PROVIDERS = setOf(Providers.VALHALLA, Providers.OSRM)
 
         fun fromEnv(env: Map<String, String> = System.getenv()): GatewayConfig {
             val d = GatewayConfig()
@@ -69,6 +80,9 @@ data class GatewayConfig(
                 nominatimUrl = env["KAIROS_NOMINATIM_URL"] ?: d.nominatimUrl,
                 osrmUrlTemplate = env["KAIROS_OSRM_URL_TEMPLATE"] ?: d.osrmUrlTemplate,
                 osrmTripUrlTemplate = env["KAIROS_OSRM_TRIP_URL_TEMPLATE"] ?: d.osrmTripUrlTemplate,
+                valhallaUrl = env["KAIROS_VALHALLA_URL"] ?: d.valhallaUrl,
+                guidanceProvider = env["KAIROS_GUIDANCE_PROVIDER"]?.lowercase()?.takeIf { it in GUIDANCE_PROVIDERS } ?: d.guidanceProvider,
+                guidanceFallback = env["KAIROS_GUIDANCE_FALLBACK"]?.toBooleanStrictOrNull() ?: d.guidanceFallback,
                 providerTimeoutMs = env["KAIROS_PROVIDER_TIMEOUT_MS"]?.toLongOrNull() ?: d.providerTimeoutMs,
             )
         }

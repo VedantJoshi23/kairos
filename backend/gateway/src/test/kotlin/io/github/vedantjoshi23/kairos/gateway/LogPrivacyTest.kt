@@ -59,6 +59,10 @@ class LogPrivacyTest {
         "/v1/route/multi" to """{"origin":$point,"stops":[{"lat":28.6328,"lon":77.2195},$point],"profile":"foot","optimise":true}""",
         "/v1/route/multi" to """{"origin":$point,"stops":[$point],"profile":"car","optimise":false}""",
         "/v1/route/multi" to """{"origin":$point,"stops":[{"lat":28.6328,"lon":77.2195,"label":"Grocer A"}],"profile":"foot"}""",
+        "/v1/route/guidance" to """{"origin":$point,"stops":[{"lat":28.6328,"lon":77.2195},$point],"profile":"car"}""",
+        "/v1/route/guidance" to """{"origin":$point,"stops":[$point],"profile":"foot"}""",
+        "/v1/route/guidance" to """{"origin":$point,"stops":[$point],"profile":"rail"}""",
+        "/v1/route/guidance?lat=${Secret.LAT}" to """{"origin":$point,"stops":[$point],"profile":"car"}""",
         "/v1/route/multi?lat=${Secret.LAT}" to """{"stops":[$point,$point],"profile":"foot"}""",
         "/v1/search" to """{"q":"x","bias":$point""",
         "/v1/search?lat=${Secret.LAT}&lon=${Secret.LON}" to """{"q":"chai"}""",
@@ -86,6 +90,7 @@ class LogPrivacyTest {
         }
         assertTrue(lines.any { it.contains("POST /v1/route ") }, "the access log ran: $lines")
         assertTrue(lines.any { it.contains("POST /v1/route/multi ") }, "the multi-stop route was logged: $lines")
+        assertTrue(lines.any { it.contains("POST /v1/route/guidance ") }, "guidance was logged: $lines")
         val decimal = Regex("\\d{1,3}\\.\\d{3,}")
         lines.forEach { line ->
             Secret.fragments.forEach { if (line.contains(it)) fail("log line holds a coordinate fragment '$it': $line") }
@@ -97,6 +102,8 @@ class LogPrivacyTest {
         exercise { req ->
             when {
                 req.url.encodedPath.contains("/trip/") -> json(OSRM_TRIP)
+                req.url.host == "valhalla.test" -> json(VALHALLA_2LEGS)
+                req.url.parameters["steps"] == "true" -> json(OSRM_STEPS_2LEGS)
                 req.url.host == "osrm.test" -> json(OSRM_MULTI)
                 else -> json(PHOTON_ONE)
             }

@@ -20,6 +20,7 @@ enum class Endpoint(val path: String) {
     REVERSE("/v1/reverse"),
     ROUTE("/v1/route"),
     ROUTE_MULTI("/v1/route/multi"),
+    ROUTE_GUIDANCE("/v1/route/guidance"),
 }
 
 /** The request body could not be read as the endpoint's request. Its message is never shown or logged. */
@@ -34,17 +35,25 @@ class Gateway(val config: GatewayConfig, engine: HttpClientEngine, clock: Clock 
     val metrics = Metrics()
     private val upstream = Upstream(engine, config.userAgent, config.providerTimeoutMs, metrics)
     val providers = Providers(config, upstream, clock)
+    private val guides = GuidanceProviders(config, providers, clock, metrics)
     private val keys = ClientKeys()
     private val limiters = mapOf(
         Endpoint.SEARCH to ClientLimiter(config.limits.searchPerMinute, clock),
         Endpoint.REVERSE to ClientLimiter(config.limits.reversePerMinute, clock),
         Endpoint.ROUTE to ClientLimiter(config.limits.routePerMinute, clock),
         Endpoint.ROUTE_MULTI to ClientLimiter(config.limits.multiRoutePerMinute, clock),
+        Endpoint.ROUTE_GUIDANCE to ClientLimiter(config.limits.guidancePerMinute, clock),
     )
 
+    /** Guidance's second cap, per hour (ADR-0013 point 6). */
+    private val guidanceHourly = ClientLimiter(config.limits.guidancePerHour, clock, windowMs = 3_600_000)
+
     /** Null if [clientAddress] may call [endpoint] now, else the 429 reply. */
-    fun admit(endpoint: Endpoint, clientAddress: String): Reply? = limiters.getValue(endpoint).tryAcquire(keys.of(clientAddress))?.let { wait ->
-        problem(429, "rate-limited", "Too many requests", "Try again in $wait s.", retryAfterS = wait)
+    fun admit(endpoint: Endpoint, clientAddress: String): Reply? {
+        val key = keys.of(clientAddress)
+        val wait = limiters.getValue(endpoint).tryAcquire(key)
+            ?: if (endpoint == Endpoint.ROUTE_GUIDANCE) guidanceHourly.tryAcquire(key) else null
+        return wait?.let { problem(429, "rate-limited", "Too many requests", "Try again in $it s.", retryAfterS = it) }
     }
 
     suspend fun answer(endpoint: Endpoint, body: String): Reply = try {
@@ -53,6 +62,7 @@ class Gateway(val config: GatewayConfig, engine: HttpClientEngine, clock: Clock 
             Endpoint.REVERSE -> reverse(decode<ReverseRequest>(body))
             Endpoint.ROUTE -> route(decode<RouteRequest>(body))
             Endpoint.ROUTE_MULTI -> multiRoute(decode<MultiRouteRequest>(body))
+            Endpoint.ROUTE_GUIDANCE -> guidance(decode<GuidanceRequest>(body))
         }
     } catch (e: BadRequest) {
         problem(400, "invalid-request", "Invalid request", e.detail)
@@ -151,6 +161,28 @@ class Gateway(val config: GatewayConfig, engine: HttpClientEngine, clock: Clock 
                 ok(MultiRouteResponse(r.profile, order, legs, v.distanceM, v.durationS, v.geometry, Attribution.OSRM, Attribution.OSM_COPYRIGHT, Attribution.FIX_THE_MAP))
             }
             else -> multiFailure(o)
+        }
+    }
+
+    /**
+     * Turn-by-turn guidance (ADR-0013 point 5; FEAT-PROVIDER-GATEWAY v1.2.1 §3): the origin and
+     * the remaining stops in order, one leg each, from the configured provider (or its fallback),
+     * normalised into the SDK's route schema. Display and voice only: nothing here reaches an
+     * alarm (Law 2). There is no guidance on Rail, so rail is refused with the other unknown
+     * profiles. No route is a 422, as for the single route.
+     */
+    private suspend fun guidance(r: GuidanceRequest): Reply {
+        if (r.stops.size !in 1..MAX_STOPS) throw BadRequest("stops must hold 1 to $MAX_STOPS points.")
+        val points = listOf(r.origin) + r.stops
+        if (points.any { !it.isValid() }) throw BadRequest("Every point must be a valid point.")
+        if (r.profile !in PROFILES) throw BadRequest("profile must be foot, bike or car; there is no guidance on Rail.")
+        val (provider, o) = guides.guide(points.map(Coarse::point), r.profile)
+        return when (o) {
+            is Outcome.Ok -> {
+                val attribution = if (provider == Providers.VALHALLA) Attribution.VALHALLA else Attribution.OSRM
+                Reply(200, GuidanceJson.encodeToString(GuidanceResponse(r.profile, provider, o.value, attribution, Attribution.OSM_COPYRIGHT, Attribution.FIX_THE_MAP)))
+            }
+            else -> failure(o)
         }
     }
 

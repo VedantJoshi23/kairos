@@ -121,4 +121,5 @@ object Attribution {
     const val PHOTON = "Search by Photon (komoot) · © OpenStreetMap contributors, ODbL"
     const val NOMINATIM = "Nominatim · © OpenStreetMap contributors, ODbL"
     const val OSRM = "Route by OSRM (FOSSGIS) · © OpenStreetMap contributors, ODbL"
+    const val VALHALLA = "Route by Valhalla (FOSSGIS) · © OpenStreetMap contributors, ODbL"
 }

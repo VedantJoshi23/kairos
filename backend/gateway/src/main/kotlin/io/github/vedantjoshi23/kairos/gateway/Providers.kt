@@ -183,23 +183,24 @@ class Providers(private val config: GatewayConfig, private val upstream: Upstrea
 
     private fun lonLats(points: List<Point>) = points.joinToString(";") { "${it.lon.plain()},${it.lat.plain()}" }
 
-    private suspend fun fetch(gate: ProviderGate, url: String, params: List<Pair<String, String>>): Fetch {
+    /**
+     * One provider request through [gate]'s pace. [provider] names it in metrics and logs; the
+     * guidance adapter sends Valhalla requests through the OSRM gate, since the FOSSGIS terms
+     * allow one request per second to its routing servers, both hosts together (KC-248).
+     */
+    internal suspend fun fetch(gate: ProviderGate, url: String, params: List<Pair<String, String>>, provider: String = gate.provider): Fetch {
         if (!gate.acquire()) return Fetch.Busy
-        val f = upstream.get(gate.provider, url, params)
+        val f = upstream.get(provider, url, params)
         if (f == Fetch.Throttled) gate.coolOff(pacing.coolOffMs)
         if (gate === photon && (f == Fetch.Throttled || (f is Fetch.Status && f.code >= 500))) photonTroubleAt.set(clock.nowMs())
         return f
-    }
-
-    private fun Fetch.asFailure(): Outcome<Nothing> = when (this) {
-        Fetch.Busy, Fetch.Throttled -> Outcome.Busy
-        else -> Outcome.Unavailable
     }
 
     companion object {
         const val PHOTON = "photon"
         const val NOMINATIM = "nominatim"
         const val OSRM = "osrm"
+        const val VALHALLA = "valhalla"
         private const val MINUTE = 60_000L
 
         /** ADR-0014 point 1: the boost query asks for at most 5 places. */
@@ -230,6 +231,12 @@ class Providers(private val config: GatewayConfig, private val upstream: Upstrea
         /** Route geometry is capped so a preview line stays small on the phone. */
         const val MAX_GEOMETRY_POINTS = 1_000
     }
+}
+
+/** A failed fetch as an endpoint outcome: our pacing or the provider's 429 is busy, anything else unavailable. */
+internal fun Fetch.asFailure(): Outcome<Nothing> = when (this) {
+    Fetch.Busy, Fetch.Throttled -> Outcome.Busy
+    else -> Outcome.Unavailable
 }
 
 private fun round6(v: Double) = Coarse.round(v, 6)

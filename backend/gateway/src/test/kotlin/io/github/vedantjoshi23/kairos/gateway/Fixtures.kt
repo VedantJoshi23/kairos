@@ -77,12 +77,31 @@ class Providers4Test(val handler: suspend MockRequestHandleScope.(HttpRequestDat
 fun MockRequestHandleScope.json(text: String, status: HttpStatusCode = HttpStatusCode.OK) =
     respond(text, status, headersOf(HttpHeaders.ContentType, "application/json"))
 
+/** A test resource as text. */
+fun fixture(path: String): String = requireNotNull(FakeClock::class.java.getResource("/$path")) { "missing fixture $path" }.readText()
+
+/**
+ * Real answers, trimmed (only the first intersection of each step kept), recorded 2026-12-14 for
+ * EVD-088: FOSSGIS Valhalla `format=osrm` by car and the FOSSGIS OSRM demo `steps=true` on foot,
+ * each from Colaba through two stops in Mumbai. © OpenStreetMap contributors, ODbL.
+ */
+val VALHALLA_2LEGS: String by lazy { fixture("guidance/valhalla-colaba-car-2legs.json") }
+val OSRM_STEPS_2LEGS: String by lazy { fixture("guidance/osrm-colaba-foot-2legs.json") }
+
 /** A config with no pacing gaps, so tests never wait on the 1 request/s slots. */
-fun testConfig(limits: ClientLimits = ClientLimits(), timeoutMs: Long = 500) = GatewayConfig(
+fun testConfig(
+    limits: ClientLimits = ClientLimits(),
+    timeoutMs: Long = 500,
+    guidanceProvider: String = Providers.VALHALLA,
+    guidanceFallback: Boolean = true,
+) = GatewayConfig(
     photonUrl = "https://photon.test",
     nominatimUrl = "https://nominatim.test",
     osrmUrlTemplate = "https://osrm.test/routed-{profile}/route/v1/driving/",
     osrmTripUrlTemplate = "https://osrm.test/routed-{profile}/trip/v1/driving/",
+    valhallaUrl = "https://valhalla.test",
+    guidanceProvider = guidanceProvider,
+    guidanceFallback = guidanceFallback,
     providerTimeoutMs = timeoutMs,
     limits = limits,
     pacing = ProviderPacing(photonIntervalMs = 0, nominatimIntervalMs = 0, osrmIntervalMs = 0),
