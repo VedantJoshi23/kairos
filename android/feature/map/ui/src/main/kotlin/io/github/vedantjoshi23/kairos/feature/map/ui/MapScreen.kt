@@ -84,9 +84,15 @@ fun MapScreen(
 
     Box(Modifier.fillMaxSize().onGloballyPositioned { metrics.rootHeightPx = it.size.height.toFloat() }) {
         MapLayer(
-            MapInput(styleJson, overlays, camera, onLongPress, onUserPan, onMapError, onCameraIdle),
+            styleJson = styleJson,
+            overlays = overlays,
+            camera = camera,
             skins = skins,
             metrics = metrics,
+            onLongPress = onLongPress,
+            onUserPan = onUserPan,
+            onError = onMapError,
+            onCameraIdle = onCameraIdle,
             onBearingChange = { bearing = it },
         )
         MapTopChrome(
@@ -128,38 +134,38 @@ internal class RailContent(
     val visible: Boolean,
 )
 
-/** What the map itself is given, passed through from [MapScreen]. */
-private class MapInput(
-    val styleJson: String,
-    val overlays: List<Overlay>,
-    val camera: CameraRequest?,
-    val onLongPress: (Double, Double) -> Unit,
-    val onUserPan: () -> Unit,
-    val onError: (Throwable) -> Unit,
-    val onCameraIdle: (lat: Double, lon: Double) -> Unit,
-)
-
 @Composable
-private fun MapLayer(input: MapInput, skins: MapSkins, metrics: ChromeMetrics, onBearingChange: (Float) -> Unit) {
+private fun MapLayer(
+    styleJson: String,
+    overlays: List<Overlay>,
+    camera: CameraRequest?,
+    skins: MapSkins,
+    metrics: ChromeMetrics,
+    onLongPress: (Double, Double) -> Unit,
+    onUserPan: () -> Unit,
+    onError: (Throwable) -> Unit,
+    onCameraIdle: (lat: Double, lon: Double) -> Unit,
+    onBearingChange: (Float) -> Unit,
+) {
     val density = LocalDensity.current
     KairosMap(
-        styleJson = input.styleJson,
-        overlays = input.overlays,
+        styleJson = styleJson,
+        overlays = overlays,
         showGrid = skins.showGrid,
         tilted = skins.tilted,
-        camera = input.camera,
+        camera = camera,
         animate = !LocalReducedMotion.current,
         topPaddingDp = 72,
         bottomPaddingPx = metrics.mapBottomPaddingPx(),
         attributionBottomPx = metrics.attributionBottomPx(density),
         // The "i" sits on the map itself, so it follows the skin's brightness, not the app theme.
         attributionTint = if (skins.selected?.isLight != false) 0xFF0E1A24.toInt() else 0xFFFFFFFF.toInt(),
-        onLongPress = input.onLongPress,
+        onLongPress = onLongPress,
         onBearingChange = onBearingChange,
-        onUserPan = input.onUserPan,
-        onError = input.onError,
+        onUserPan = onUserPan,
+        onError = onError,
         modifier = Modifier.fillMaxSize(),
-        onCameraIdle = input.onCameraIdle,
+        onCameraIdle = onCameraIdle,
     )
 }
 
