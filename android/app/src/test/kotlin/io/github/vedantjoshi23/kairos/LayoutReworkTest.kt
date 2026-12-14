@@ -1,6 +1,7 @@
 package io.github.vedantjoshi23.kairos
 
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
+import io.github.vedantjoshi23.kairos.feature.map.ui.TopRowFit
 import io.github.vedantjoshi23.kairos.feature.places.api.Place
 import io.github.vedantjoshi23.kairos.feature.routing.api.RouteMode
 import io.github.vedantjoshi23.kairos.feature.routing.api.RoutePreview
@@ -25,6 +26,27 @@ class LayoutReworkTest {
         assertEquals("Search places", SearchCopy.placeholder(TravelMode.WALK))
         assertEquals("Search places", SearchCopy.placeholder(TravelMode.CYCLE))
         assertEquals("Search places", SearchCopy.placeholder(null))
+    }
+
+    @Test fun aNarrowSearchBarShowsShortWordsBesideTheStylePill() {
+        assertEquals("Search stations and places", SearchCopy.shown(TravelMode.RAIL, enabled = true, fullFits = true))
+        assertEquals("Search", SearchCopy.shown(TravelMode.RAIL, enabled = true, fullFits = false))
+        assertEquals(SearchCopy.DURING_TRIP, SearchCopy.shown(null, enabled = false, fullFits = true))
+        assertEquals("Search is off", SearchCopy.shown(null, enabled = false, fullFits = false))
+    }
+
+    @Test fun theStylePillSharesTheTopRowAndDropsToItsOwnRowWhenItCannotFit() {
+        // A 411 dp phone: 379 dp of row; the pill keeps its name beside a compact search bar.
+        assertFalse(TopRowFit.stacked(379f, 1f))
+        assertEquals(170.55f, TopRowFit.pillMaxDp(379f, stacked = false), 0.01f)
+        // Landscape: capped at 220 dp.
+        assertEquals(220f, TopRowFit.pillMaxDp(800f, stacked = false))
+        // Narrow screens and large fonts: its own row under the search bar.
+        assertTrue(TopRowFit.stacked(300f, 1f))
+        assertTrue(TopRowFit.stacked(379f, 2f))
+        assertEquals(265.3f, TopRowFit.pillMaxDp(379f, stacked = true), 0.01f)
+        // Never narrower than a pill.
+        assertEquals(TopRowFit.PILL_MIN_DP, TopRowFit.pillMaxDp(150f, stacked = false))
     }
 
     @Test fun theCollapsedWidgetShowsDistanceAndNextAlarmWithoutAnEta() {

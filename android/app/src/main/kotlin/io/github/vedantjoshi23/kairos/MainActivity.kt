@@ -16,7 +16,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -391,7 +390,7 @@ class MainActivity : ComponentActivity() {
             { ErrandTripSummary(tripStopViews(t, me?.position)) { errand.sheet = ErrandSheet.TripStops } }
         }
 
-        val lightMap = skin?.isLight ?: true
+        val lightMap = if (searchOpen && !tripActive) themeBarsLight() else skin?.isLight ?: true
         // Re-asserted on every composition: sheets and dialogs can reset the bar appearance (EVD-057).
         SideEffect { systemBarsFor(lightMap) }
 
@@ -526,7 +525,21 @@ class MainActivity : ComponentActivity() {
             else -> null
         }
 
-        Box(Modifier.fillMaxSize()) {
+        // Search opens at the top, over the map: the field under the status bar, results below it.
+        SearchOverlayHost(
+            open = searchOpen && !tripActive,
+            search = {
+                PlaceSearchPanel(
+                    places = places,
+                    placeholder = SearchCopy.placeholder(commuteMode),
+                    bias = { viewportCentre ?: me?.position },
+                    boost = commuteMode.searchBoost(),
+                    walkFrom = { me?.position },
+                    onPick = { place -> dropPin(place.position, place.name) },
+                    onClose = { searchOpen = false },
+                )
+            },
+        ) {
             if (style != null && mapError == null) {
                 MapScreen(
                     onMapError = { e ->
@@ -741,17 +754,6 @@ class MainActivity : ComponentActivity() {
             routing = routing,
             path = errandPath,
         )
-        if (searchOpen && !tripActive) {
-            PlaceSearchSheet(
-                places = places,
-                bias = { viewportCentre ?: me?.position },
-                boost = commuteMode.searchBoost(),
-                walkFrom = { me?.position },
-                onPick = { place -> dropPin(place.position, place.name) },
-                onDismiss = { searchOpen = false },
-                sheetBars = { SheetBarsFollowTheme() },
-            )
-        }
 
         // The disclosure gets its own full-screen window, so it is always on top, even over the
         // arm-trip sheet (STD-COMPLIANCE rule 2; EVD-057). Back or outside = "Not now".
