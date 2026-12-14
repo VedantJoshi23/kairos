@@ -129,7 +129,7 @@ comes back, and railway=platform, railway=stop and railway=train_station_entranc
 back in no tier. The proposed v1.2.0 tier table (KC-238 notes) waits for the owner proxy.
 The code follows Frozen v1.1.0 until then.
 
-M2 was built on 2026-12-14 (EVD-081): `ModeRanker` in `feature/places/domain` applies
+M2 was built on 2026-12-14 (EVD-081, KC-239; CI run 49245708816 green on c52a2ef): `ModeRanker` in `feature/places/domain` applies
 the v1.1.0 tier tables to every search answer, online and offline. Tiers are A, then B,
 then the rest, stable within a tier, at most 10 rows, never a filter, and at least
 min(3, n) non-boosted rows survive the cap. Walk boosts places within 2 km of the held

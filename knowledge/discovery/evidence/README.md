@@ -4461,6 +4461,60 @@ claims:
 
 ---
 
+## EVD-081
+
+```yaml
+id: EVD-081
+type: repository
+source: Slice M2 on m8/slice-1, commits d46c8f1 and c52a2ef; CI run 49245708816 on c52a2ef (every job green), artifact kairos-debug-apk (id 16730779965)
+received: 2026-12-14
+summary: >
+  M2 adds the commute-mode ranker (DOM-PLACES v1.1.0 §2, Invariants 4 and 5;
+  FEAT-PLACE-SEARCH v1.1.0 §3; ADR-0014). feature/places/api gains SearchBoost
+  (RAIL, ROAD, CYCLE, WALK, NONE), PlacesApi.search gains boost and walkFrom,
+  and SearchOutcome carries the boost. ModeRanker in feature/places/domain is
+  pure. It holds the Frozen v1.1.0 tier tables, sorts tier A, then B, then the
+  rest, stable within a tier (provider order, then boost-query extras), drops
+  extras that repeat a primary result, and shows at most 10 rows. Over the cap
+  it cuts extras first, then non-boosted rows beyond a reserve of min(3, n),
+  then boosted primaries, so no primary result is lost unless the primary list
+  alone exceeds 10 (the gateway limit is 8). WALK boosts places within 2 km
+  straight-line of the held fix, else of the caller's point, and never asks for
+  a fix. The origin stays on the device; only the coarsened bias is sent.
+  PlaceSearch ranks online and offline answers with the same call. app/ maps
+  TravelMode to SearchBoost (NONE before the first choice), and the search
+  sheet passes the commute mode and the held fix. A boosted row shows the
+  mode's icon, labelled for TalkBack ("Railway station", "Bus stop", "Bike
+  rental", "Within 2 km"). ModeRankerTest is table-driven. It covers per-boost
+  tier order on a fixture shaped like M0's Ankleshwar answer, tiers per table
+  entry, stability with extras, never-a-filter set equality for every boost,
+  the minimum-3 rule (4, 2 and 0 others), duplicate extras, WALK distance from
+  two origins and none, the labels, and online and offline parity.
+pipeline: repository
+processed: true
+claims:
+  - id: KC-239
+    statement: >
+      Search results are ranked by commute mode on the device, online and
+      offline alike, by one pure ranker that re-orders and never removes
+      (DOM-PLACES Invariants 4 and 5). The table-driven JVM tests and every CI
+      job passed on c52a2ef. Rail lifts railway=station, halt and tram_stop.
+      Road lifts bus stations and stops. Cycle lifts bike rental and parking.
+      Walk lifts places within 2 km of the held fix.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-081, EVD-080]
+    investigation: technical-architecture
+    notes: >
+      Not yet seen on a device. Open: the offline index, so that offline
+      results carry osmKey and osmValue (DIV-011); the proposed v1.2.0 tier B
+      table (KC-238), pending the owner proxy; and M3 (the gateway boost query,
+      whose extras enter through ModeRanker.rank(extras = ...), plus the mode
+      icon and placeholder in the search field).
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |
