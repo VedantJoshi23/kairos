@@ -41,8 +41,9 @@ import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
  * "location", names every location feature and states trip-time collection.
  * System back means "Not now". The v1.0.0 copy was reviewed against KC-092 by the owner
  * proxy. The v1.1.0 wording (DisclosureVersion.ROUTES; slice R1) adds errand routes and
- * order and turn-by-turn guidance, which send positions to Kairos's server transiently,
- * as FEAT-LOCATION-CONSENT v1.1.0 §3 requires; it awaits the same proxy review.
+ * order and turn-by-turn guidance, which send positions through Kairos's server to the routing
+ * provider transiently, as FEAT-LOCATION-CONSENT v1.1.0 §3 requires; the owner proxy approved it
+ * with wording edits (KC-242).
  */
 @Composable
 fun DisclosureScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
@@ -72,9 +73,10 @@ fun DisclosureScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
                     FeatureRow(KairosIcons.Explore, "Exploration map", ", to reveal places you visit, if you turn it on.")
                     FeatureRow(
                         KairosIcons.Navigation,
-                        "Errand routes and turn-by-turn guidance",
-                        ", to suggest an order for your stops and draw road routes. During a trip, your position and your stops' " +
-                            "positions are sent to Kairos's server for these requests, and are not kept.",
+                        "Road routes and turn-by-turn guidance",
+                        ", to draw routes along the roads, suggest an order for your errand stops and guide you. When you plan " +
+                            "or follow a route, your position and your stops are sent through Kairos's server to an OpenStreetMap " +
+                            "routing service, only to answer that request. Kairos doesn't store them with anything that identifies you.",
                     )
                 }
                 Surface(
