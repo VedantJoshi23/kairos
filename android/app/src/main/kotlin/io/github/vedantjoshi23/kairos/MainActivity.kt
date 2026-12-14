@@ -675,7 +675,7 @@ class MainActivity : ComponentActivity() {
                         mapError = null
                         onRetryStyle()
                     },
-                    tripCard = mapErrorTripCard(trip?.takeIf { tripActive }, me?.position, tripModeSection, errandSummary) { endTrip() },
+                    tripCard = unmappedTripCard(trip?.takeIf { tripActive }, me?.position, tripModeSection, errandSummary) { endTrip() },
                 )
             }
         }

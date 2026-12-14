@@ -172,7 +172,7 @@ internal fun RunningTripSlot(
 }
 
 /** The full trip card on the map-error screen (it can't collapse there); null with no trip. */
-internal fun mapErrorTripCard(
+internal fun unmappedTripCard(
     t: TripService.Companion.Status?,
     me: LatLng?,
     modeSection: (@Composable () -> Unit)?,
