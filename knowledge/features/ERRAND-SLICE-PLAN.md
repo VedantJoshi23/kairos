@@ -126,8 +126,11 @@ M0 was done on 2026-12-14 (EVD-080, KC-238). Photon returns one OSM key and valu
 result, and repeated `osm_tag` includes are OR'ed, so one boost query per mode works.
 Tier A is confirmed for every mode. Tier B is partly dead: `public_transport=*` never
 comes back, and railway=platform, railway=stop and railway=train_station_entrance come
-back in no tier. The proposed v1.2.0 tier table (KC-238 notes) waits for the owner proxy.
-The code follows Frozen v1.1.0 until then.
+back in no tier. The owner proxy approved the corrected table as FEAT-PLACE-SEARCH v1.2.0
+(Frozen 2026-12-14, KC-241, EVD-083), with building=train_station added to Rail tier B, an
+offline mapping note and an edge case for unboosted stations such as Ahmedabad BRTS;
+FEAT-PROVIDER-GATEWAY v1.2.1 cites it. Follow-up: `ModeRanker`'s tables and
+`ModeRankerTest` move to v1.2.0, and M3's boost query uses the v1.2.0 filters.
 
 M2 was built on 2026-12-14 (EVD-081, KC-239; CI run 49245708816 green on c52a2ef): `ModeRanker` in `feature/places/domain` applies
 the v1.1.0 tier tables to every search answer, online and offline. Tiers are A, then B,
@@ -148,8 +151,8 @@ S1 → N1 → N2 with M4. M0 runs in parallel and must finish before M2.
 | M0 | **Research.** Verify KC-216: Photon `osm_tag` include semantics and the returned key and value; pack POI class and subclass values for stations, stops and bike places. Record as EVD | ADR-0014 | S | any time (parallel, like T0) | EVD entry recorded; tier tables confirmed or corrected through a Draft revision |
 | M1a | **Mode first, offline (no stops needed).** The `commuteMode` setting; the first-planning inline chooser; the top-row mode button; the arm-form preselect (remove the hard-coded Rail); the three hint lines. **Resolves DIV-007** | FEAT-COMMUTE-MODE; R22 | M | E1 | Compose semantics tests pass; a device screenshot shows the mode button and the preselected arm form; DIV-007 is code-fixed |
 | M1b | **Mid-trip mode change.** `changeTripMode` with Invariant 18; `Stop.arrivalDefaultM` and `Trip.r3SpeedCapMps` with the migration; "Switch to walking"; the K1 behaviours | FEAT-COMMUTE-MODE; DOM-TRIP v1.3.0; R29 | M | E2 (in the same Room migration step or the next) | The Rail→Walk and Walk→Rail tests and the K1 tests pass; the shuffle and equivalence tests are still green |
-| M2 | **Ranker and offline boost.** The pure DOM-PLACES ranker with tier tables; `places.db` osmKey and osmValue at index time; offline search ranks by mode | FEAT-PLACE-SEARCH v1.1.0; DOM-PLACES v1.1.0 | M | slice 3 place search, M0 | Table-driven ranker tests, including never-a-filter and the minimum-3 rule |
-| M3 | **Online boost.** Gateway `boost` parameter, the osm_tag boost query, key and value in responses; the search-field mode icon and placeholder | FEAT-PROVIDER-GATEWAY v1.2.0; DOM-GATEWAY v1.2.0 | S | M2, gateway deployed | Testcontainers test; a boost-query failure falls back to primary results |
+| M2 | **Ranker and offline boost.** The pure DOM-PLACES ranker with tier tables; `places.db` osmKey and osmValue at index time; offline search ranks by mode | FEAT-PLACE-SEARCH v1.2.0; DOM-PLACES v1.1.0 | M | slice 3 place search, M0 | Table-driven ranker tests, including never-a-filter and the minimum-3 rule |
+| M3 | **Online boost.** Gateway `boost` parameter, the osm_tag boost query, key and value in responses; the search-field mode icon and placeholder | FEAT-PROVIDER-GATEWAY v1.2.1; DOM-GATEWAY v1.2.0 | S | M2, gateway deployed | Testcontainers test; a boost-query failure falls back to primary results |
 | M4 | **Profiles per mode.** RouteMode mapping in `app/`; Rail makes no request (a straight line, straight-line order); the car label on Road. Folded into R1 (preview and order) and N2 (guidance: none on Rail) | FEAT-ROUTE-PREVIEW v1.2.0; DOM-ROUTING v1.2.0; FEAT-TURN-BY-TURN v0.2.0 | S | with R1 and N2 | A test asserts zero network calls on Rail |
 
 **Owner-reserved:** a transit or rail router (OpenTripPlanner or GTFS

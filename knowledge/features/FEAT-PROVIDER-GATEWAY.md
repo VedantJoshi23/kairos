@@ -1,13 +1,13 @@
 ---
 id: FEAT-PROVIDER-GATEWAY
 title: "Kairos — Feature: Provider Gateway"
-version: 1.2.0
+version: 1.2.1
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-12-10
+updated: 2026-12-14
 milestone: M6
 category: Features
 priority: High
@@ -85,7 +85,7 @@ add no module dependency.
 - [ ] Provider error rates are exported as metrics (STD-OBSERVABILITY 3).
 - [ ] *(v1.1.0)* `POST /v1/route/multi` (ADR-0012): 1–10 stops plus origin. OSRM `trip` (optimise) or `route` (fixed order). It returns the order, per-leg distance and duration, the geometry and attribution. Per-client cap **6/min**. OSRM aggregate ≤1 request/s.
 - [ ] *(v1.1.0)* `POST /v1/route/guidance` (ADR-0013): returns one normalised directions response with maneuvers, banner and voice text, from Valhalla (FOSSGIS, once KC-198 is verified) or the OSRM demo with gateway-generated English text. Per-client caps **4/min and 30/h**. The provider is swappable server-side.
-- [ ] *(v1.2.0)* `POST /v1/search` takes `boost` (RAIL/ROAD/CYCLE/WALK/NONE). For RAIL, ROAD and CYCLE it runs the primary Photon query plus one `osm_tag` boost query (limit 5, tiers per FEAT-PLACE-SEARCH v1.1.0), both cached with coarsened keys and counted against the Photon aggregate. It returns OSM key and value per result. A boost-query failure returns the primary results with `boostApplied: false`. The boost query is sent only for a settled query (after the client debounce) of ≥ 3 characters, counts as part of the same client request against the per-client search cap, and the gateway **skips** it when Photon has returned 429 or 5xx in the last 60 s or its Photon queue is non-empty, returning `boostApplied: false`; the client then ranks primary results alone, with no user-facing error. Tested.
+- [ ] *(v1.2.0)* `POST /v1/search` takes `boost` (RAIL/ROAD/CYCLE/WALK/NONE). For RAIL, ROAD and CYCLE it runs the primary Photon query plus one `osm_tag` boost query (limit 5, tiers per FEAT-PLACE-SEARCH v1.2.0), both cached with coarsened keys and counted against the Photon aggregate. It returns OSM key and value per result. A boost-query failure returns the primary results with `boostApplied: false`. The boost query is sent only for a settled query (after the client debounce) of ≥ 3 characters, counts as part of the same client request against the per-client search cap, and the gateway **skips** it when Photon has returned 429 or 5xx in the last 60 s or its Photon queue is non-empty, returning `boostApplied: false`; the client then ranks primary results alone, with no user-facing error. Tested.
 - [ ] *(v1.1.0)* Neither endpoint accepts labels, notes, items or trip IDs. Unknown fields are rejected (Law 5).
 
 ### 4. API Surface
@@ -148,3 +148,5 @@ Result: passes (KC-166).
 *Revision 1.1.0 (2026-12-10): adds the multi-stop and guidance endpoints (EVD-058; ADR-0012; ADR-0013). Zero spend: same providers as ADR-0004. A paid or self-hosted provider stays owner-reserved (Law 7). Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).*
 
 *Revision 1.2.0 (2026-12-10): search boost query (EVD-062; ADR-0014). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).*
+
+*Revision 1.2.1 (2026-12-14): the boost query's tiers now cite FEAT-PLACE-SEARCH v1.2.0, whose corrected tier B drops the `public_transport` filters that match nothing (KC-238). No other change; approved by the owner proxy with that revision (KC-241).*

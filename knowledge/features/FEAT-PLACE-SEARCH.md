@@ -1,13 +1,13 @@
 ---
 id: FEAT-PLACE-SEARCH
 title: "Kairos — Feature: Place Search (Online + Offline)"
-version: 1.1.0
+version: 1.2.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-12-10
+updated: 2026-12-14
 milestone: M6
 category: Features
 priority: Medium
@@ -37,7 +37,10 @@ complexity: Medium
 
 ## Feature: Place Search (Online + Offline)
 
-> **v1.1.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
+> **v1.2.0 is Frozen** (2026-12-14, EVD-080, EVD-083), after owner-proxy
+> approval with edits P1–P3 (KC-241): the tier B table follows the tags
+> Photon and the pack actually return (KC-238).
+> **v1.1.0 was Frozen** (2026-12-10, EVD-062, ADR-0014,
 > FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
 
 Authored under Oriveda `OV-007` (Frozen) through `PRM-FEATURE`.
@@ -82,8 +85,8 @@ add no module dependency.
 
   | Boost | Tier A | Tier B |
   | --- | --- | --- |
-  | RAIL | railway=station, railway=halt, railway=tram_stop | railway=subway_entrance, public_transport=station, public_transport=platform |
-  | ROAD | amenity=bus_station, highway=bus_stop | public_transport=station, amenity=parking, amenity=fuel, amenity=taxi |
+  | RAIL | railway=station, railway=halt, railway=tram_stop | *(v1.2.0)* railway=subway_entrance, railway=train_station_entrance, railway=platform, railway=stop, building=train_station |
+  | ROAD | amenity=bus_station, highway=bus_stop | *(v1.2.0)* amenity=parking, amenity=fuel, amenity=taxi |
   | CYCLE | amenity=bicycle_rental, amenity=bicycle_parking | shop=bicycle, amenity=bicycle_repair_station |
   | WALK | results within 2 km straight-line of the **last fix already held** in the current in-use or trip scope; if none, the viewport centre. The ranker never requests a fix and never triggers the disclosure (Law 3; FEAT-LOCATION-CONSENT §3). | none |
   | NONE | none | none |
@@ -93,8 +96,13 @@ add no module dependency.
   - **never a filter:** the rules of DOM-PLACES Invariant 4 apply;
   - at most 10 rows are shown;
   - each boosted row carries a small mode icon, labelled for TalkBack ("Railway station").
-- [ ] *(v1.1.0)* **Online:** the gateway adds the boost query for RAIL, ROAD and CYCLE (FEAT-PROVIDER-GATEWAY v1.2.0). If that query fails, the primary results are ranked alone.
-- [ ] *(v1.1.0)* **Offline:** `places.db` stores osmKey and osmValue per entry, mapped at index time from the pack's POI class and subclass (for example railway/station → railway=station; bus/bus_stop → highway=bus_stop; KC-216). The same ranker runs. Codex entries are in no tier.
+  - *(v1.2.0)* no `public_transport=*` entry: Photon reports the railway,
+    highway or amenity tag instead, and the pack's POI layer does not
+    export the key (KC-238). railway=stop sits in tier B because its rows
+    repeat the station (often several per station), so they never rank
+    above it.
+- [ ] *(v1.1.0)* **Online:** the gateway adds the boost query for RAIL, ROAD and CYCLE (FEAT-PROVIDER-GATEWAY v1.2.0; v1.2.1 cites the v1.2.0 tiers). If that query fails, the primary results are ranked alone.
+- [ ] *(v1.1.0)* **Offline:** `places.db` stores osmKey and osmValue per entry, mapped at index time from the pack's POI class and subclass (for example railway/station → railway=station; bus/bus_stop → highway=bus_stop; KC-216). The same ranker runs. Codex entries are in no tier. *(v1.2.0)* entrance/subway_entrance → railway=subway_entrance and entrance/train_station_entrance → railway=train_station_entrance; railway=platform, railway=stop, building=train_station and amenity=bicycle_repair_station are not in the pack's POI layer, so they are boosted online only; taxi is not mapped, because its key is ambiguous (KC-238).
 - [ ] *(v1.1.0)* **Tests (JVM, table-driven):**
   - per boost, the tier order on a fixed fixture;
   - stability within a tier;
@@ -125,6 +133,12 @@ add no module dependency.
 ### 7. Edge Cases & Validations
 
 - A 429 from the gateway: degrade to offline results.
+- *(v1.2.0)* **Stations mapped without a station tag** (for example
+  Ahmedabad BRTS, which Photon returns as `highway=service` ways only;
+  EVD-080): no table entry, because boosting `highway=service` would lift
+  every service road. They still appear in their provider position, never
+  filtered (DOM-PLACES Invariant 4). Revisit if a later check finds them
+  tagged as stations or stops.
 
 ### 8. Non-Functional Considerations
 
@@ -157,3 +171,5 @@ Result: passes (KC-166).
 *Revision 1.0.1 (2026-11-02): app renamed from Etak to Kairos per ADR-0010 (identity text only, non-semantic).*
 
 *Revision 1.1.0 (2026-12-10): commute-mode boost tiers, online and offline, with tests (EVD-062; ADR-0014). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).*
+
+*Revision 1.2.0 (2026-12-14): tier-table correction from live Photon and pack evidence (EVD-080, KC-238). Rail tier B drops public_transport=station and public_transport=platform and adds railway=train_station_entrance, railway=platform, railway=stop and building=train_station; Road tier B drops public_transport=station; tier A, Cycle and Walk are unchanged. Adds the offline mapping note and the unboosted-station edge case (Ahmedabad BRTS). Approved by the owner proxy with edits P1 (building=train_station in Rail tier B), P2 (offline mapping note) and P3 (BRTS edge case), and Frozen (KC-241, EVD-083).*

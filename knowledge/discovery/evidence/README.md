@@ -4596,6 +4596,92 @@ claims:
 
 ---
 
+## EVD-083
+
+```yaml
+id: EVD-083
+type: conversation
+source: Owner-proxy review (ADR-0001; PRM-REVIEW) of the FEAT-PLACE-SEARCH v1.2.0 tier-table proposal (KC-238) and of the FEAT-LOCATION-CONSENT v1.1.0 disclosure wording built in slice R1 (EVD-082), 2026-12-14
+received: 2026-12-14
+summary: >
+  (1) Tier table. Checked against EVD-080, DOM-PLACES Invariants 4 and 5,
+  ADR-0014 and Laws 2, 3, 5, 9 and 10: the change only re-orders rows and
+  drops osm_tag filters that match nothing, so no Law, invariant or boundary
+  moves. APPROVE with edits P1 to P3. P1: building=train_station, which
+  EVD-080 saw come back in no tier, joins Rail tier B (it is the station
+  itself, so it ranks with the entrances, behind tier A). P2: a note on the
+  offline mapping (entrances map; platform, stop, building=train_station and
+  bicycle_repair_station are online only; taxi is not mapped). P3: an edge
+  case for stations mapped only as highway=service, such as Ahmedabad BRTS:
+  no table entry, because boosting highway=service would lift every service
+  road; they stay in provider position and are never filtered. Written as
+  FEAT-PLACE-SEARCH v1.2.0, Frozen, with FEAT-PROVIDER-GATEWAY v1.2.1 citing
+  it. DOM-PLACES holds no tier table and is unchanged. (2) Disclosure. Checked
+  against KC-092, STD-COMPLIANCE rule 2, Play's prominent-disclosure rules
+  (says "location", names each feature, states what is sent and to whom, shown
+  before the request, an affirmative "Continue" and a "Not now") and Laws 3,
+  5, 8 and 12. Two accuracy defects in the R1 line: it said positions are sent
+  "during a trip", but the errand plan asks for the order and the road line
+  before any trip starts; and it said they are sent to Kairos's server and
+  "are not kept", but the gateway passes them to a third-party OpenStreetMap
+  routing service (FOSSGIS OSRM, later possibly Valhalla) and caches answers
+  for 10 minutes under coarsened keys, so "not kept" overstated Law 5, which
+  promises only that nothing is stored linked to a user or client. APPROVE
+  with the wording edit, applied in DisclosureScreen.kt (text only): the row
+  is now "Road routes and turn-by-turn guidance, to draw routes along the
+  roads, suggest an order for your errand stops and guide you. When you plan
+  or follow a route, your position and your stops are sent through Kairos's
+  server to an OpenStreetMap routing service, only to answer that request.
+  Kairos doesn't store them with anything that identifies you." The rest of
+  the screen (the trip-time and on-device lines, Continue, Not now) is the
+  reviewed v1.0.0 copy and stands. "Not now" on the re-prompt recording
+  nothing is accepted: no consent was given, the version-1 record stays in
+  force for alarms, and a declined row would read as a withdrawal under the
+  current ConsentRecord semantics.
+pipeline: vision
+processed: true
+claims:
+  - id: KC-241
+    statement: >
+      Owner proxy approved FEAT-PLACE-SEARCH v1.2.0 on 2026-12-14 with edits
+      P1–P3 and froze it: Rail tier B is railway=subway_entrance,
+      railway=train_station_entrance, railway=platform, railway=stop and
+      building=train_station; Road tier B is amenity=parking, amenity=fuel
+      and amenity=taxi; tier A, Cycle and Walk are unchanged; no
+      public_transport entry remains. FEAT-PROVIDER-GATEWAY v1.2.1 cites it.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-083, EVD-080]
+    investigation: recommendations
+    notes: >
+      Follow-up for the code: ModeRanker's tables and ModeRankerTest move to
+      v1.2.0 (Frozen spec, so the code is what changes; Oriveda ADR-0005), and
+      M3's boost query uses the v1.2.0 filters. Watch item, not a blocker:
+      Mumbai returns three to eight railway=stop rows per station, which now
+      sit in tier B and may fill rows under the 10-row cap; the minimum-3 rule
+      still protects other results.
+  - id: KC-242
+    statement: >
+      Owner proxy approved the FEAT-LOCATION-CONSENT v1.1.0 disclosure wording
+      on 2026-12-14 with one wording edit (plan-time requests and the
+      third-party routing service named; "not kept" replaced by the Law 5
+      promise), applied in DisclosureScreen.kt. FEAT-LOCATION-CONSENT §9's
+      KC-092 review item is met for v1.1.0.
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-083, EVD-082, EVD-019]
+    investigation: recommendations
+    notes: >
+      No escalation: the edit makes the copy more complete, not less, and no
+      Law changes. For the owner's release checklist (STD-COMPLIANCE rule 3):
+      the Data safety form must list location shared transiently with the
+      routing provider, and the privacy policy must name that purpose. A
+      follow-up patch to FEAT-LOCATION-CONSENT §3 may align "during a trip"
+      with the plan-time requests the code already makes.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |
