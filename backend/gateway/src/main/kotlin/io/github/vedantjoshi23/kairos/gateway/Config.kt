@@ -48,11 +48,13 @@ data class GatewayConfig(
     /** The same demo's `trip` service, for the suggested order of visit (ADR-0012 point 1). */
     val osrmTripUrlTemplate: String = "https://routing.openstreetmap.de/routed-{profile}/trip/v1/driving/",
     val providerTimeoutMs: Long = 6_000,
+    /** The longest a search waits for its boost query, pacing slot included, before answering without it (ADR-0014). */
+    val boostTimeoutMs: Long = 3_000,
     val limits: ClientLimits = ClientLimits(),
     val pacing: ProviderPacing = ProviderPacing(),
 ) {
     companion object {
-        const val VERSION = "0.2.0"
+        const val VERSION = "0.3.0"
 
         /** R10: an identifying User-Agent with a contact point (KC-088). */
         const val DEFAULT_USER_AGENT = "KairosGateway/$VERSION (+https://github.com/VedantJoshi23/kairos)"

@@ -14,8 +14,12 @@ data class Point(val lat: Double, val lon: Double) {
     fun isValid(): Boolean = lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0
 }
 
+/** The commute mode as a search boost (ADR-0014 point 1): a category, never a coordinate (Law 5). */
 @Serializable
-data class SearchRequest(val q: String, val bias: Point? = null, val limit: Int = 8, val lang: String? = null)
+enum class Boost { RAIL, ROAD, CYCLE, WALK, NONE }
+
+@Serializable
+data class SearchRequest(val q: String, val bias: Point? = null, val limit: Int = 8, val lang: String? = null, val boost: Boost = Boost.NONE)
 
 @Serializable
 data class ReverseRequest(val point: Point)
@@ -71,9 +75,20 @@ data class PlaceDto(
     val osmValue: String? = null,
 )
 
-/** Every answer carries the provider's attribution for display (R11; DOM-GATEWAY Invariant 3). */
+/**
+ * Every answer carries the provider's attribution for display (R11; DOM-GATEWAY Invariant 3).
+ * The first [primaryCount] [results] are the unboosted query in provider order; the rest are the
+ * boost query's extras (FEAT-PROVIDER-GATEWAY v1.2.1 §3). [boostApplied] is false when no boost
+ * query ran: no boost, Walk, skipped, failed or timed out.
+ */
 @Serializable
-data class SearchResponse(val results: List<PlaceDto>, val attribution: String, val attributionUrl: String)
+data class SearchResponse(
+    val results: List<PlaceDto>,
+    val attribution: String,
+    val attributionUrl: String,
+    val primaryCount: Int = results.size,
+    val boostApplied: Boolean = false,
+)
 
 @Serializable
 data class ReverseResponse(val place: PlaceDto?, val attribution: String, val attributionUrl: String)

@@ -10,6 +10,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.util.concurrent.atomic.AtomicLong
 
 /** A provider answer as the endpoints see it. */
 sealed interface Outcome<out T> {
@@ -25,6 +26,18 @@ sealed interface Outcome<out T> {
     data object NoRoute : Outcome<Nothing>
 }
 
+/** What became of a search's boost query (ADR-0014 point 1). */
+sealed interface BoostOutcome {
+    /** It ran, or its answer was cached: the boost query's places. */
+    data class Applied(val places: List<PlaceDto>) : BoostOutcome
+
+    /** Not sent: Photon said 429 or 5xx in the last minute, or its queue was not empty. */
+    data object Skipped : BoostOutcome
+
+    /** Sent, and it failed, was refused by pacing, or was unreadable. */
+    data object Failed : BoostOutcome
+}
+
 data class RouteResult(val distanceM: Double, val durationS: Double, val geometry: List<List<Double>>, val legs: List<LegDto> = emptyList())
 
 /**
@@ -33,13 +46,17 @@ data class RouteResult(val distanceM: Double, val durationS: Double, val geometr
  * `trip` service for the order of visit (ADR-0012).
  * Every call goes through its provider's [ProviderGate] and a coarsened-key cache.
  */
-class Providers(private val config: GatewayConfig, private val upstream: Upstream, clock: Clock) {
+class Providers(private val config: GatewayConfig, private val upstream: Upstream, private val clock: Clock) {
     private val pacing = config.pacing
     val photon = ProviderGate(PHOTON, pacing.photonIntervalMs, pacing.maxQueueWaitMs, clock)
     val nominatim = ProviderGate(NOMINATIM, pacing.nominatimIntervalMs, pacing.maxQueueWaitMs, clock)
     val osrm = ProviderGate(OSRM, pacing.osrmIntervalMs, pacing.maxQueueWaitMs, clock)
 
     private val searchCache = TtlCache<String, List<PlaceDto>>(2_000, 10 * MINUTE, clock)
+    private val boostCache = TtlCache<String, List<PlaceDto>>(2_000, 10 * MINUTE, clock)
+
+    /** When Photon last answered 429 or 5xx (0: never). */
+    private val photonTroubleAt = AtomicLong(0)
     private val reverseCache = TtlCache<String, Pair<PlaceDto, String>>(2_000, 60 * MINUTE, clock)
     private val routeCache = TtlCache<String, RouteResult>(1_000, 10 * MINUTE, clock)
     private val tripCache = TtlCache<String, List<Int>>(1_000, 10 * MINUTE, clock)
@@ -60,6 +77,43 @@ class Providers(private val config: GatewayConfig, private val upstream: Upstrea
         return when (val f = fetch(photon, "${config.photonUrl.trimEnd('/')}/api", params)) {
             is Fetch.Body -> parsePhoton(f.text)?.let { Outcome.Ok(it.also { r -> searchCache.put(key, r) }) } ?: Outcome.Unavailable
             else -> f.asFailure()
+        }
+    }
+
+    /**
+     * Whether a boost query may be sent now (FEAT-PROVIDER-GATEWAY v1.2.1 §3): not when Photon
+     * answered 429 or 5xx in the last 60 s, is cooling off, or has a queue. Asked before the
+     * primary query takes its slot, so that slot does not count as a queue.
+     */
+    fun boostAllowed(): Boolean {
+        val trouble = photonTroubleAt.get()
+        val recent = trouble != 0L && clock.nowMs() - trouble < BOOST_TROUBLE_WINDOW_MS
+        return !recent && !photon.coolingOff() && photon.idle()
+    }
+
+    /**
+     * The boost query (ADR-0014 point 1): the same query and coarsened bias, restricted to the
+     * mode's tier-A and tier-B tags (repeated `osm_tag` filters OR together, KC-238), limit 5.
+     * A cached answer is used even when [allowed] is false; otherwise nothing is sent then.
+     */
+    suspend fun searchBoost(q: String, bias: Point?, lang: String?, boost: Boost, allowed: Boolean): BoostOutcome {
+        val tags = BOOST_TAGS[boost] ?: return BoostOutcome.Skipped
+        val key = listOf(boost, q.lowercase(), lang, bias?.lat, bias?.lon).joinToString("|")
+        boostCache.get(key)?.let { return BoostOutcome.Applied(it) }
+        if (!allowed) return BoostOutcome.Skipped
+        val params = buildList {
+            add("q" to q)
+            add("limit" to BOOST_LIMIT.toString())
+            lang?.let { add("lang" to it) }
+            bias?.let {
+                add("lat" to it.lat.plain())
+                add("lon" to it.lon.plain())
+            }
+            tags.forEach { add("osm_tag" to it) }
+        }
+        return when (val f = fetch(photon, "${config.photonUrl.trimEnd('/')}/api", params)) {
+            is Fetch.Body -> parsePhoton(f.text)?.let { BoostOutcome.Applied(it.also { r -> boostCache.put(key, r) }) } ?: BoostOutcome.Failed
+            else -> BoostOutcome.Failed
         }
     }
 
@@ -133,6 +187,7 @@ class Providers(private val config: GatewayConfig, private val upstream: Upstrea
         if (!gate.acquire()) return Fetch.Busy
         val f = upstream.get(gate.provider, url, params)
         if (f == Fetch.Throttled) gate.coolOff(pacing.coolOffMs)
+        if (gate === photon && (f == Fetch.Throttled || (f is Fetch.Status && f.code >= 500))) photonTroubleAt.set(clock.nowMs())
         return f
     }
 
@@ -146,6 +201,31 @@ class Providers(private val config: GatewayConfig, private val upstream: Upstrea
         const val NOMINATIM = "nominatim"
         const val OSRM = "osrm"
         private const val MINUTE = 60_000L
+
+        /** ADR-0014 point 1: the boost query asks for at most 5 places. */
+        const val BOOST_LIMIT = 5
+
+        /** No boost query for this long after Photon answered 429 or 5xx. */
+        const val BOOST_TROUBLE_WINDOW_MS = 60_000L
+
+        /**
+         * The boost query's `osm_tag` filters: each mode's tier A and tier B, as FEAT-PLACE-SEARCH
+         * v1.2.0 §3 lists them (KC-241). Walk and none have no boost query.
+         */
+        val BOOST_TAGS: Map<Boost, List<String>> = mapOf(
+            Boost.RAIL to listOf(
+                "railway:station",
+                "railway:halt",
+                "railway:tram_stop",
+                "railway:subway_entrance",
+                "railway:train_station_entrance",
+                "railway:platform",
+                "railway:stop",
+                "building:train_station",
+            ),
+            Boost.ROAD to listOf("amenity:bus_station", "highway:bus_stop", "amenity:parking", "amenity:fuel", "amenity:taxi"),
+            Boost.CYCLE to listOf("amenity:bicycle_rental", "amenity:bicycle_parking", "shop:bicycle", "amenity:bicycle_repair_station"),
+        )
 
         /** Route geometry is capped so a preview line stays small on the phone. */
         const val MAX_GEOMETRY_POINTS = 1_000

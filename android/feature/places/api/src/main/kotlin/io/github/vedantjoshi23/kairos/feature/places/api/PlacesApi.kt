@@ -23,8 +23,10 @@ enum class SearchNotice(val text: String) {
 /**
  * One search's answer. [attribution] is the provider's credit, shown with online results
  * (R11). [notice] says why online results are missing; offline results then come from the
- * device (Law 9). [results] are ranked for [boost] (FEAT-PLACE-SEARCH v1.1.0), online and
- * offline alike (DOM-PLACES Invariant 5).
+ * device (Law 9). [results] are ranked for [boost] (FEAT-PLACE-SEARCH v1.2.0), online and
+ * offline alike (DOM-PLACES Invariant 5). [found] is the unboosted answer in provider order and
+ * [extras] the gateway's boost-query results (ADR-0014), for [extrasFor] when the gateway ran
+ * one, kept so that a mode change re-ranks in place (FEAT-COMMUTE-MODE §7).
  */
 data class SearchOutcome(
     val query: String,
@@ -33,6 +35,9 @@ data class SearchOutcome(
     val attribution: String?,
     val notice: SearchNotice?,
     val boost: SearchBoost = SearchBoost.NONE,
+    val found: List<Place> = results,
+    val extras: List<Place> = emptyList(),
+    val extrasFor: SearchBoost? = null,
 )
 
 /**
@@ -48,6 +53,25 @@ interface PlacesApi {
      */
     suspend fun search(query: String, near: LatLng?, boost: SearchBoost = SearchBoost.NONE, walkFrom: LatLng? = null): SearchOutcome
 
+    /**
+     * [outcome] ranked again for [boost] on the device, with no request (FEAT-COMMUTE-MODE §7:
+     * the results re-rank in place when the mode changes). The old mode's boost-query extras are
+     * dropped; [needsBoostQuery] says whether the query should be sent again for the new mode's.
+     */
+    fun rerank(outcome: SearchOutcome, boost: SearchBoost, walkFrom: LatLng?): SearchOutcome = outcome.copy(boost = boost)
+
+    /**
+     * True when [outcome] is an online answer whose mode has a boost query (Rail, Road, Cycle)
+     * that it does not hold: the query is sent again for it (FEAT-COMMUTE-MODE §7).
+     */
+    fun needsBoostQuery(outcome: SearchOutcome): Boolean =
+        outcome.source == SearchSource.ONLINE && outcome.boost in BOOST_QUERY_MODES && outcome.extrasFor != outcome.boost
+
     /** The place at [at], or null if none is known or the gateway cannot be reached. */
     suspend fun reverse(at: LatLng): Place?
+
+    companion object {
+        /** The modes the gateway runs a boost query for (FEAT-PROVIDER-GATEWAY v1.2.1 §3). */
+        val BOOST_QUERY_MODES = setOf(SearchBoost.RAIL, SearchBoost.ROAD, SearchBoost.CYCLE)
+    }
 }

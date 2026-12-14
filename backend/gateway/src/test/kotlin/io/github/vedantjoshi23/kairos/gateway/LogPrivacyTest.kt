@@ -50,6 +50,9 @@ class LogPrivacyTest {
     /** Every request shape that carries the secret position, valid or not. */
     private val calls = listOf(
         "/v1/search" to """{"q":"chai near ${Secret.LAT} ${Secret.LON}","bias":$point}""",
+        "/v1/search" to """{"q":"station near ${Secret.LAT}","bias":$point,"boost":"RAIL"}""",
+        "/v1/search" to """{"q":"bus ${Secret.LON}","bias":$point,"boost":"ROAD","limit":5}""",
+        "/v1/search" to """{"q":"bike ${Secret.LON}","bias":$point,"boost":"${Secret.LAT}"}""",
         "/v1/reverse" to """{"point":$point}""",
         "/v1/route" to """{"from":$point,"to":{"lat":28.6328,"lon":77.2195},"profile":"bike"}""",
         "/v1/route" to """{"from":$point,"to":$point,"profile":"bike","label":"Home"}""",

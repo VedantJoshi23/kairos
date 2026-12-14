@@ -25,6 +25,17 @@ const val PHOTON_ONE = """{"type":"FeatureCollection","features":[{"type":"Featu
   "geometry":{"type":"Point","coordinates":[77.2195,28.6328]},
   "properties":{"name":"New Delhi","city":"New Delhi","state":"Delhi","country":"India","osm_key":"railway","osm_value":"station","extent":[1,2,3,4]}}]}"""
 
+/** "Andheri" as Photon answers it (EVD-080): the suburb and the station. */
+const val PHOTON_PRIMARY = """{"type":"FeatureCollection","features":[
+  {"type":"Feature","geometry":{"type":"Point","coordinates":[72.85,19.1197]},"properties":{"name":"Andheri","city":"Mumbai","osm_key":"place","osm_value":"suburb"}},
+  {"type":"Feature","geometry":{"type":"Point","coordinates":[72.8465,19.1197]},"properties":{"name":"Andheri","city":"Mumbai","osm_key":"railway","osm_value":"station"}}]}"""
+
+/** The Rail boost query's answer: the station again, a stop position and the metro station. */
+const val PHOTON_BOOST = """{"type":"FeatureCollection","features":[
+  {"type":"Feature","geometry":{"type":"Point","coordinates":[72.8465,19.1197]},"properties":{"name":"Andheri","city":"Mumbai","osm_key":"railway","osm_value":"station"}},
+  {"type":"Feature","geometry":{"type":"Point","coordinates":[72.8495,19.12]},"properties":{"name":"Andheri","city":"Mumbai","osm_key":"railway","osm_value":"stop"}},
+  {"type":"Feature","geometry":{"type":"Point","coordinates":[72.8481,19.1209]},"properties":{"name":"Andheri","city":"Mumbai","osm_key":"railway","osm_value":"station"}}]}"""
+
 const val PHOTON_EMPTY = """{"type":"FeatureCollection","features":[]}"""
 
 const val OSRM_OK = """{"code":"Ok","routes":[{"distance":1234.5,"duration":321.0,

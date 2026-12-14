@@ -28,9 +28,27 @@ sealed interface PlacesAnswer<out T> {
     data object Offline : PlacesAnswer<Nothing>
 }
 
+/**
+ * A boosted search's answer (ADR-0014): [primary] is the unboosted query in provider order and
+ * [extras] the boost query's results; [boosted] is false, and [extras] empty, when the gateway
+ * ran none, skipped it or it failed.
+ */
+data class FoundPlaces(val primary: List<Place>, val extras: List<Place> = emptyList(), val boosted: Boolean = false)
+
 /** BC6's way out to BC10, over HTTP only (ARCH-SYSTEM §4). [bias] arrives already coarsened. */
 interface PlacesPort {
     suspend fun search(query: String, bias: LatLng?, limit: Int): PlacesAnswer<List<Place>>
+
+    /**
+     * The search with the commute mode's [boost] (FEAT-PROVIDER-GATEWAY v1.2.1 §3): a category,
+     * never a coordinate. A port without a boost query answers the primary search alone.
+     */
+    suspend fun searchBoosted(query: String, bias: LatLng?, limit: Int, boost: SearchBoost): PlacesAnswer<FoundPlaces> =
+        when (val a = search(query, bias, limit)) {
+            is PlacesAnswer.Ok -> PlacesAnswer.Ok(FoundPlaces(a.value), a.attribution)
+            PlacesAnswer.Offline -> PlacesAnswer.Offline
+            PlacesAnswer.Unavailable -> PlacesAnswer.Unavailable
+        }
 
     suspend fun reverse(at: LatLng): PlacesAnswer<Place?>
 }
@@ -58,9 +76,9 @@ object Coarse {
 }
 
 /**
- * [PlacesApi] (FEAT-PLACE-SEARCH v1.1.0): online through the gateway with a coarsened bias;
- * when it is offline, throttled or failing, the device's results with a notice (§3, §7). Both
- * are ranked for the commute mode by [ModeRanker] (ADR-0014).
+ * [PlacesApi] (FEAT-PLACE-SEARCH v1.2.0): online through the gateway with a coarsened bias and
+ * the mode's boost query; when it is offline, throttled or failing, the device's results with a
+ * notice (§3, §7). Both are ranked for the commute mode by [ModeRanker] (ADR-0014).
  */
 class PlaceSearch(
     private val port: PlacesPort,
@@ -73,11 +91,21 @@ class PlaceSearch(
         // One ranker for both sources (DOM-PLACES Invariant 5). WALK's origin is the held fix, else
         // the caller's point; the precise origin stays on the device, only the bias is sent.
         val rank = { found: List<Place> -> ModeRanker.rank(found, boost, walkFrom ?: near) }
-        return when (val answer = port.search(q, near?.let(Coarse::bias), limit)) {
-            is PlacesAnswer.Ok -> SearchOutcome(q, rank(answer.value), SearchSource.ONLINE, answer.attribution, null, boost)
-            PlacesAnswer.Offline -> SearchOutcome(q, rank(offline.search(q)), SearchSource.OFFLINE, null, SearchNotice.OFFLINE, boost)
-            PlacesAnswer.Unavailable -> SearchOutcome(q, rank(offline.search(q)), SearchSource.OFFLINE, null, SearchNotice.UNAVAILABLE, boost)
+        return when (val answer = port.searchBoosted(q, near?.let(Coarse::bias), limit, boost)) {
+            is PlacesAnswer.Ok -> {
+                val (primary, extras, boosted) = answer.value
+                val ranked = ModeRanker.rank(primary, boost, walkFrom ?: near, extras)
+                SearchOutcome(q, ranked, SearchSource.ONLINE, answer.attribution, null, boost, primary, extras, boost.takeIf { boosted })
+            }
+            PlacesAnswer.Offline -> offline.search(q).let { SearchOutcome(q, rank(it), SearchSource.OFFLINE, null, SearchNotice.OFFLINE, boost, it) }
+            PlacesAnswer.Unavailable -> offline.search(q).let { SearchOutcome(q, rank(it), SearchSource.OFFLINE, null, SearchNotice.UNAVAILABLE, boost, it) }
         }
+    }
+
+    /** A mode change re-ranks the held answer in place; the old mode's extras no longer apply. */
+    override fun rerank(outcome: SearchOutcome, boost: SearchBoost, walkFrom: LatLng?): SearchOutcome {
+        val extras = if (boost == outcome.extrasFor) outcome.extras else emptyList()
+        return outcome.copy(results = ModeRanker.rank(outcome.found, boost, walkFrom, extras), boost = boost, extras = extras, extrasFor = outcome.extrasFor.takeIf { it == boost })
     }
 
     override suspend fun reverse(at: LatLng): Place? = (port.reverse(at) as? PlacesAnswer.Ok)?.value

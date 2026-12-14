@@ -20,7 +20,8 @@ class ProviderGate(
     private val sleep: suspend (Long) -> Unit = { delay(it) },
 ) {
     private val mutex = Mutex()
-    private var nextSlot = 0L
+
+    @Volatile private var nextSlot = 0L
     private val coolUntil = AtomicLong(0)
 
     /** True once this request may go; false if it is refused. */
@@ -46,6 +47,9 @@ class ProviderGate(
 
     /** True while the provider is cooling off after a 429. */
     fun coolingOff(): Boolean = clock.nowMs() < coolUntil.get()
+
+    /** True when no request holds a slot still to come: the provider's queue is empty. */
+    fun idle(): Boolean = clock.nowMs() >= nextSlot
 }
 
 /**

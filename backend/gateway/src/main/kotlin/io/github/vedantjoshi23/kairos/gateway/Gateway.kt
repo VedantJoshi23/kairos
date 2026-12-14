@@ -1,6 +1,10 @@
 package io.github.vedantjoshi23.kairos.gateway
 
 import io.ktor.client.engine.HttpClientEngine
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -54,17 +58,47 @@ class Gateway(val config: GatewayConfig, engine: HttpClientEngine, clock: Clock 
         problem(400, "invalid-request", "Invalid request", e.detail)
     }
 
+    /**
+     * The search (FEAT-PROVIDER-GATEWAY v1.2.1 §3). For Rail, Road and Cycle it adds the boost
+     * query (ADR-0014 point 1), decided before the primary query takes its Photon slot and sent
+     * after it, at the next slot; the two run together. The boost query never fails the search:
+     * skipped, failed or past [GatewayConfig.boostTimeoutMs], the primary results go alone with
+     * `boostApplied: false`. Extras that repeat a primary result are dropped.
+     */
     private suspend fun search(r: SearchRequest): Reply {
         val q = r.q.trim()
         if (q.length !in MIN_QUERY..MAX_QUERY) throw BadRequest("q must be $MIN_QUERY to $MAX_QUERY characters.")
         if (r.limit !in 1..MAX_LIMIT) throw BadRequest("limit must be 1 to $MAX_LIMIT.")
         val bias = r.bias?.let { if (it.isValid()) Coarse.bias(it) else throw BadRequest("bias is not a valid point.") }
         val lang = r.lang?.lowercase()?.takeIf { it in PHOTON_LANGUAGES }
-        return when (val o = providers.search(q, bias, r.limit, lang)) {
-            is Outcome.Ok -> ok(SearchResponse(o.value, Attribution.PHOTON, Attribution.OSM_COPYRIGHT))
-            else -> failure(o)
+        val boosted = r.boost in Providers.BOOST_TAGS
+        val allowed = boosted && providers.boostAllowed()
+        return coroutineScope {
+            val primary = async(start = CoroutineStart.UNDISPATCHED) { providers.search(q, bias, r.limit, lang) }
+            val boost = if (!boosted) {
+                null
+            } else {
+                async(start = CoroutineStart.UNDISPATCHED) {
+                    withTimeoutOrNull(config.boostTimeoutMs) { providers.searchBoost(q, bias, lang, r.boost, allowed) } ?: BoostOutcome.Failed
+                }
+            }
+            when (val o = primary.await()) {
+                is Outcome.Ok -> {
+                    val extra = boost?.await()
+                    if (extra == BoostOutcome.Skipped) metrics.count("search_boost_skipped_total", Providers.PHOTON)
+                    if (extra == BoostOutcome.Failed) metrics.count("search_boost_failed_total", Providers.PHOTON)
+                    val fresh = (extra as? BoostOutcome.Applied)?.places.orEmpty().filter { e -> o.value.none { it.samePlace(e) } }
+                    ok(SearchResponse(o.value + fresh, Attribution.PHOTON, Attribution.OSM_COPYRIGHT, o.value.size, extra is BoostOutcome.Applied))
+                }
+                else -> {
+                    boost?.cancel()
+                    failure(o)
+                }
+            }
         }
     }
+
+    private fun PlaceDto.samePlace(o: PlaceDto) = name == o.name && osmKey == o.osmKey && osmValue == o.osmValue && lat == o.lat && lon == o.lon
 
     private suspend fun reverse(r: ReverseRequest): Reply {
         if (!r.point.isValid()) throw BadRequest("point is not a valid point.")
