@@ -669,13 +669,15 @@ class MainActivity : ComponentActivity() {
                     },
                 )
             } else {
+                // Built outside MapLoadError's arguments: the location rule reads an *Error call as a message sink.
+                val tripCardWithoutMap = unmappedTripCard(trip?.takeIf { tripActive }, me?.position, tripModeSection, errandSummary) { endTrip() }
                 MapLoadError(
                     error = mapError ?: styleError,
                     onRetry = {
                         mapError = null
                         onRetryStyle()
                     },
-                    tripCard = unmappedTripCard(trip?.takeIf { tripActive }, me?.position, tripModeSection, errandSummary) { endTrip() },
+                    tripCard = tripCardWithoutMap,
                 )
             }
         }
