@@ -77,6 +77,8 @@ rule 1).
 | DIV-012 | `FEAT-PROVIDER-GATEWAY` §3, §4; `STD-API` rules 5, 6 | `/v1/crash` (ACRA ingest), Play Integrity on gateway sessions (flagged), an OpenAPI spec generated from code with a CI diff | Slice 3 ships `/health`, `/metrics`, `/v1/search`, `/v1/reverse` and `/v1/route` with caps, coarsened caches, pacing and log tests. Not yet: `/v1/crash`, Play Integrity sessions (rate-limit-only, which the spec allows on quota exhaustion), and the generated OpenAPI with its CI diff; each endpoint's limit is documented in `backend/gateway` `ClientLimits` and the Notes. See Notes | `m8/slice-1` | open | 2027-03-31 |  |
 | DIV-013 | `STD-TESTING` rule 5; `ERRAND-SLICE-PLAN` R1 done-when | Backend route tests for BC10 run against Testcontainers | Slices 3 and R1 test every gateway route end to end through the Ktor module (`testApplication`) with the providers mocked by Ktor's `MockEngine`, not in containers: no OSRM, Photon or Nominatim container with map data exists for CI, and the public providers must not be hit from tests (R10). CI then builds the Docker image and checks `/health` and the query-string refusal on it. See Notes | `m8/slice-1` (R1) | open | 2027-03-31 |  |
 | DIV-014 | `FEAT-ROUTE-PREVIEW` v1.1.0 §7 | OSRM `NoTrips`: the straight-line order, and the affected leg says 'No road route' | `/v1/route/multi` answers `NoTrips` or `NoRoute` with 503 (`ADR-0012` point 1) and does not say which leg failed, so the app shows the straight-line order and line labelled "(road route unavailable)" (DIV-010 ruling) with no per-leg 'No road route'. See Notes | `m8/slice-1` (R1) | open | 2027-03-31 |  |
+| DIV-015 | `FEAT-COMMUTE-MODE` §3 "Home map placement" (Frozen v0.1.0); UX-BRIEF §3.2 | Before search ships the mode button sits in the top row after the skin pill; once search ships it is the leading icon button inside the search field | Owner request 2026-12-14 (layout rework): the top bar is a persistent search bar (its placeholder still follows the mode), a 48 dp map style button (swipe and TalkBack actions kept) and Settings; the mode button itself (48 dp, anchored menu, "Travel mode: <mode>. Double-tap to change.") moves to the right rail above 2D/3D and locate-me, out of the top row. Single source of truth unchanged (`commuteMode`); first-planning chooser, arm-form preselect and hints unchanged. See Notes | `m8/slice-1` (layout rework) | open | 2027-01-15 |  |
+| DIV-016 | `FEAT-PLACE-SEARCH` §3 (Frozen v1.2.0): never a filter; each boosted row carries a small mode icon | Every unboosted result stays in the list (DOM-PLACES Invariant 4); boosted rows carry the mode icon | B3 (lead's walkthrough 2026-12-14): every row now has a category icon on the left (train, tram, subway, bus, parking, fuel, taxi, bike, shop; a plain pin otherwise); boosted rows tint it and keep the TalkBack label ("Railway station"). Rows with the same name and detail (case and outer spaces ignored) show once, in their best-ranked position; the ranker itself is unchanged. See Notes | `m8/slice-1` (layout rework) | open | 2027-01-15 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -86,6 +88,29 @@ rule 1).
 Use this section only when a one-line row can't explain a resolution
 (for example a divergence that led to an ADR). Head each note with its
 `DIV-NNN` ID.
+
+#### DIV-015
+
+Owner request (verbatim, relayed by the lead, 2026-12-14): "keep [the search
+bar] stick on the top and the mode of transport you can bring somewhere else".
+Implemented as the owner asked, per CLAUDE.md (an owner request overrides the
+Frozen placement). FEAT-COMMUTE-MODE §1 "always visible on the home map" still
+holds: the rail button is always shown, during a trip too (it changes the
+running trip's mode, R29). Proposed patch revision for the owner proxy:
+FEAT-COMMUTE-MODE v0.1.1 §3 "Home map placement" becomes "a 48 dp mode button at
+the top of the right rail; the search bar's placeholder follows the mode", and
+UX-BRIEF §3.2 records the new top bar. Closes as spec-updated on approval.
+
+#### DIV-016
+
+The duplicates seen on the device ("Ankleshwar GIDC Road" twice) are separate
+OSM ways the provider returns with the same name and the same detail line; to
+the user they are one row. The collapse is display-only, in `app/`
+(`PlaceRows.dedupe`), after ranking and the 10-row cap, so the ranker, its
+tests and Invariant 4's count over distinct places are unchanged. Proposed
+patch revision: FEAT-PLACE-SEARCH v1.2.1 §3 adds "rows identical in name and
+detail show once" and "every row has a category icon, boosted rows tint it and
+carry the TalkBack label". Closes as spec-updated on approval.
 
 #### DIV-011
 

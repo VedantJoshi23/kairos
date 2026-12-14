@@ -118,6 +118,22 @@ New in build `3a98658` (slice E5; CI run 48789797369, all jobs green). Plan in a
 - [ ] E5.6 Start the trip. The line runs from "You" through the stops still to visit. "Done here" on a stop takes it off the line, and in Stops and checklists it stays in its place, dimmed with a check mark. Suggest order there reorders only the stops left (done stops stay first); the alarms are unchanged.
 - [ ] E5.7 Rail mode: the same straight line, labelled "Rail: straight line (no rail routing)". Suggest order says "Straight-line order", without "(offline)".
 
+## Layout rework checks (5 min)
+
+New in the layout-rework build (see EVD-084 for the commit and CI run). Do each in portrait and in landscape.
+
+- [ ] L.1 Top: a search bar across the top ("Search places", or "Search stations and places" in Rail, "Search stops and places" in Road), then the layers (map style) button and Settings. Tapping the bar opens search; tapping layers opens the style picker; swiping on layers changes the style.
+- [ ] L.2 The travel-mode button is at the top of the right rail, above 2D/3D and locate-me; its menu changes the mode. The top row has no mode button.
+- [ ] L.3 Search a station: each row has an icon on the left (train, bus, …, or a pin); no row appears twice.
+- [ ] L.4 Rail: drop a pin, Preview route ("Rail: straight line …", the distance shown once). Switch the mode to Road: the preview clears and "Preview route" is back. Re-pick the same search result: it starts fresh too.
+- [ ] L.5 Start a trip: the bottom shows a small widget (dot, destination, distance and next alarm, a red ✕ and an expand arrow), not the big card. In landscape it sits at the bottom left and leaves the map visible.
+- [ ] L.6 Tap the widget: the full card opens (stops, checklists, path, End trip, developer simulate) with a collapse arrow; collapse it again. Rotate while expanded: it stays expanded. In landscape, End trip is visible or reachable by scrolling the card, never cut off.
+- [ ] L.7 The ✕ on the collapsed widget opens "End this trip?"; Keep trip keeps it.
+- [ ] L.8 During the trip the search bar stays in place, greyed: "Search is off during a trip". Long-press still offers "Add stop here?".
+- [ ] L.9 Landscape: the pin card, the arm form, the search sheet and the errand plan sheet are no wider than about half the screen, and their buttons (Wake me here, Start trip, Start plan) are reachable.
+- [ ] L.10 With TalkBack: the collapsed widget reads as one line ("Trip active. …"), then "End trip", then "Show trip details". At 200% font size both actions stay on screen.
+- [ ] L.11 Arm form with a warning (e.g. battery optimisation on): the first Start shows the warnings and "Check the warnings above, then tap Start anyway."; the second tap starts.
+
 ## 8. Alarm reliability (the most important section, 30–45 min)
 
 Use real settings: PIN lock on, battery as normal.

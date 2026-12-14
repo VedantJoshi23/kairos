@@ -75,8 +75,8 @@ import io.github.vedantjoshi23.kairos.feature.map.platform.DeviceClass
 import io.github.vedantjoshi23.kairos.feature.map.platform.Overlay
 import io.github.vedantjoshi23.kairos.feature.map.platform.SkinAssets
 import io.github.vedantjoshi23.kairos.feature.map.ui.LocateState
-import io.github.vedantjoshi23.kairos.feature.map.ui.MapSkins
 import io.github.vedantjoshi23.kairos.feature.map.ui.MapScreen
+import io.github.vedantjoshi23.kairos.feature.map.ui.MapSkins
 import io.github.vedantjoshi23.kairos.feature.places.api.PlacesApi
 import io.github.vedantjoshi23.kairos.feature.routing.api.RoutingApi
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults

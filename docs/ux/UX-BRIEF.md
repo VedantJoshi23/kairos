@@ -259,6 +259,8 @@ DISC-USER-JOURNEYS J1 (Frozen) says the app "opens straight onto the map … no 
 
 ### 3.2 Home map
 
+> **Amended by the layout rework (owner request, 2026-12-14; DIV-015).** The top row is now a persistent **search bar** (48 dp, full shape, search icon and the mode's placeholder, at most 560 dp wide; disabled with "Search is off during a trip" while a trip runs), then a 48 dp **map style** button (layers icon; tap opens the picker; the swipe and the "Next/Previous map style" actions move here from the skin pill), then Settings. The **travel mode** button moves to the top of the right rail, above 2D/3D and locate-me. In **landscape** the bottom slot is at most 480 dp wide, anchored to the start edge beside the rail, and scrolls within the height between the top bar and the bottom; bottom sheets are capped at 480 dp. The text below describes the original layout.
+
 The map is full-bleed and edge-to-edge. Layout, top to bottom:
 
 **Top row** (y = `statusBars + 8 dp`, height 48 dp, side margins 16 dp):
@@ -377,6 +379,8 @@ The sheet expands to fill the screen up to `statusBars + 24 dp`. The body scroll
 - **Failure to start the service:** replace the `Toast` with an error-coloured snackbar, "Couldn't start the trip. Try again.", with a "Details" action that shows the recorded text.
 
 ### 3.6 Active-trip state
+
+> **Amended by the layout rework (owner request, 2026-12-14).** Once a trip runs, the bottom slot shows a **collapsed trip widget**: the amber border and pulsing dot, the destination (or "Next stop: <name>"), the straight-line distance with the next alarm (or "stop N of M"), and two 48 dp actions, "End trip" (the same confirm dialog) and "Show trip details". A tap expands it to the full card below, which gains "Hide trip details". It starts collapsed for each new trip and keeps its state across rotation. The card below is otherwise unchanged.
 
 **The trip card** occupies the bottom slot. Shape large, level 2, with a **1.5 dp `brandAmber` border** in place of the outlineVariant (the one place chrome uses amber, so the armed state is visible at a glance). The card is not draggable or dismissable. Padding 16 dp.
 
