@@ -31,7 +31,9 @@ import kotlinx.serialization.json.putJsonObject
  * (Law 5; DOM-ROUTING Invariant 5). Answers are mapped to [RouteAnswer] and [MultiRouteAnswer].
  * The transport runs off the main thread and never throws.
  */
-class GatewayRoutePort(private val transport: GatewayTransport) : RoutePort, MultiRoutePort {
+class GatewayRoutePort(private val transport: GatewayTransport) :
+    RoutePort,
+    MultiRoutePort {
     override suspend fun route(from: LatLng, to: LatLng, profile: String): RouteAnswer {
         val body = buildJsonObject {
             putJsonObject("from") { point(from) }

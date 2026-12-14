@@ -504,9 +504,9 @@ class MainActivity : ComponentActivity() {
         val errandRoute = rememberErrandPath(routing, me?.position, pathStops, pathMode, routeAllowed == true)
         val errandPath = pathView(errandRoute, startsAtYou(errandRoute, pathStops), pathStops)
         // FEAT-LOCATION-CONSENT v1.1.0 §3: the new wording comes before the first route request, once a session if declined.
-        val wantsRoad = wantsRoadRoute(pathStops, pathMode, me != null)
-        LaunchedEffect(wantsRoad, routeAllowed) {
-            if (wantsRoad && routeAllowed == false && !routeDisclosureAsked && !showDisclosure) {
+        val askForRoutes = wantsRoadRoute(pathStops, pathMode, me != null) && routeAllowed == false
+        LaunchedEffect(askForRoutes) {
+            if (askForRoutes && !routeDisclosureAsked && !showDisclosure) {
                 routeDisclosureAsked = true
                 showRouteDisclosure = true
             }

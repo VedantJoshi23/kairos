@@ -15,8 +15,8 @@ import org.junit.runner.RunWith
 import org.maplibre.android.MapLibre
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
-import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
 import org.maplibre.geojson.LineString
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
