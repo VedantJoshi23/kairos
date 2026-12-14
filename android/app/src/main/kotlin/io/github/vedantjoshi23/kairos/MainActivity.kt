@@ -84,6 +84,7 @@ import io.github.vedantjoshi23.kairos.feature.map.platform.Overlay
 import io.github.vedantjoshi23.kairos.feature.map.platform.SkinAssets
 import io.github.vedantjoshi23.kairos.feature.map.ui.LocateState
 import io.github.vedantjoshi23.kairos.feature.map.ui.MapScreen
+import io.github.vedantjoshi23.kairos.feature.places.api.PlacesApi
 import io.github.vedantjoshi23.kairos.feature.routing.api.RoutingApi
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Preflight
@@ -131,6 +132,9 @@ class MainActivity : ComponentActivity() {
 
     /** BC7 routing (slice E5): the stop order and the errand path, offline until the gateway. */
     @Inject lateinit var routing: RoutingApi
+
+    /** BC6 place search (slice 3): online through the gateway, offline on the device. */
+    @Inject lateinit var places: PlacesApi
 
     // Lazy: built inside the style error boundary, never during injection; its last-known-good
     // store is in CE storage (STD-CODE rule 3).
@@ -324,6 +328,14 @@ class MainActivity : ComponentActivity() {
         var me by remember { mutableStateOf<LocationFixDto?>(null) }
         var camera by remember { mutableStateOf<CameraRequest?>(null) }
         var destination by remember { mutableStateOf<LatLng?>(null) }
+        // The pin's name: "Dropped pin" for a long-press, the place's name for a search result.
+        var destinationLabel by remember { mutableStateOf(PIN_LABEL) }
+        var searchOpen by remember { mutableStateOf(false) }
+        // The viewport centre once the camera settles: the search bias (FEAT-PLACE-SEARCH §2).
+        var viewportCentre by remember { mutableStateOf<LatLng?>(null) }
+        // FEAT-ROUTE-PREVIEW (slice 3): shown on the pin card, cleared when the pin changes.
+        var routeState by remember { mutableStateOf<RouteState>(RouteState.Idle) }
+        LaunchedEffect(destination) { routeState = RouteState.Idle }
         var arming by remember { mutableStateOf(false) }
         var locating by remember { mutableStateOf(false) }
         var following by remember { mutableStateOf(true) }
@@ -445,6 +457,24 @@ class MainActivity : ComponentActivity() {
 
         BackHandler(enabled = destination != null && !tripActive) { destination = null }
 
+        // A user action only, never polled (FEAT-ROUTE-PREVIEW §3). The "from" point is the held fix,
+        // or one fix taken after the disclosure (Law 3). Rail draws a straight line with no request.
+        fun previewRoute(to: LatLng) {
+            val mode = (commuteMode ?: TravelMode.WALK).routeMode()
+            fun from(start: LatLng) {
+                routeState = RouteState.Loading
+                scope.launch {
+                    val preview = routing.preview(start, to, mode)
+                    if (destination == to) {
+                        routeState = RouteState.Shown(preview)
+                        if (RouteText.line(routeState).isNotEmpty()) camera = CameraRequest.Fit(listOf(start.lat to start.lon, to.lat to to.lon))
+                    }
+                }
+            }
+            val held = me?.position
+            if (held != null) from(held) else withLocation { locateOnce { from(it.position) } }
+        }
+
         val tripDestination = trip?.let { LatLng(it.lat, it.lon) }
         val overlays = buildList {
             me?.let { add(Overlay("me", Overlay.Kind.ME, it.position.lat, it.position.lon, "You")) }
@@ -469,6 +499,8 @@ class MainActivity : ComponentActivity() {
         val pathMode = (runningErrand?.mode ?: commuteMode ?: TravelMode.WALK).routeMode()
         val errandRoute = rememberErrandPath(routing, me?.position, pathStops, pathMode)
         val errandPath = pathView(errandRoute, me != null, pathStops)
+        // The previewed route, drawn while its pin is open (no trip running); it replaces the errand line.
+        val routeLine = if (destination != null && !tripActive) RouteText.line(routeState) else emptyList()
         val locateState = when {
             locating -> LocateState.SEARCHING
             declined -> LocateState.DENIED
@@ -493,13 +525,18 @@ class MainActivity : ComponentActivity() {
                         mapError = e
                     },
                     styleJson = style,
-                    overlays = if (errandPath != null) pathOverlays(errandRoute) + overlays else overlays,
+                    overlays = when {
+                        routeLine.isNotEmpty() -> routeLine.mapIndexed { i, p -> Overlay("route-$i", Overlay.Kind.PATH, p.lat, p.lon, "") } + overlays
+                        errandPath != null -> pathOverlays(errandRoute) + overlays
+                        else -> overlays
+                    },
                     camera = camera,
                     onCameraRequest = { camera = it },
                     onLongPress = { lat, lon ->
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (!tripActive) {
                             destination = LatLng(lat, lon)
+                            destinationLabel = PIN_LABEL
                             // The pin card opens in the bottom slot: keep the pin above it.
                             camera = CameraRequest.Reveal(lat, lon)
                             if (!welcomeSeen) scope.launch { settings.setWelcomeSeen() }
@@ -531,6 +568,12 @@ class MainActivity : ComponentActivity() {
                         val running = trip?.takeIf { tripActive }
                         TravelModeButton(mode = running?.mode ?: commuteMode, onSelect = if (running != null) changeTripMode else chooseMode)
                     },
+                    searchButton = if (!tripActive) {
+                        { SearchButton { searchOpen = true } }
+                    } else {
+                        null
+                    },
+                    onCameraIdle = { lat, lon -> viewportCentre = LatLng(lat, lon) },
                     onOpenSettings = onOpenSettings,
                     onShowCredits = { showCredits = true },
                     slotKey = slotKey,
@@ -566,7 +609,7 @@ class MainActivity : ComponentActivity() {
                             }
                             "pin" -> destination?.let { d ->
                                 DestinationCard(
-                                    label = PIN_LABEL,
+                                    label = destinationLabel,
                                     position = d,
                                     distanceM = me?.let { Geo.distanceMeters(it.position, d) },
                                     onShowDistance = { withLocation { locateOnce() } },
@@ -584,6 +627,7 @@ class MainActivity : ComponentActivity() {
                                     } else {
                                         null
                                     },
+                                    route = { RoutePreviewSection(routeState) { previewRoute(d) } },
                                 )
                             }
                             "plan" -> ChromeSurface(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
@@ -625,6 +669,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val dest = destination
+        val destLabel = destinationLabel
         if (arming && dest != null && !tripActive) {
             ModalBottomSheet(
                 onDismissRequest = { arming = false },
@@ -634,7 +679,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 SheetBarsFollowTheme()
                 ArmTripSheet(
-                    destinationLabel = PIN_LABEL,
+                    destinationLabel = destLabel,
                     context = ArmContext(
                         tripDistanceM = me?.let { Geo.distanceMeters(it.position, dest) },
                         preflight = { smallest -> preflightInput(ctx, smallest, disclosed) },
@@ -646,7 +691,7 @@ class MainActivity : ComponentActivity() {
                     onStart = { mode, radii, contents, triggerModes ->
                         withLocation {
                             val failure = startTripService(
-                                TripService.startIntent(ctx, dest.lat, dest.lon, PIN_LABEL, mode.name, radii.toDoubleArray(), contents, triggerModes),
+                                TripService.startIntent(ctx, dest.lat, dest.lon, destLabel, mode.name, radii.toDoubleArray(), contents, triggerModes),
                             )
                             if (failure == null) {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -694,6 +739,22 @@ class MainActivity : ComponentActivity() {
             routing = routing,
             path = errandPath,
         )
+        if (searchOpen && !tripActive) {
+            PlaceSearchSheet(
+                places = places,
+                bias = { viewportCentre ?: me?.position },
+                onPick = { place ->
+                    searchOpen = false
+                    destination = place.position
+                    destinationLabel = place.name
+                    camera = CameraRequest.Reveal(place.position.lat, place.position.lon)
+                    if (!welcomeSeen) scope.launch { settings.setWelcomeSeen() }
+                },
+                onDismiss = { searchOpen = false },
+                sheetBars = { SheetBarsFollowTheme() },
+            )
+        }
+
         // The disclosure gets its own full-screen window, so it is always on top, even over the
         // arm-trip sheet (STD-COMPLIANCE rule 2; EVD-057). Back or outside = "Not now".
         if (showDisclosure) {

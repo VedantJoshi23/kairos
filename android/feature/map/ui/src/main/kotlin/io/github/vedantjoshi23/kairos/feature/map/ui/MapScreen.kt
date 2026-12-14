@@ -82,7 +82,9 @@ private val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0.0f, 0.8f, 0.15f)
  * Home map (UX-BRIEF §3.2): full-bleed map, a top row with the skin pill and Settings, a right
  * rail with 2D/3D and locate-me in the thumb zone, and one bottom-slot occupant chosen by app/.
  * The skin picker takes the slot while it is open. app/ supplies [modeButton], the 48 dp travel
- * mode button that follows the skin pill (FEAT-COMMUTE-MODE §3 amends the top row).
+ * mode button that follows the skin pill (FEAT-COMMUTE-MODE §3 amends the top row), and
+ * [searchButton], the 48 dp place-search button beside Settings (FEAT-PLACE-SEARCH, slice 3).
+ * [onCameraIdle] reports the viewport centre once the camera settles: the search bias.
  */
 @Composable
 fun MapScreen(
@@ -107,6 +109,8 @@ fun MapScreen(
     bottomSlot: @Composable () -> Unit,
     aboveSlot: @Composable () -> Unit = {},
     modeButton: (@Composable () -> Unit)? = null,
+    searchButton: (@Composable () -> Unit)? = null,
+    onCameraIdle: (lat: Double, lon: Double) -> Unit = { _, _ -> },
 ) {
     val selected = skins.firstOrNull { it.id == selectedSkin }
     val tilted = selected?.is3D == true && !flat
@@ -143,6 +147,7 @@ fun MapScreen(
             onUserPan = onUserPan,
             onError = onMapError,
             modifier = Modifier.fillMaxSize(),
+            onCameraIdle = onCameraIdle,
         )
 
         // Top row: skin pill · 8 dp · mode button · flexible gap · Settings (FEAT-COMMUTE-MODE §3).
@@ -151,15 +156,21 @@ fun MapScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // With the mode button the pill may use screen width − 144 dp (16 + 8 + 48 + 8 + 48 + 16).
+                // With the mode button the pill may use screen width − 144 dp (16 + 8 + 48 + 8 + 48 + 16),
+                // and 56 dp less with the search button (48 + 8).
                 val screenW = LocalConfiguration.current.screenWidthDp
-                val pillMax = if (modeButton != null) (screenW - 144).coerceAtLeast(120) else (screenW * 0.6f).toInt()
+                val searchW = if (searchButton != null) 56 else 0
+                val pillMax = if (modeButton != null) (screenW - 144 - searchW).coerceAtLeast(120) else (screenW * 0.6f).toInt()
                 SkinPill(skins, selected, onOpen = { pickerOpen = !pickerOpen }, onSelectSkin = onSelectSkin, tilted = tilted, maxWidthDp = pillMax)
                 if (modeButton != null) {
                     Spacer(Modifier.width(8.dp))
                     modeButton()
                 }
                 Spacer(Modifier.weight(1f).widthIn(min = 8.dp))
+                if (searchButton != null) {
+                    searchButton()
+                    Spacer(Modifier.width(8.dp))
+                }
                 RoundButton(KairosIcons.Settings, "Settings", onOpenSettings)
             }
             AnimatedVisibility(

@@ -6,7 +6,7 @@ status: Draft
 owner: Vedant Joshi
 reviewers: []
 created: 2026-11-02
-updated: 2026-12-11
+updated: 2026-12-14
 milestone: M8
 category: Decision
 priority: High
@@ -73,6 +73,8 @@ rule 1).
 | ID | Spec § | Spec says | Code does | Found in | Status | Due | Resolved |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | DIV-010 | `FEAT-ERRAND-TRIP` §3 "Order and line", §7; `FEAT-ROUTE-PREVIEW` v1.2.0 §3; `ADR-0012` point 3 | The order on Rail is always the straight-line nearest neighbour (v0.2.0), and the only order label given is "Straight-line order (offline)". A mid-trip "Suggest order" is offered again (§7), with no rule for stops already done | Was: every mode labelled the order "Straight-line order (offline)", and the mid-trip handling of done stops was unstated. Now, per the owner-proxy ruling 2026-12-11: three order labels by cause (`StraightLineCause`: Rail "Straight-line order"; no network "(offline)"; gateway 429, 5xx, NoTrips or timeout "(road route unavailable)", wired for R1); done stops stay first, in place, dimmed with a check mark and read "Stop N, name, done"; only pending and arrived stops are ordered, from the fix, else the most recently done stop, else the first stop left. FEAT-ERRAND-TRIP v0.2.1 records it. See Notes | `m8/slice-1` (E5) | code-fixed | 2027-01-15 | 2026-12-11 |
+| DIV-011 | `FEAT-PLACE-SEARCH` §3 (offline results; place card) | Offline or throttled, results come from the pack index and the Codex; the place card offers 'Wake me', 'Mark as…' and 'Route' | Slice 3: online search through the gateway with the coarsened viewport bias; offline or throttled it falls back through `OfflinePlaces`, which finds nothing yet because the pack index (FEAT-OFFLINE-PACKS) and the Codex (FEAT-CODEX-PARKING) are not built, and shows a notice pointing to the long-press pin. The picked place opens the pin card with 'Wake me' and 'Preview route'; 'Mark as…' waits for the Codex. See Notes | `m8/slice-1` | open | 2027-03-31 |  |
+| DIV-012 | `FEAT-PROVIDER-GATEWAY` §3, §4; `STD-API` rules 5, 6 | `/v1/crash` (ACRA ingest), Play Integrity on gateway sessions (flagged), an OpenAPI spec generated from code with a CI diff | Slice 3 ships `/health`, `/metrics`, `/v1/search`, `/v1/reverse` and `/v1/route` with caps, coarsened caches, pacing and log tests. Not yet: `/v1/crash`, Play Integrity sessions (rate-limit-only, which the spec allows on quota exhaustion), and the generated OpenAPI with its CI diff; each endpoint's limit is documented in `backend/gateway` `ClientLimits` and the Notes. See Notes | `m8/slice-1` | open | 2027-03-31 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -82,6 +84,29 @@ rule 1).
 Use this section only when a one-line row can't explain a resolution
 (for example a divergence that led to an ADR). Head each note with its
 `DIV-NNN` ID.
+
+#### DIV-011
+
+Found in slice 3 (KC-236). The online half of FEAT-PLACE-SEARCH v1.0.1 is built:
+typeahead debounced to 300 ms and 3 characters, the viewport centre (else the
+last held fix) coarsened to 2 decimals inside BC6 before it leaves the module,
+POST bodies only, results with the provider's attribution. The offline half
+needs the pack index and the Codex, which belong to later features, so
+`OfflinePlaces.None` answers with no results and the notice "You're offline.
+Search needs a connection; long-press the map to drop a pin." The alarm, the
+long-press pin and the errand plan all still work offline (Law 9). Closes when
+FEAT-OFFLINE-PACKS and FEAT-CODEX-PARKING supply `OfflinePlaces` and the place
+card gains 'Mark as…'. The commute-mode ranker is M2, the online boost M3.
+
+#### DIV-012
+
+Found in slice 3 (KC-236). Per-client caps per minute: search 30, reverse 20,
+route 10, with 429 and Retry-After; nginx `limit_req` (2 r/s, burst 10) in front.
+Provider pacing: Nominatim and OSRM 1 request/s, Photon 2 requests/s, a request
+that would wait over 3 s is refused with 503, and a provider 429 starts a 60 s
+cool-off. `/v1/crash` and Play Integrity need the app's ACRA and session work;
+the OpenAPI generation and diff need a release to diff against. Closes when
+those land (with the account-sync backend at the latest).
 
 #### DIV-010
 

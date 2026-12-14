@@ -9,7 +9,7 @@ import io.github.vedantjoshi23.kairos.core.kernel.LatLng
  */
 enum class RouteMode { WALK, CYCLE, DRIVE, RAIL }
 
-/** Where an answer came from. Only [STRAIGHT_LINE] exists until the gateway (slice R1). */
+/** Where an order or a multi-stop line came from. Only [STRAIGHT_LINE] exists until the gateway's multi-stop route (slice R1). */
 enum class RouteSource {
     STRAIGHT_LINE,
 }
@@ -48,6 +48,44 @@ data class MultiRoute(val points: List<LatLng>, val legs: List<RouteLeg>, val so
     val totalM: Double get() = legs.sumOf { it.distanceM }
 }
 
+/** Why a road preview is not shown (FEAT-ROUTE-PREVIEW §3, §7). The visible text and the TalkBack text are the same. */
+enum class PreviewUnavailable(val label: String) {
+    /** No network: the preview is simply not offered (Law 9). */
+    OFFLINE("Route preview unavailable offline"),
+
+    /** The gateway throttled (429), its provider was busy or failing (503), or it timed out. */
+    BUSY("Route preview unavailable right now"),
+
+    /** The router found no road between the points (an island, a closed area). */
+    NO_ROUTE("No road route"),
+}
+
+/**
+ * A single-leg route preview (FEAT-ROUTE-PREVIEW §1, §3; DOM-ROUTING §4 `preview`). It is shown
+ * and never feeds the alarm trigger (Law 2): the alarm stays on straight-line distance.
+ */
+sealed interface RoutePreview {
+    val label: String
+
+    /** The road line from the gateway: [points] in order, distance and the router's duration estimate. */
+    data class Road(
+        val points: List<LatLng>,
+        val distanceM: Double,
+        val durationS: Double,
+        val mode: RouteMode,
+        override val label: String,
+        val attribution: String,
+        val fixTheMapUrl: String?,
+    ) : RoutePreview
+
+    /** Rail: a straight line with its straight-line distance, no ETA, and no request (ADR-0014). */
+    data class Straight(val points: List<LatLng>, val distanceM: Double, override val label: String) : RoutePreview
+
+    data class Unavailable(val reason: PreviewUnavailable) : RoutePreview {
+        override val label: String get() = reason.label
+    }
+}
+
 /**
  * BC7 Routing (DOM-ROUTING v1.1.0 §4; ADR-0012). Nothing here feeds, delays or dismisses an
  * alarm: an order reaches the trip only when the user accepts it through `app/` (Invariant 1).
@@ -62,4 +100,11 @@ interface RoutingApi {
 
     /** The line from [origin], if any, through [orderedStops] in that order. */
     suspend fun multiRoute(origin: LatLng?, orderedStops: List<LatLng>, mode: RouteMode): MultiRoute
+
+    /**
+     * The road route from [from] to [to] for [mode] (FEAT-ROUTE-PREVIEW §4), sent only on a user
+     * action, never polled. Rail answers on the device with a straight line; offline or on any
+     * failure it is [RoutePreview.Unavailable]. It always returns.
+     */
+    suspend fun preview(from: LatLng, to: LatLng, mode: RouteMode): RoutePreview
 }

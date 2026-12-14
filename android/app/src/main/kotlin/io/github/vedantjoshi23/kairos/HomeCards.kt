@@ -116,6 +116,8 @@ fun DestinationCard(
     /** Stops planned so far (FEAT-ERRAND-TRIP §3); with a plan, the pin's main action adds it as the next stop. */
     planCount: Int = 0,
     onAddStop: (() -> Unit)? = null,
+    /** The route preview (FEAT-ROUTE-PREVIEW, slice 3), above the pin's actions. */
+    route: (@Composable () -> Unit)? = null,
 ) {
     ChromeSurface(shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 12.dp, top = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -140,6 +142,7 @@ fun DestinationCard(
                 }
                 Text(formatCoordinates(position), style = MaterialTheme.typography.bodySmall.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
+                route?.invoke()
                 PinActions(label, planCount, onWakeMe, onAddStop)
             }
         }

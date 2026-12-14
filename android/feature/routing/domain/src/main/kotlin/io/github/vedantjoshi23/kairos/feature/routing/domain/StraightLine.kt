@@ -4,8 +4,10 @@ import io.github.vedantjoshi23.kairos.core.kernel.Geo
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.routing.api.MultiRoute
 import io.github.vedantjoshi23.kairos.feature.routing.api.OrderSuggestion
+import io.github.vedantjoshi23.kairos.feature.routing.api.PreviewUnavailable
 import io.github.vedantjoshi23.kairos.feature.routing.api.RouteLeg
 import io.github.vedantjoshi23.kairos.feature.routing.api.RouteMode
+import io.github.vedantjoshi23.kairos.feature.routing.api.RoutePreview
 import io.github.vedantjoshi23.kairos.feature.routing.api.RouteSource
 import io.github.vedantjoshi23.kairos.feature.routing.api.RoutingApi
 import io.github.vedantjoshi23.kairos.feature.routing.api.StraightLineCause
@@ -69,11 +71,18 @@ class OfflineRouting : RoutingApi {
     override suspend fun multiRoute(origin: LatLng?, orderedStops: List<LatLng>, mode: RouteMode): MultiRoute =
         StraightLinePath.route(origin, orderedStops, if (mode == RouteMode.RAIL) RAIL_LINE_LABEL else LINE_LABEL)
 
+    /** Rail: the straight line (ADR-0014). Any other mode: no road preview without the gateway (Law 9). */
+    override suspend fun preview(from: LatLng, to: LatLng, mode: RouteMode): RoutePreview =
+        if (mode == RouteMode.RAIL) railPreview(from, to) else RoutePreview.Unavailable(PreviewUnavailable.OFFLINE)
+
     companion object {
         /** The line's label off the road router: straight segments, straight-line distances, no ETA (ADR-0012 point 3). */
         const val LINE_LABEL = "Straight line (offline)"
 
         /** FEAT-ROUTE-PREVIEW v1.2.0 §3: Rail draws a straight line with no request. */
         const val RAIL_LINE_LABEL = "Rail: straight line (no rail routing)"
+
+        fun railPreview(from: LatLng, to: LatLng): RoutePreview.Straight =
+            RoutePreview.Straight(listOf(from, to), Geo.distanceMeters(from, to), RAIL_LINE_LABEL)
     }
 }

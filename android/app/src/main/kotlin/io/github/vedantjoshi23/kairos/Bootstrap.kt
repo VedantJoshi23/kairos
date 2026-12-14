@@ -34,19 +34,22 @@ object Bootstrap {
     /** One DataStore per file and process, as DataStore requires. */
     private val stores = ConcurrentHashMap<String, DataStore<Preferences>>()
 
+    /** The provider gateway's host (slice 3; ADR-0009: DuckDNS with Let's Encrypt on the VM's nginx). */
+    const val API_HOST = "whisperingorion.duckdns.org"
+
     /**
      * Built-in endpoints. The API host allowlist holds exact hostnames only (STD-SECURITY
-     * rule 4). The API host is a placeholder until the backend ships (slice 3).
+     * rule 4): the one gateway host, never another name in the DuckDNS zone.
      */
     fun resolver(): ConfigResolver = ConfigResolver(
         builtIn = BootstrapConfig(
-            apiBaseUrl = "https://kairos-api.duckdns.org/",
+            apiBaseUrl = "https://$API_HOST/",
             // TileJSON, not a dated tile path: OpenFreeMap retires old planet versions.
             tileUrl = "https://tiles.openfreemap.org/planet",
             glyphUrl = null,
             demUrl = "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png",
         ),
-        allowedApiHosts = setOf("kairos-api.duckdns.org"),
+        allowedApiHosts = setOf(API_HOST),
     )
 
     fun client(

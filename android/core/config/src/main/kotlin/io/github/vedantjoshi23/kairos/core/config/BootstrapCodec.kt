@@ -16,7 +16,7 @@ import kotlinx.serialization.json.put
  *
  * ```json
  * { "version": 1,
- *   "apiBaseUrl": "https://kairos-api.duckdns.org/",
+ *   "apiBaseUrl": "https://whisperingorion.duckdns.org/",
  *   "tileUrl": "https://tiles.openfreemap.org/planet",
  *   "glyphUrl": null,
  *   "demUrl": "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png" }

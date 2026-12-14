@@ -114,6 +114,7 @@ fun KairosMap(
     onUserPan: () -> Unit,
     onError: (Throwable) -> Unit,
     modifier: Modifier = Modifier,
+    onCameraIdle: (lat: Double, lon: Double) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val density = context.resources.displayMetrics.density
@@ -134,6 +135,7 @@ fun KairosMap(
     val currentLongPress = rememberUpdatedState(onLongPress)
     val currentBearing = rememberUpdatedState(onBearingChange)
     val currentPan = rememberUpdatedState(onUserPan)
+    val currentIdle = rememberUpdatedState(onCameraIdle)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -160,7 +162,10 @@ fun KairosMap(
                 currentLongPress.value(p.latitude, p.longitude)
                 true
             }
-            map.addOnCameraIdleListener { map.style?.let { s -> drawGrid(map, s, currentGrid.value) } }
+            map.addOnCameraIdleListener {
+                map.style?.let { s -> drawGrid(map, s, currentGrid.value) }
+                map.cameraPosition.target?.let { t -> currentIdle.value(t.latitude, t.longitude) }
+            }
             map.addOnCameraMoveListener { currentBearing.value(map.cameraPosition.bearing.toFloat()) }
             map.addOnCameraMoveStartedListener { reason ->
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) currentPan.value()

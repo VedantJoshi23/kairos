@@ -30,6 +30,11 @@ include(
     ":feature:map:domain",
     ":feature:routing:api",
     ":feature:routing:domain",
+    // The gateway adapters (slice 3): HTTP through core/config, no Android.
+    ":feature:routing:platform",
+    ":feature:places:api",
+    ":feature:places:domain",
+    ":feature:places:platform",
     // Custom detekt rules (STD-CODE rules 5-6). Build tooling, not app code.
     ":detekt-rules",
 )
