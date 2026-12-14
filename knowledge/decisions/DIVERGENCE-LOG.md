@@ -198,6 +198,10 @@ exactly. Testcontainers would add a container for the gateway itself, which the
 CI image smoke test already starts. Closes with a Testcontainers suite that runs
 the built image against stub provider containers, or a STD-TESTING revision that
 accepts mocked providers for BC10.
+N1 (EVD-089) follows the same pattern: `GuidanceTest` drives `/v1/route/guidance`
+through the module with recorded Valhalla and OSRM answers as the mocked bodies,
+so the ERRAND-SLICE-PLAN N1 contract and provider-swap tests are met without
+containers.
 
 #### DIV-014
 

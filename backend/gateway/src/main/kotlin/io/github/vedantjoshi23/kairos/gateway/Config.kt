@@ -50,7 +50,7 @@ data class GatewayConfig(
     val osrmUrlTemplate: String = "https://routing.openstreetmap.de/routed-{profile}/route/v1/driving/",
     /** The same demo's `trip` service, for the suggested order of visit (ADR-0012 point 1). */
     val osrmTripUrlTemplate: String = "https://routing.openstreetmap.de/routed-{profile}/trip/v1/driving/",
-    /** FOSSGIS Valhalla (KC-248): the same terms and the same 1 request/s as the OSRM demo. */
+    /** FOSSGIS Valhalla (KC-249): the same terms and the same 1 request/s as the OSRM demo. */
     val valhallaUrl: String = "https://valhalla1.openstreetmap.de",
     /** The guidance provider tried first, valhalla or osrm; swapped here, never in the app (ADR-0013 point 5). */
     val guidanceProvider: String = Providers.VALHALLA,

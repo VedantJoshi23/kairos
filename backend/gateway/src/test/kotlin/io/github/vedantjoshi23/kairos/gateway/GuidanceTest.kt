@@ -288,7 +288,7 @@ class GuidanceTest {
             assertEquals(HttpStatusCode.ServiceUnavailable, r.status)
             assertContains(r.bodyAsText(), "provider-busy")
             assertEquals(1, p.requests.size, "no fallback into the same operator's servers")
-            // Valhalla and OSRM share one pace: Valhalla's 429 cools the OSRM routes too (KC-248).
+            // Valhalla and OSRM share one pace: Valhalla's 429 cools the OSRM routes too (KC-249).
             assertTrue(gateway.providers.osrm.coolingOff())
         }
     }

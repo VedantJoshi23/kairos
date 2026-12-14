@@ -18,7 +18,7 @@ import kotlin.math.roundToLong
  * normalised into one [GuidanceRouteDto], so which provider serves is a server setting
  * ([GatewayConfig.guidanceProvider]), with the other as the fallback when the first is
  * unavailable (Invariant 4). Both are FOSSGIS routing servers, held together to one request a
- * second through the OSRM gate (KC-248; Invariant 1). Answers are cached by coarsened points.
+ * second through the OSRM gate (KC-249; Invariant 1). Answers are cached by coarsened points.
  */
 class GuidanceProviders(private val config: GatewayConfig, private val providers: Providers, clock: Clock, private val metrics: Metrics) {
     private val cache = TtlCache<String, GuidanceRouteDto>(500, 10 * 60_000L, clock)

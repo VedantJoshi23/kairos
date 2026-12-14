@@ -186,7 +186,7 @@ class Providers(private val config: GatewayConfig, private val upstream: Upstrea
     /**
      * One provider request through [gate]'s pace. [provider] names it in metrics and logs; the
      * guidance adapter sends Valhalla requests through the OSRM gate, since the FOSSGIS terms
-     * allow one request per second to its routing servers, both hosts together (KC-248).
+     * allow one request per second to its routing servers, both hosts together (KC-249).
      */
     internal suspend fun fetch(gate: ProviderGate, url: String, params: List<Pair<String, String>>, provider: String = gate.provider): Fetch {
         if (!gate.acquire()) return Fetch.Busy

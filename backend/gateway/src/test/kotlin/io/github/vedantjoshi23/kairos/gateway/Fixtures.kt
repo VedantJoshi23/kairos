@@ -82,7 +82,7 @@ fun fixture(path: String): String = requireNotNull(FakeClock::class.java.getReso
 
 /**
  * Real answers, trimmed (only the first intersection of each step kept), recorded 2026-12-14 for
- * EVD-088: FOSSGIS Valhalla `format=osrm` by car and the FOSSGIS OSRM demo `steps=true` on foot,
+ * EVD-089: FOSSGIS Valhalla `format=osrm` by car and the FOSSGIS OSRM demo `steps=true` on foot,
  * each from Colaba through two stops in Mumbai. © OpenStreetMap contributors, ODbL.
  */
 val VALHALLA_2LEGS: String by lazy { fixture("guidance/valhalla-colaba-car-2legs.json") }

@@ -3012,6 +3012,9 @@ claims:
     confidence: 50
     evidence_ids: [EVD-059]
     investigation: technical-architecture
+    notes: >
+      Verified on 2026-12-14 against the published FOSSGIS terms: KC-249
+      (EVD-089). Valhalla serves guidance; OSRM is the fallback.
   - id: KC-199
     statement: >
       Public demo routing servers (non-commercial, fair use, about 1
@@ -5006,6 +5009,126 @@ claims:
       Covered by JVM and Compose tests and the green CI run; not yet seen on
       the owner's phone (QA-PLAN S1.1-S1.9). Open: DIV-018 (Codex entries and
       'Route' on the mid-trip place card), DIV-011.
+
+---
+
+## EVD-089
+
+```yaml
+id: EVD-089
+type: repository
+source: FOSSGIS e.V. "Nutzungsbedingungen OSM-Server des FOSSGIS e.V." (https://fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/, German and English versions, read 2026-12-14), routing.openstreetmap.de/about.html, the valhalla1.openstreetmap.de service itself, and maplibre-navigation-android tag 5.0.1 (maplibre-navigation-core models); slice N1 on m8/slice-1, commit 72c2723 (CI run 49287969715, every job green) and its evidence commit (KC references in code comments only); gateway 0.4.0 deployed on the VM as kairos-gateway:72c2723 and checked live over https://whisperingorion.duckdns.org on 2026-12-14
+received: 2026-12-14
+summary: >
+  KC-198 settled. The FOSSGIS terms name both routing servers in their
+  scope ("die Routingserver des FOSSGIS e.V. (routing.openstreetmap.de,
+  valhalla1.openstreetmap.de)"), so Valhalla is under exactly the terms the
+  gateway already follows for the OSRM demo: clear OSM attribution plus a
+  link to https://www.openstreetmap.org/fixthemap; a valid User-Agent that
+  identifies the application (a library's is not enough); a referrer where
+  technically possible; at most two downloading connections (scripts one);
+  for the routing servers "Maximum one request per second". Prohibited:
+  commercial use where the services are a substantial part of an online
+  offering, high-traffic websites, mass downloading. For apps, an operator
+  e-mail must be easy to find on the app's website and store entries, and
+  the service URLs should not be hardcoded in the app (Kairos calls only its
+  own gateway, so they are not). FOSSGIS may stop the services or withdraw
+  permission at any time; each service runs on one server, with no
+  availability guarantee. No fee, key or sign-up. The Valhalla instance
+  answers format=osrm with banner and voice instructions in English (one
+  research request each for a walk, a two-stop drive, a NoSegment and a
+  DistanceExceeded case, about 2 s apart, with the gateway's User-Agent).
+  N1 built: POST /v1/route/guidance takes origin, 1-10 stops in order and
+  foot, bike or car (rail and anything else 400 "there is no guidance on
+  Rail"; unknown fields, query strings and bad points 400, never echoed).
+  It answers {profile, provider, route, attribution, attributionUrl,
+  fixTheMapUrl}; route is the SDK's DirectionsRoute (navigation-core 5.0.1
+  field names): geometry as a precision-6 polyline, distance, duration,
+  weight, weight_name, voiceLocale en-US, one leg per stop, each step with
+  geometry, distance, duration, name, mode, maneuver (location [lon, lat],
+  bearings, instruction, type and modifier from the SDK's enums, exit),
+  voiceInstructions (distanceAlongGeometry, announcement, ssmlAnnouncement),
+  bannerInstructions (primary text, components, type, modifier), weight,
+  driving_side and intersections; absent fields are left out. Valhalla
+  (costing pedestrian, bicycle or auto; every point a break; format osrm;
+  banner and voice on; kilometres) is tried first and its text kept; the
+  OSRM demo (steps=true, polyline6, overview full) is the fallback when
+  Valhalla is unavailable, or first with KAIROS_GUIDANCE_PROVIDER=osrm, and
+  the gateway writes its English: "Head south on X", "Turn left onto X",
+  "At the end of the road, turn left onto X", roundabout exits by ordinal,
+  "You have arrived at your stop/destination", voice at the step start, an
+  advance prompt (100/200/500 m for foot/bike/car) and at the maneuver
+  (30/50/120 m), banners naming the next road. Both answers are read
+  leniently and re-built field by field, so provider extras never pass
+  through and unknown types or modifiers are mapped to SDK values; a wrong
+  leg count or a bad polyline is unavailable. NoRoute and NoSegment are 422
+  no-route (no fallback); a 429 is 503 provider-busy and cools the gate.
+  Valhalla and OSRM share one pacing gate at 1 request/s (the terms set the
+  limit for the routing servers together). Caps: 4 a minute and 30 an hour
+  per client (salted hash), with Retry-After. Answers are cached 10 minutes
+  by coarsened (4-decimal) points per provider. Logs: method, path, status,
+  duration. GuidanceTest (Ktor testApplication, MockEngine, recorded
+  Valhalla and OSRM answers from Colaba through two stops; DIV-013) checks
+  the SDK contract on both adapters, the server-side swap and the fallback,
+  the caps over an hour, NoRoute, 429, the cache, strict bodies and the
+  English; LogPrivacyTest drives guidance. Live (0.4.0): /health 0.4.0; a
+  Churchgate-to-Oval-Maidan walk from Valhalla, 8 steps ("Walk south on
+  Scarsdale Street.", "Turn right onto Maharshi Karve Road.", "You have
+  arrived at your destination."); a Colaba drive through two stops, 2 legs,
+  rotary "Enter Wellington Circus and take the 2nd exit onto Esplanade
+  Avenue."; rail 400; a query string 400; /v1/search with Rail boost
+  (boostApplied true), /v1/route and /v1/route/multi 200. A short-lived
+  second container on 127.0.0.1:8788 with KAIROS_GUIDANCE_PROVIDER=osrm
+  (removed after) served the same walk and drive from OSRM with the
+  gateway's English ("Head south on Platform 1", "Enter the roundabout and
+  take the third exit onto Shahid Bhagat Singh Marg", "In 500 meters, turn
+  right onto Nathalal M. Parikh Road."). Requests at most one every 1.5 s;
+  the container log holds method, path, status and duration only, with no
+  decimal coordinate.
+pipeline: repository
+processed: true
+claims:
+  - id: KC-249
+    statement: >
+      KC-198 verified: FOSSGIS Valhalla (valhalla1.openstreetmap.de) is
+      covered by the same FOSSGIS terms as the OSRM demo and may serve
+      Kairos's turn-by-turn routes at zero cost, with OSM attribution and the
+      fixthemap link, an identifying User-Agent, at most one request per
+      second for the routing servers (held together), no mass downloading,
+      and no hardcoded service URL in the app. Valhalla is the guidance
+      provider; OSRM steps=true with gateway English is the fallback.
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-089]
+    investigation: technical-architecture
+    notes: >
+      Watch items for the owner (KC-199, Law 7): the terms forbid
+      high-traffic use and commercial use where the services are a
+      substantial part of an online offering, and FOSSGIS may withdraw
+      permission at any time; Play-scale guidance with reroutes may outgrow
+      them. Before a Play release with guidance, the store listing and the
+      app's website must show an operator e-mail (the terms' rule for apps).
+      The gateway sends no Referer: there is no origin page for a
+      server-to-server call.
+  - id: KC-250
+    statement: >
+      The deployed gateway answers POST /v1/route/guidance with one
+      provider-neutral directions route in maplibre-navigation-android core
+      5.0.1's DirectionsRoute schema (polyline6, maneuvers, banner and voice
+      text in English), from Valhalla or, server-side, from OSRM with
+      generated text, under per-client caps of 4 a minute and 30 an hour and
+      the FOSSGIS 1 request/s pace. Guidance is display and voice only and
+      reaches no alarm (Law 2); Rail gets none.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-089, EVD-059]
+    investigation: technical-architecture
+    notes: >
+      For N2: RouteOptions is not in the answer (it would echo coordinates);
+      the app builds it when it wants the SDK's default milestones
+      (voice_instructions and banner_instructions true), or turns those
+      milestones off and reads the instructions itself. Open: DIV-013
+      (mocked providers). Not yet driven by the app (N2).
 
 ---
 
