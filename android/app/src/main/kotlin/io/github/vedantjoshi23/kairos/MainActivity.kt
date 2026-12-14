@@ -66,7 +66,6 @@ import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.location.api.ConsentApi
 import io.github.vedantjoshi23.kairos.feature.location.api.ConsentKind
 import io.github.vedantjoshi23.kairos.feature.location.api.DevMovementSimulator
-import io.github.vedantjoshi23.kairos.feature.location.api.DisclosureVersion
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationAccessProvider
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationFixDto
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationSource
@@ -318,17 +317,10 @@ class MainActivity : ComponentActivity() {
         val haptics = LocalHapticFeedback.current
         val snackbar = remember { SnackbarHostState() }
         var showDisclosure by remember { mutableStateOf(false) }
-        var showRouteDisclosure by remember { mutableStateOf(false) }
         var disclosed by remember { mutableStateOf(false) }
         var declined by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { disclosed = consent.isInForce(ConsentKind.LOCATION_DISCLOSURE) }
-        // Slice R1: null until read; true once the consent in force was given on the v1.1.0 wording.
-        var routeAllowed by remember { mutableStateOf<Boolean?>(null) }
-        var routeDisclosureAsked by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
-            routeGate.allowed = (consent.inForceVersion(ConsentKind.LOCATION_DISCLOSURE) ?: 0) >= DisclosureVersion.ROUTES
-            routeAllowed = routeGate.allowed
-        }
+        val routeConsent = rememberRouteConsent(consent, routeGate)
         var pendingAfterConsent by remember { mutableStateOf<(() -> Unit)?>(null) }
         var me by remember { mutableStateOf<LocationFixDto?>(null) }
         var camera by remember { mutableStateOf<CameraRequest?>(null) }
@@ -501,16 +493,10 @@ class MainActivity : ComponentActivity() {
             else -> emptyList()
         }
         val pathMode = (runningTrip?.mode ?: commuteMode ?: TravelMode.WALK).routeMode()
-        val errandRoute = rememberErrandPath(routing, me?.position, pathStops, pathMode, routeAllowed == true)
+        val errandRoute = rememberErrandPath(routing, me?.position, pathStops, pathMode, routeConsent.allowed == true)
         val errandPath = pathView(errandRoute, startsAtYou(errandRoute, pathStops), pathStops)
-        // FEAT-LOCATION-CONSENT v1.1.0 §3: the new wording comes before the first route request, once a session if declined.
-        val askForRoutes = wantsRoadRoute(pathStops, pathMode, me != null) && routeAllowed == false
-        LaunchedEffect(askForRoutes) {
-            if (askForRoutes && !routeDisclosureAsked && !showDisclosure) {
-                routeDisclosureAsked = true
-                showRouteDisclosure = true
-            }
-        }
+        // FEAT-LOCATION-CONSENT v1.1.0 §3: the new wording comes before the first route request.
+        RouteConsentPrompt(routeConsent, wantsRoadRoute(pathStops, pathMode, me != null), otherDisclosureOpen = showDisclosure) { disclosed = true }
         // The previewed route, drawn while its pin is open (no trip running); it replaces the errand line.
         val routeLine = if (destination != null && !tripActive) RouteText.line(routeState) else emptyList()
         val locateState = when {
@@ -775,9 +761,7 @@ class MainActivity : ComponentActivity() {
                             scope.launch {
                                 consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = true)
                                 disclosed = true
-                                // The record carries the current (v1.1.0) wording.
-                                routeGate.allowed = true
-                                routeAllowed = true
+                                routeConsent.granted() // the record carries the current (v1.1.0) wording
                                 showDisclosure = false
                                 permissions.launch(locationPermissions())
                             }
@@ -786,23 +770,6 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
-        }
-
-        // Slice R1: the v1.1.0 wording for a user whose consent predates it. Alarms keep working on
-        // the earlier consent; "Not now" records nothing and keeps lines and orders straight.
-        if (showRouteDisclosure && !showDisclosure) {
-            RouteDisclosureDialog(
-                onAccept = {
-                    scope.launch {
-                        consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = true)
-                        disclosed = true
-                        routeGate.allowed = true
-                        routeAllowed = true
-                        showRouteDisclosure = false
-                    }
-                },
-                onDecline = { showRouteDisclosure = false },
-            )
         }
 
         NotificationEndTripDialog(confirmEndFromNotification, tripActive, onClose = { confirmEndFromNotification = false }) {

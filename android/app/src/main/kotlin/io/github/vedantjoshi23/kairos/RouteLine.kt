@@ -8,16 +8,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
+import io.github.vedantjoshi23.kairos.feature.location.api.ConsentApi
+import io.github.vedantjoshi23.kairos.feature.location.api.ConsentKind
+import io.github.vedantjoshi23.kairos.feature.location.api.DisclosureVersion
 import io.github.vedantjoshi23.kairos.feature.location.ui.DisclosureScreen
 import io.github.vedantjoshi23.kairos.feature.routing.api.MultiRoute
 import io.github.vedantjoshi23.kairos.feature.routing.api.RouteMode
 import io.github.vedantjoshi23.kairos.feature.routing.api.RoutingApi
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -85,6 +90,74 @@ fun rememberErrandPath(routing: RoutingApi, me: LatLng?, stops: List<PathStop>, 
 
 /** True when [route] starts at "You" for [stops] (the origin plus every stop). */
 fun startsAtYou(route: MultiRoute?, stops: List<PathStop>): Boolean = route != null && route.points.size == stops.size + 1
+
+/**
+ * The v1.1.0 disclosure in the UI (slice R1; FEAT-LOCATION-CONSENT v1.1.0 §3). [allowed] is
+ * null until read, then true once the consent in force was given on the v1.1.0 wording. A user
+ * on the earlier wording is shown the new one once a session, before the first route request.
+ * Alarms keep working on the earlier consent; "Not now" records nothing and keeps lines and
+ * orders straight. "Continue" writes a new ConsentRecord row (Law 12).
+ */
+class RouteConsent(private val consent: ConsentApi, private val gate: RouteDisclosureGate) {
+    var allowed by mutableStateOf<Boolean?>(null)
+        private set
+    var showing by mutableStateOf(false)
+        private set
+    private var asked = false
+
+    suspend fun load() {
+        gate.allowed = (consent.inForceVersion(ConsentKind.LOCATION_DISCLOSURE) ?: 0) >= DisclosureVersion.ROUTES
+        allowed = gate.allowed
+    }
+
+    /** A consent was just recorded on the current wording (either disclosure). */
+    fun granted() {
+        gate.allowed = true
+        allowed = true
+    }
+
+    fun askIfNeeded(wantsRoad: Boolean) {
+        if (wantsRoad && allowed == false && !asked) {
+            asked = true
+            showing = true
+        }
+    }
+
+    suspend fun accept() {
+        consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = true)
+        granted()
+        showing = false
+    }
+
+    fun decline() {
+        showing = false
+    }
+}
+
+@Composable
+fun rememberRouteConsent(consent: ConsentApi, gate: RouteDisclosureGate): RouteConsent {
+    val state = remember(consent, gate) { RouteConsent(consent, gate) }
+    LaunchedEffect(state) { state.load() }
+    return state
+}
+
+/** Shows the v1.1.0 disclosure when [wantsRoad] first needs it, unless the first disclosure is open. */
+@Composable
+fun RouteConsentPrompt(state: RouteConsent, wantsRoad: Boolean, otherDisclosureOpen: Boolean, onAccepted: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(wantsRoad, state.allowed, otherDisclosureOpen) { if (!otherDisclosureOpen) state.askIfNeeded(wantsRoad) }
+    if (state.showing && !otherDisclosureOpen) {
+        RouteDisclosureDialog(
+            onAccept = {
+                scope.launch {
+                    state.accept()
+                    onAccepted()
+                }
+            },
+            onDecline = state::decline,
+        )
+    }
+}
 
 /**
  * The v1.1.0 disclosure for a user whose consent was given on the earlier wording
