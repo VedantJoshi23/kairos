@@ -122,6 +122,23 @@ DIV-012 (/v1/crash, Play Integrity, the generated OpenAPI). Pending: the lead's
 deployment on 127.0.0.1:8787 and the Pages deploy from main. M2 and M3 may start
 after deployment; R1 adds /v1/route/multi to the same gateway.
 
+M0 was done on 2026-12-14 (EVD-080, KC-238). Photon returns one OSM key and value per
+result, and repeated `osm_tag` includes are OR'ed, so one boost query per mode works.
+Tier A is confirmed for every mode. Tier B is partly dead: `public_transport=*` never
+comes back, and railway=platform, railway=stop and railway=train_station_entrance come
+back in no tier. The proposed v1.2.0 tier table (KC-238 notes) waits for the owner proxy.
+The code follows Frozen v1.1.0 until then.
+
+M2 was built on 2026-12-14 (EVD-081): `ModeRanker` in `feature/places/domain` applies
+the v1.1.0 tier tables to every search answer, online and offline. Tiers are A, then B,
+then the rest, stable within a tier, at most 10 rows, never a filter, and at least
+min(3, n) non-boosted rows survive the cap. Walk boosts places within 2 km of the held
+fix, else of the viewport centre. `app/` maps the commute mode to `SearchBoost` (none
+before the first choice), and a boosted row shows the mode's icon labelled for TalkBack.
+The offline half (`places.db` osmKey and osmValue at index time) waits for the pack
+index, which is recorded under DIV-011. M3 can start: it adds the boost query's extras
+through `ModeRanker.rank(extras = …)`.
+
 **Build order:** E1 → M1a → E2 → M1b → E3 → E4 → E5 (DIV-001 closed
 before E5) → slice 3 (DIV-003 closed first) → M2 → M3 → R1 with M4 →
 S1 → N1 → N2 with M4. M0 runs in parallel and must finish before M2.

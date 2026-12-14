@@ -3,6 +3,7 @@ package io.github.vedantjoshi23.kairos.feature.places.domain
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.places.api.Place
 import io.github.vedantjoshi23.kairos.feature.places.api.PlacesApi
+import io.github.vedantjoshi23.kairos.feature.places.api.SearchBoost
 import io.github.vedantjoshi23.kairos.feature.places.api.SearchNotice
 import io.github.vedantjoshi23.kairos.feature.places.api.SearchOutcome
 import io.github.vedantjoshi23.kairos.feature.places.api.SearchSource
@@ -57,21 +58,25 @@ object Coarse {
 }
 
 /**
- * [PlacesApi] (FEAT-PLACE-SEARCH v1.0.1): online through the gateway with a coarsened bias;
- * when it is offline, throttled or failing, the device's results with a notice (§3, §7).
+ * [PlacesApi] (FEAT-PLACE-SEARCH v1.1.0): online through the gateway with a coarsened bias;
+ * when it is offline, throttled or failing, the device's results with a notice (§3, §7). Both
+ * are ranked for the commute mode by [ModeRanker] (ADR-0014).
  */
 class PlaceSearch(
     private val port: PlacesPort,
     private val offline: OfflinePlaces = OfflinePlaces.None,
     private val limit: Int = DEFAULT_LIMIT,
 ) : PlacesApi {
-    override suspend fun search(query: String, near: LatLng?): SearchOutcome {
+    override suspend fun search(query: String, near: LatLng?, boost: SearchBoost, walkFrom: LatLng?): SearchOutcome {
         val q = query.trim()
-        if (q.length < MIN_CHARS) return SearchOutcome(q, emptyList(), SearchSource.OFFLINE, null, null)
+        if (q.length < MIN_CHARS) return SearchOutcome(q, emptyList(), SearchSource.OFFLINE, null, null, boost)
+        // One ranker for both sources (DOM-PLACES Invariant 5). WALK's origin is the held fix, else
+        // the caller's point; the precise origin stays on the device, only the bias is sent.
+        val rank = { found: List<Place> -> ModeRanker.rank(found, boost, walkFrom ?: near) }
         return when (val answer = port.search(q, near?.let(Coarse::bias), limit)) {
-            is PlacesAnswer.Ok -> SearchOutcome(q, answer.value, SearchSource.ONLINE, answer.attribution, null)
-            PlacesAnswer.Offline -> SearchOutcome(q, offline.search(q), SearchSource.OFFLINE, null, SearchNotice.OFFLINE)
-            PlacesAnswer.Unavailable -> SearchOutcome(q, offline.search(q), SearchSource.OFFLINE, null, SearchNotice.UNAVAILABLE)
+            is PlacesAnswer.Ok -> SearchOutcome(q, rank(answer.value), SearchSource.ONLINE, answer.attribution, null, boost)
+            PlacesAnswer.Offline -> SearchOutcome(q, rank(offline.search(q)), SearchSource.OFFLINE, null, SearchNotice.OFFLINE, boost)
+            PlacesAnswer.Unavailable -> SearchOutcome(q, rank(offline.search(q)), SearchSource.OFFLINE, null, SearchNotice.UNAVAILABLE, boost)
         }
     }
 
@@ -86,13 +91,19 @@ class PlaceSearch(
         /**
          * Typeahead over [queries]: trimmed, de-duplicated, debounced; a newer query cancels the
          * search still running. Emits null while the query is shorter than [MIN_CHARS], so no
-         * request is sent for it.
+         * request is sent for it. [boost] and [walkFrom] are read when each search starts.
          */
         @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-        fun typeahead(queries: Flow<String>, near: () -> LatLng?, places: PlacesApi): Flow<SearchOutcome?> = queries
+        fun typeahead(
+            queries: Flow<String>,
+            near: () -> LatLng?,
+            places: PlacesApi,
+            boost: () -> SearchBoost = { SearchBoost.NONE },
+            walkFrom: () -> LatLng? = { null },
+        ): Flow<SearchOutcome?> = queries
             .map { it.trim() }
             .distinctUntilChanged()
             .debounce(DEBOUNCE_MS)
-            .mapLatest { q -> if (q.length < MIN_CHARS) null else places.search(q, near()) }
+            .mapLatest { q -> if (q.length < MIN_CHARS) null else places.search(q, near(), boost(), walkFrom()) }
     }
 }

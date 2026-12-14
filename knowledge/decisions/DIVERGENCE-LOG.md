@@ -73,7 +73,7 @@ rule 1).
 | ID | Spec § | Spec says | Code does | Found in | Status | Due | Resolved |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | DIV-010 | `FEAT-ERRAND-TRIP` §3 "Order and line", §7; `FEAT-ROUTE-PREVIEW` v1.2.0 §3; `ADR-0012` point 3 | The order on Rail is always the straight-line nearest neighbour (v0.2.0), and the only order label given is "Straight-line order (offline)". A mid-trip "Suggest order" is offered again (§7), with no rule for stops already done | Was: every mode labelled the order "Straight-line order (offline)", and the mid-trip handling of done stops was unstated. Now, per the owner-proxy ruling 2026-12-11: three order labels by cause (`StraightLineCause`: Rail "Straight-line order"; no network "(offline)"; gateway 429, 5xx, NoTrips or timeout "(road route unavailable)", wired for R1); done stops stay first, in place, dimmed with a check mark and read "Stop N, name, done"; only pending and arrived stops are ordered, from the fix, else the most recently done stop, else the first stop left. FEAT-ERRAND-TRIP v0.2.1 records it. See Notes | `m8/slice-1` (E5) | code-fixed | 2027-01-15 | 2026-12-11 |
-| DIV-011 | `FEAT-PLACE-SEARCH` §3 (offline results; place card) | Offline or throttled, results come from the pack index and the Codex; the place card offers 'Wake me', 'Mark as…' and 'Route' | Slice 3: online search through the gateway with the coarsened viewport bias; offline or throttled it falls back through `OfflinePlaces`, which finds nothing yet because the pack index (FEAT-OFFLINE-PACKS) and the Codex (FEAT-CODEX-PARKING) are not built, and shows a notice pointing to the long-press pin. The picked place opens the pin card with 'Wake me' and 'Preview route'; 'Mark as…' waits for the Codex. See Notes | `m8/slice-1` | open | 2027-03-31 |  |
+| DIV-011 | `FEAT-PLACE-SEARCH` §3 (offline results; place card; v1.1.0 offline boost), §6 | Offline or throttled, results come from the pack index and the Codex; the place card offers 'Wake me', 'Mark as…' and 'Route'; `places.db` stores osmKey and osmValue so offline search ranks by mode | Slice 3: online search through the gateway with the coarsened viewport bias; offline or throttled it falls back through `OfflinePlaces`, which finds nothing yet because the pack index (FEAT-OFFLINE-PACKS) and the Codex (FEAT-CODEX-PARKING) are not built, and shows a notice pointing to the long-press pin. The picked place opens the pin card with 'Wake me' and 'Preview route'; 'Mark as…' waits for the Codex. M2: the mode ranker runs on offline results too, but `places.db` and its osmKey and osmValue columns wait for the pack index. See Notes | `m8/slice-1` | open | 2027-03-31 |  |
 | DIV-012 | `FEAT-PROVIDER-GATEWAY` §3, §4; `STD-API` rules 5, 6 | `/v1/crash` (ACRA ingest), Play Integrity on gateway sessions (flagged), an OpenAPI spec generated from code with a CI diff | Slice 3 ships `/health`, `/metrics`, `/v1/search`, `/v1/reverse` and `/v1/route` with caps, coarsened caches, pacing and log tests. Not yet: `/v1/crash`, Play Integrity sessions (rate-limit-only, which the spec allows on quota exhaustion), and the generated OpenAPI with its CI diff; each endpoint's limit is documented in `backend/gateway` `ClientLimits` and the Notes. See Notes | `m8/slice-1` | open | 2027-03-31 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
@@ -97,6 +97,19 @@ Search needs a connection; long-press the map to drop a pin." The alarm, the
 long-press pin and the errand plan all still work offline (Law 9). Closes when
 FEAT-OFFLINE-PACKS and FEAT-CODEX-PARKING supply `OfflinePlaces` and the place
 card gains 'Mark as…'. The commute-mode ranker is M2, the online boost M3.
+
+M2 (2026-12-14, KC-238) adds the second half of this gap. FEAT-PLACE-SEARCH v1.1.0 §3
+"Offline" and §6 ask for `places.db` to store osmKey and osmValue per entry, mapped at
+index time from the pack's POI class and subclass, with the same ranker over offline
+results. With no pack index there is no `places.db` to extend, so M2 builds only the
+ranker (`ModeRanker` in `feature/places/domain`). `PlaceSearch` already passes
+`OfflinePlaces` results through it, so a future index that returns `Place` with osmKey and
+osmValue is ranked by mode with no further change, and the parity test checks this on
+one fixture. The index-time mapping (class railway with subclass station gives
+railway=station; bus/bus_stop gives highway=bus_stop; entrance/subway_entrance gives
+railway=subway_entrance; taxi is ambiguous) is recorded in EVD-080 for FEAT-OFFLINE-PACKS.
+This row also closes when `places.db` has the columns, with its migration, and offline
+search ranks by mode.
 
 #### DIV-012
 

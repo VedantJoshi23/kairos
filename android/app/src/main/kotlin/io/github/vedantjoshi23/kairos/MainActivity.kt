@@ -726,6 +726,8 @@ class MainActivity : ComponentActivity() {
             PlaceSearchSheet(
                 places = places,
                 bias = { viewportCentre ?: me?.position },
+                boost = commuteMode.searchBoost(),
+                walkFrom = { me?.position },
                 onPick = { place -> dropPin(place.position, place.name) },
                 onDismiss = { searchOpen = false },
                 sheetBars = { SheetBarsFollowTheme() },

@@ -23,7 +23,8 @@ enum class SearchNotice(val text: String) {
 /**
  * One search's answer. [attribution] is the provider's credit, shown with online results
  * (R11). [notice] says why online results are missing; offline results then come from the
- * device (Law 9).
+ * device (Law 9). [results] are ranked for [boost] (FEAT-PLACE-SEARCH v1.1.0), online and
+ * offline alike (DOM-PLACES Invariant 5).
  */
 data class SearchOutcome(
     val query: String,
@@ -31,6 +32,7 @@ data class SearchOutcome(
     val source: SearchSource,
     val attribution: String?,
     val notice: SearchNotice?,
+    val boost: SearchBoost = SearchBoost.NONE,
 )
 
 /**
@@ -39,8 +41,12 @@ data class SearchOutcome(
  * the module (Law 5).
  */
 interface PlacesApi {
-    /** Places matching [query] (at least 3 characters after trimming), biased towards [near]. */
-    suspend fun search(query: String, near: LatLng?): SearchOutcome
+    /**
+     * Places matching [query] (at least 3 characters after trimming), biased towards [near] and
+     * ranked for [boost] (ADR-0014). For WALK, [walkFrom] is the last fix already held, else
+     * null for [near]; it is used on the device only and never sent.
+     */
+    suspend fun search(query: String, near: LatLng?, boost: SearchBoost = SearchBoost.NONE, walkFrom: LatLng? = null): SearchOutcome
 
     /** The place at [at], or null if none is known or the gateway cannot be reached. */
     suspend fun reverse(at: LatLng): Place?

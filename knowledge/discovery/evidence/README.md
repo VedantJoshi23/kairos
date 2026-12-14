@@ -4378,6 +4378,89 @@ claims:
 
 ---
 
+## EVD-080
+
+```yaml
+id: EVD-080
+type: other
+source: M0 research, 2026-12-14. Live queries to the deployed gateway (POST https://whisperingorion.duckdns.org/v1/search, 11 queries, 1.5 s apart) and to Photon directly (photon.komoot.io/api, 17 queries, 2 s apart, identifying User-Agent), plus the OpenMapTiles poi layer files poi.yaml, mapping.yaml and class.sql on master, read with a fetch tool
+received: 2026-12-14
+summary: >
+  Checks KC-216 before M2 and M3. Queries: Ankleshwar, Andheri, Dadar, Kalupur,
+  Mumbai Central, "Ahmedabad bus stand", "bus stand", Geeta Mandir, BRTS,
+  "cycle", Alexanderplatz, Gare du Nord, Gare de Lyon and Velib, biased to
+  Ankleshwar, Mumbai, Ahmedabad, Berlin and Paris. (1) Photon returns exactly
+  one osm_key and osm_value per result, and the gateway passes them through as
+  osmKey and osmValue. (2) osm_tag accepts key:value, a key alone
+  (osm_tag=railway), a value alone (osm_tag=:station) and exclusion
+  (osm_tag=!railway); repeated include parameters are OR'ed (railway:station
+  plus highway:bus_stop for "Gare du Nord" returned both kinds and nothing
+  else). (3) Observed values: stations railway=station (main-line and metro,
+  e.g. Ankleshwar Junction, Kalupur, Andheri, Dadar, Gare du Nord) and
+  railway=halt (Ankleshwar Udyog Nagar); stop positions railway=stop, often
+  three to eight per station in Mumbai; railway=platform; railway=subway_entrance
+  and railway=train_station_entrance; building=train_station; buses
+  highway=bus_stop and amenity=bus_station (Gujarat "bus stand" names are mostly
+  amenity=bus_station); bikes amenity=bicycle_rental (Vélib, Velibleu),
+  amenity=bicycle_parking and shop=bicycle. Ahmedabad's BRTS "stations" came
+  back as highway=service ways only. (4) No result in any query carried a
+  public_transport key: osm_tag=public_transport (key only) returned 0 for
+  "Gare du Nord" and public_transport:station and public_transport:platform
+  returned 0 for Ankleshwar and Andheri, although these OSM objects carry
+  public_transport tags. Photon reports the railway, highway or amenity tag
+  instead. (5) OpenMapTiles poi layer: subclass is the raw OSM value and class
+  a grouping, and the OSM key is not exported. railway=station, halt and
+  tram_stop give class railway with subclass station, halt or tram_stop;
+  railway=subway_entrance and train_station_entrance give class entrance;
+  highway=bus_stop and amenity=bus_station give class bus with subclass
+  bus_stop or bus_station; bicycle_rental, bicycle_parking, parking and fuel are
+  their own class and subclass; shop=bicycle gives bicycle/bicycle;
+  amenity=taxi gives subclass taxi, but office=taxi gives the same subclass.
+  railway=platform, railway=stop, every public_transport value and
+  amenity=bicycle_repair_station are not in the poi layer at all.
+pipeline: other
+processed: true
+claims:
+  - id: KC-238
+    statement: >
+      KC-216 holds in part. Photon gives one OSM key and value per result, and
+      repeated osm_tag include filters OR together, so one tag-filtered boost
+      query per mode works (ADR-0014 point 1). Every tier-A entry of
+      FEAT-PLACE-SEARCH v1.1.0 is a value Photon returns and the OpenMapTiles
+      pack can express, so tier A is confirmed for Rail, Road and Cycle. Tier B
+      is partly dead: public_transport=station and public_transport=platform
+      never come back from Photon or the pack, so they boost nothing online or
+      offline. Rail places that do come back and sit in no tier are
+      railway=platform, railway=stop, railway=train_station_entrance and
+      building=train_station. amenity=bicycle_repair_station is online-only.
+      Offline, class and subclass map to the same key and value (railway/station
+      gives railway=station, bus/bus_stop gives highway=bus_stop,
+      entrance/subway_entrance gives railway=subway_entrance), except taxi,
+      whose key is ambiguous.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-080]
+    investigation: technical-architecture
+    notes: >
+      Proposed FEAT-PLACE-SEARCH v1.2.0 tier table, a formal revision for the
+      owner proxy (ADR-0001). The code follows the Frozen v1.1.0 table until it
+      is approved. Rail tier B becomes railway=subway_entrance,
+      railway=train_station_entrance, railway=platform and railway=stop, and
+      drops public_transport=station and public_transport=platform. Road tier B
+      becomes amenity=parking, amenity=fuel and amenity=taxi, and drops
+      public_transport=station. Tier A and Cycle are unchanged. The
+      railway=stop rows (Mumbai) are duplicates of the station, so they belong
+      in tier B, behind the station. Dropping the public_transport entries is
+      harmless either way, because nothing carries them; they are only dead
+      osm_tag filters in M3's boost query. Confidence is 85 because these are
+      28 queries in 5 cities, and the OpenMapTiles finding comes from a
+      model-extracted digest of the yaml (poi.sql and the stop aggregation SQL
+      were not read). The offline half (places.db osmKey and osmValue at index
+      time) waits for the pack index (DIV-011); the mapping above is its input.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

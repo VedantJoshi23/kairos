@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -59,13 +60,16 @@ import io.github.vedantjoshi23.kairos.feature.map.platform.CameraRequest
 import io.github.vedantjoshi23.kairos.feature.map.platform.Overlay
 import io.github.vedantjoshi23.kairos.feature.places.api.Place
 import io.github.vedantjoshi23.kairos.feature.places.api.PlacesApi
+import io.github.vedantjoshi23.kairos.feature.places.api.SearchBoost
 import io.github.vedantjoshi23.kairos.feature.places.api.SearchOutcome
+import io.github.vedantjoshi23.kairos.feature.places.domain.ModeRanker
 import io.github.vedantjoshi23.kairos.feature.places.domain.PlaceSearch
 import io.github.vedantjoshi23.kairos.feature.routing.api.MultiRoute
 import io.github.vedantjoshi23.kairos.feature.routing.api.PreviewUnavailable
 import io.github.vedantjoshi23.kairos.feature.routing.api.RouteMode
 import io.github.vedantjoshi23.kairos.feature.routing.api.RoutePreview
 import io.github.vedantjoshi23.kairos.feature.routing.api.RoutingApi
+import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -158,6 +162,8 @@ fun SearchButton(onClick: () -> Unit) {
 fun PlaceSearchSheet(
     places: PlacesApi,
     bias: () -> LatLng?,
+    boost: SearchBoost,
+    walkFrom: () -> LatLng?,
     onPick: (Place) -> Unit,
     onDismiss: () -> Unit,
     sheetBars: @Composable () -> Unit,
@@ -165,8 +171,10 @@ fun PlaceSearchSheet(
     var query by rememberSaveable { mutableStateOf("") }
     var outcome by remember { mutableStateOf<SearchOutcome?>(null) }
     val currentBias = rememberUpdatedState(bias)
-    LaunchedEffect(places) {
-        PlaceSearch.typeahead(snapshotFlow { query }, { currentBias.value() }, places).collect { outcome = it }
+    val currentWalkFrom = rememberUpdatedState(walkFrom)
+    // ADR-0014: the commute mode re-ranks results; a new mode starts a fresh typeahead.
+    LaunchedEffect(places, boost) {
+        PlaceSearch.typeahead(snapshotFlow { query }, { currentBias.value() }, places, { boost }, { currentWalkFrom.value() }).collect { outcome = it }
     }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -191,13 +199,13 @@ fun PlaceSearchSheet(
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             )
-            SearchBody(query.trim(), outcome, onPick)
+            SearchBody(query.trim(), outcome, walkFrom() ?: bias(), onPick)
         }
     }
 }
 
 @Composable
-private fun SearchBody(query: String, outcome: SearchOutcome?, onPick: (Place) -> Unit) {
+private fun SearchBody(query: String, outcome: SearchOutcome?, walkFrom: LatLng?, onPick: (Place) -> Unit) {
     val current = outcome?.takeIf { it.query == query }
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     when {
@@ -213,15 +221,19 @@ private fun SearchBody(query: String, outcome: SearchOutcome?, onPick: (Place) -
                 Text("No places found.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                items(current.results) { place -> PlaceRow(place) { onPick(place) } }
+                items(current.results) { place -> PlaceRow(place, ModeRanker.label(place, current.boost, walkFrom), current.boost) { onPick(place) } }
             }
             current.attribution?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = quiet) }
         }
     }
 }
 
+/**
+ * One result. A row the commute mode boosts carries the mode's icon, labelled for TalkBack with
+ * what the place is, e.g. "Railway station" (FEAT-PLACE-SEARCH v1.1.0 §3).
+ */
 @Composable
-private fun PlaceRow(place: Place, onClick: () -> Unit) {
+private fun PlaceRow(place: Place, boostLabel: String?, boost: SearchBoost, onClick: () -> Unit) {
     val detail = place.detail
     ListItem(
         headlineContent = { Text(place.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -231,8 +243,30 @@ private fun PlaceRow(place: Place, onClick: () -> Unit) {
             null
         },
         leadingContent = { Icon(KairosIcons.Map, null) },
+        trailingContent = boostLabel?.let { label ->
+            { Icon(boostIcon(boost), contentDescription = label, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary) }
+        },
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Show on the map", onClick = onClick),
     )
+}
+
+/**
+ * The commute mode as BC6's search boost (FEAT-COMMUTE-MODE §2: the mapping lives in app/).
+ * Before a mode is chosen, search is not boosted.
+ */
+fun TravelMode?.searchBoost(): SearchBoost = when (this) {
+    TravelMode.RAIL -> SearchBoost.RAIL
+    TravelMode.ROAD -> SearchBoost.ROAD
+    TravelMode.CYCLE -> SearchBoost.CYCLE
+    TravelMode.WALK -> SearchBoost.WALK
+    null -> SearchBoost.NONE
+}
+
+private fun boostIcon(boost: SearchBoost): ImageVector = when (boost) {
+    SearchBoost.RAIL -> KairosIcons.Train
+    SearchBoost.ROAD -> KairosIcons.DirectionsCar
+    SearchBoost.CYCLE -> KairosIcons.DirectionsBike
+    SearchBoost.WALK, SearchBoost.NONE -> KairosIcons.DirectionsWalk
 }
 
 /**
