@@ -33,7 +33,7 @@ class PlaceSearchTest {
         override suspend fun reverse(at: LatLng): PlacesAnswer<Place?> = reverseAnswer
     }
 
-    @Test fun onlineResultsCarryAttributionAndTheBiasIsCoarsened() = runBlocking {
+    @Test fun onlineResultsCarryAttributionAndTheBiasIsCoarsened() = runBlocking<Unit> {
         val port = FakePort(PlacesAnswer.Ok(listOf(cafe), "Search by Photon"))
         val out = PlaceSearch(port).search("  cafe ", LatLng(28.613912, 77.209023))
         assertEquals(SearchOutcome("cafe", listOf(cafe), SearchSource.ONLINE, "Search by Photon", null), out)
@@ -41,13 +41,13 @@ class PlaceSearchTest {
         assertEquals("cafe" to LatLng(28.61, 77.21), port.queries.single())
     }
 
-    @Test fun noBiasWithoutAPosition() = runBlocking {
+    @Test fun noBiasWithoutAPosition() = runBlocking<Unit> {
         val port = FakePort(PlacesAnswer.Ok(emptyList(), null))
         PlaceSearch(port).search("cafe", null)
         assertNull(port.queries.single().second)
     }
 
-    @Test fun shortQueriesSendNothing() = runBlocking {
+    @Test fun shortQueriesSendNothing() = runBlocking<Unit> {
         val port = FakePort(PlacesAnswer.Ok(listOf(cafe), null))
         val out = PlaceSearch(port).search(" ca ", null)
         assertTrue(out.results.isEmpty())
@@ -55,7 +55,7 @@ class PlaceSearchTest {
         assertTrue(port.queries.isEmpty())
     }
 
-    @Test fun offlineAndThrottledFallBackToTheDevice() = runBlocking {
+    @Test fun offlineAndThrottledFallBackToTheDevice() = runBlocking<Unit> {
         // Law 9; FEAT-PLACE-SEARCH §3, §7: a 429 or no network degrades to offline results.
         val device = OfflinePlaces { q -> if (q == "cafe") listOf(pinned) else emptyList() }
         val offline = PlaceSearch(FakePort(PlacesAnswer.Offline), device).search("cafe", null)
@@ -66,7 +66,7 @@ class PlaceSearchTest {
         assertTrue(PlaceSearch(FakePort(PlacesAnswer.Offline)).search("cafe", null).results.isEmpty())
     }
 
-    @Test fun reverseIsThePlaceOrNull() = runBlocking {
+    @Test fun reverseIsThePlaceOrNull() = runBlocking<Unit> {
         val port = FakePort(PlacesAnswer.Offline, PlacesAnswer.Ok(cafe, "Photon"))
         assertEquals(cafe, PlaceSearch(port).reverse(LatLng(1.0, 2.0)))
         port.reverseAnswer = PlacesAnswer.Unavailable

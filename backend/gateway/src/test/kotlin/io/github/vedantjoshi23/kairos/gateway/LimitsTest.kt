@@ -9,7 +9,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LimitsTest {
-    @Test fun theGateSpacesRequestsAtTheProviderPace() = runBlocking {
+    @Test fun theGateSpacesRequestsAtTheProviderPace() = runBlocking<Unit> {
         // DOM-GATEWAY Invariant 1: at most one request per second across every client.
         val clock = FakeClock()
         val waits = mutableListOf<Long>()
@@ -21,7 +21,7 @@ class LimitsTest {
         assertTrue(gate.acquire())
     }
 
-    @Test fun theGateRefusesEverythingWhileCoolingOff() = runBlocking {
+    @Test fun theGateRefusesEverythingWhileCoolingOff() = runBlocking<Unit> {
         val clock = FakeClock()
         val gate = ProviderGate("photon", 0, 1_000, clock) {}
         gate.coolOff(60_000)

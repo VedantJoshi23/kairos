@@ -2,7 +2,10 @@ package io.github.vedantjoshi23.kairos
 
 import android.os.Build
 import android.view.WindowManager
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
@@ -57,3 +60,31 @@ internal fun SheetBarsFollowTheme() {
 }
 
 private fun isSystemInDarkThemeFor(background: Color): Boolean = background.luminance() < 0.5f
+
+/** The map credits (R11), from the attribution pill. */
+@Composable
+internal fun MapCreditsDialog(onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Map credits") },
+        text = { Text("Map data © OpenStreetMap contributors, ODbL.\nTiles by OpenFreeMap. Schema by OpenMapTiles.") },
+        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+    )
+}
+
+/** Android stopped showing the permission prompt (FEAT-LOCATION-CONSENT §7): the way to its settings. */
+@Composable
+internal fun LocationPermissionOffDialog(onClose: () -> Unit, onOpenSettings: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Location permission is off") },
+        text = { Text("Turn it on for Kairos in Android settings to use alarms and locate me.") },
+        confirmButton = {
+            TextButton(onClick = {
+                onClose()
+                onOpenSettings()
+            }) { Text("Open settings") }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text("Not now") } },
+    )
+}

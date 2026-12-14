@@ -55,12 +55,19 @@ import io.github.vedantjoshi23.kairos.core.designsystem.ChromeSurface
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
 import io.github.vedantjoshi23.kairos.core.designsystem.tabular
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
+import io.github.vedantjoshi23.kairos.feature.map.platform.CameraRequest
+import io.github.vedantjoshi23.kairos.feature.map.platform.Overlay
 import io.github.vedantjoshi23.kairos.feature.places.api.Place
 import io.github.vedantjoshi23.kairos.feature.places.api.PlacesApi
 import io.github.vedantjoshi23.kairos.feature.places.api.SearchOutcome
 import io.github.vedantjoshi23.kairos.feature.places.domain.PlaceSearch
+import io.github.vedantjoshi23.kairos.feature.routing.api.MultiRoute
 import io.github.vedantjoshi23.kairos.feature.routing.api.PreviewUnavailable
+import io.github.vedantjoshi23.kairos.feature.routing.api.RouteMode
 import io.github.vedantjoshi23.kairos.feature.routing.api.RoutePreview
+import io.github.vedantjoshi23.kairos.feature.routing.api.RoutingApi
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /*
@@ -102,6 +109,35 @@ object RouteText {
             else -> emptyList()
         }
     }
+}
+
+/**
+ * Runs one preview (FEAT-ROUTE-PREVIEW §3) and reports it, unless the pin moved meanwhile. A
+ * drawn line fits the camera to its two ends.
+ */
+class RouteRunner(
+    private val scope: CoroutineScope,
+    private val routing: RoutingApi,
+    private val isCurrent: (LatLng) -> Boolean,
+    private val onState: (RouteState) -> Unit,
+    private val onFit: (CameraRequest) -> Unit,
+) {
+    fun run(from: LatLng, to: LatLng, mode: RouteMode) {
+        onState(RouteState.Loading)
+        scope.launch {
+            val shown = RouteState.Shown(routing.preview(from, to, mode))
+            if (isCurrent(to)) {
+                onState(shown)
+                if (RouteText.line(shown).isNotEmpty()) onFit(CameraRequest.Fit(listOf(from.lat to from.lon, to.lat to to.lon)))
+            }
+        }
+    }
+}
+
+/** The line on the map: the previewed route when there is one, else the errand path (both PATH overlays, in order). */
+fun lineOverlays(routeLine: List<LatLng>, errandRoute: MultiRoute?): List<Overlay> = when {
+    routeLine.isNotEmpty() -> routeLine.mapIndexed { i, p -> Overlay("route-$i", Overlay.Kind.PATH, p.lat, p.lon, "") }
+    else -> pathOverlays(errandRoute)
 }
 
 /** The search button in the map's top row (48 dp, labelled for TalkBack). */

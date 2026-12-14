@@ -1,12 +1,9 @@
 package io.github.vedantjoshi23.kairos
 
 import android.Manifest
-import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.AudioManager
-import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
@@ -26,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -35,8 +31,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,7 +48,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
@@ -457,22 +450,20 @@ class MainActivity : ComponentActivity() {
 
         BackHandler(enabled = destination != null && !tripActive) { destination = null }
 
-        // A user action only, never polled (FEAT-ROUTE-PREVIEW §3). The "from" point is the held fix,
-        // or one fix taken after the disclosure (Law 3). Rail draws a straight line with no request.
+        // A pin from a long-press or a search result. The pin card opens in the bottom slot: keep the pin above it.
+        fun dropPin(at: LatLng, label: String) {
+            searchOpen = false
+            destination = at
+            destinationLabel = label
+            camera = CameraRequest.Reveal(at.lat, at.lon)
+            if (!welcomeSeen) scope.launch { settings.setWelcomeSeen() }
+        }
+
+        // FEAT-ROUTE-PREVIEW §3: on a tap only, from the held fix or one fix taken after the disclosure (Law 3).
+        val route = RouteRunner(scope, routing, isCurrent = { destination == it }, onState = { routeState = it }, onFit = { camera = it })
         fun previewRoute(to: LatLng) {
             val mode = (commuteMode ?: TravelMode.WALK).routeMode()
-            fun from(start: LatLng) {
-                routeState = RouteState.Loading
-                scope.launch {
-                    val preview = routing.preview(start, to, mode)
-                    if (destination == to) {
-                        routeState = RouteState.Shown(preview)
-                        if (RouteText.line(routeState).isNotEmpty()) camera = CameraRequest.Fit(listOf(start.lat to start.lon, to.lat to to.lon))
-                    }
-                }
-            }
-            val held = me?.position
-            if (held != null) from(held) else withLocation { locateOnce { from(it.position) } }
+            me?.position?.let { route.run(it, to, mode) } ?: withLocation { locateOnce { route.run(it.position, to, mode) } }
         }
 
         val tripDestination = trip?.let { LatLng(it.lat, it.lon) }
@@ -484,7 +475,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 if (!tripActive) addAll(planOverlays(errand.plan))
                 (tripDestination.takeIf { tripActive } ?: destination)?.let {
-                    add(Overlay("destination", Overlay.Kind.DESTINATION, it.lat, it.lon, trip?.label?.takeIf { tripActive } ?: PIN_LABEL))
+                    add(Overlay("destination", Overlay.Kind.DESTINATION, it.lat, it.lon, trip?.label?.takeIf { tripActive } ?: destinationLabel))
                 }
             }
         }
@@ -525,21 +516,13 @@ class MainActivity : ComponentActivity() {
                         mapError = e
                     },
                     styleJson = style,
-                    overlays = when {
-                        routeLine.isNotEmpty() -> routeLine.mapIndexed { i, p -> Overlay("route-$i", Overlay.Kind.PATH, p.lat, p.lon, "") } + overlays
-                        errandPath != null -> pathOverlays(errandRoute) + overlays
-                        else -> overlays
-                    },
+                    overlays = lineOverlays(routeLine, errandRoute.takeIf { errandPath != null }) + overlays,
                     camera = camera,
                     onCameraRequest = { camera = it },
                     onLongPress = { lat, lon ->
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (!tripActive) {
-                            destination = LatLng(lat, lon)
-                            destinationLabel = PIN_LABEL
-                            // The pin card opens in the bottom slot: keep the pin above it.
-                            camera = CameraRequest.Reveal(lat, lon)
-                            if (!welcomeSeen) scope.launch { settings.setWelcomeSeen() }
+                            dropPin(LatLng(lat, lon), PIN_LABEL)
                         } else {
                             // FEAT-ERRAND-TRIP §3: during a trip a long-press asks "Add stop here?".
                             errand.addHere = LatLng(lat, lon)
@@ -743,13 +726,7 @@ class MainActivity : ComponentActivity() {
             PlaceSearchSheet(
                 places = places,
                 bias = { viewportCentre ?: me?.position },
-                onPick = { place ->
-                    searchOpen = false
-                    destination = place.position
-                    destinationLabel = place.name
-                    camera = CameraRequest.Reveal(place.position.lat, place.position.lon)
-                    if (!welcomeSeen) scope.launch { settings.setWelcomeSeen() }
-                },
+                onPick = { place -> dropPin(place.position, place.name) },
                 onDismiss = { searchOpen = false },
                 sheetBars = { SheetBarsFollowTheme() },
             )
@@ -790,49 +767,17 @@ class MainActivity : ComponentActivity() {
             simulator.stop()
         }
 
-        if (showCredits) {
-            AlertDialog(
-                onDismissRequest = { showCredits = false },
-                title = { Text("Map credits") },
-                text = { Text("Map data © OpenStreetMap contributors, ODbL.\nTiles by OpenFreeMap. Schema by OpenMapTiles.") },
-                confirmButton = { TextButton(onClick = { showCredits = false }) { Text("Close") } },
-            )
-        }
-
+        if (showCredits) MapCreditsDialog { showCredits = false }
         if (permanentlyDenied) {
-            AlertDialog(
-                onDismissRequest = { permanentlyDenied = false },
-                title = { Text("Location permission is off") },
-                text = { Text("Turn it on for Kairos in Android settings to use alarms and locate me.") },
-                confirmButton = {
-                    TextButton(onClick = {
-                        permanentlyDenied = false
-                        ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(android.net.Uri.parse("package:" + ctx.packageName)))
-                    }) { Text("Open settings") }
-                },
-                dismissButton = { TextButton(onClick = { permanentlyDenied = false }) { Text("Not now") } },
-            )
+            LocationPermissionOffDialog(onClose = { permanentlyDenied = false }) {
+                ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(android.net.Uri.parse("package:" + ctx.packageName)))
+            }
         }
     }
 
-    /** R26 inputs, read fresh on every start. A running simulation stands in for a fix source. */
-    private fun preflightInput(ctx: Context, smallestRadiusM: Double, disclosed: Boolean): PreflightInput {
-        val a = access.current()
-        val audio = ctx.getSystemService(AudioManager::class.java)
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        return PreflightInput(
-            disclosureRecorded = disclosed,
-            locationPermissionGranted = a.permissionGranted,
-            systemLocationOn = a.systemLocationOn,
-            fixSourceAvailable = a.fixSourceAvailable,
-            preciseGranted = a.precise,
-            reportedAccuracyM = null,
-            notificationsGranted = NotificationManagerCompat.from(ctx).areNotificationsEnabled(),
-            alarmVolumeAboveZero = audio.getStreamVolume(AudioManager.STREAM_ALARM) > 0,
-            fullScreenIntentAvailable = if (Build.VERSION.SDK_INT >= 34) nm.canUseFullScreenIntent() else true,
-            smallestRadiusM = smallestRadiusM,
-        )
-    }
+    /** R26 inputs, read fresh on every start (AppActions.kt). */
+    private fun preflightInput(ctx: Context, smallestRadiusM: Double, disclosed: Boolean): PreflightInput =
+        preflightInputOf(ctx, access.current(), smallestRadiusM, disclosed)
 
     /** The commute mode once loaded; [mode] null means never chosen. */
     private data class RememberedMode(val mode: TravelMode?)

@@ -24,7 +24,7 @@ class GatewayRoutingTest {
         }
     }
 
-    @Test fun eachModeAsksItsProfile() = runBlocking {
+    @Test fun eachModeAsksItsProfile() = runBlocking<Unit> {
         val port = RecordingPort(ok)
         val routing = GatewayRouting(port)
         for (mode in listOf(RouteMode.WALK, RouteMode.CYCLE, RouteMode.DRIVE)) {
@@ -37,7 +37,7 @@ class GatewayRoutingTest {
         assertEquals("By road (car estimate)", GatewayRouting.roadLabel(RouteMode.DRIVE))
     }
 
-    @Test fun railSendsNoRequestAndDrawsAStraightLine() = runBlocking {
+    @Test fun railSendsNoRequestAndDrawsAStraightLine() = runBlocking<Unit> {
         // FEAT-ROUTE-PREVIEW v1.2.0 §3 (ADR-0014): no request on Rail.
         val port = RecordingPort(ok)
         val straight = assertIs<RoutePreview.Straight>(GatewayRouting(port).preview(from, to, RouteMode.RAIL))
@@ -46,7 +46,7 @@ class GatewayRoutingTest {
         assertEquals(listOf(from, to), straight.points)
     }
 
-    @Test fun failuresAreUnavailableByCause() = runBlocking {
+    @Test fun failuresAreUnavailableByCause() = runBlocking<Unit> {
         val cases = mapOf(
             RouteAnswer.Offline to PreviewUnavailable.OFFLINE,
             RouteAnswer.Busy to PreviewUnavailable.BUSY,
@@ -60,7 +60,7 @@ class GatewayRoutingTest {
         }
     }
 
-    @Test fun orderAndLineStayOnTheDeviceUntilR1() = runBlocking {
+    @Test fun orderAndLineStayOnTheDeviceUntilR1() = runBlocking<Unit> {
         val port = RecordingPort(ok)
         val routing = GatewayRouting(port)
         routing.suggestOrder(from, listOf(to, from), RouteMode.WALK)
@@ -68,7 +68,7 @@ class GatewayRoutingTest {
         assertTrue(port.profiles.isEmpty())
     }
 
-    @Test fun offlineRoutingHasNoRoadPreview() = runBlocking {
+    @Test fun offlineRoutingHasNoRoadPreview() = runBlocking<Unit> {
         assertEquals(RoutePreview.Unavailable(PreviewUnavailable.OFFLINE), OfflineRouting().preview(from, to, RouteMode.DRIVE))
         assertIs<RoutePreview.Straight>(OfflineRouting().preview(from, to, RouteMode.RAIL))
     }

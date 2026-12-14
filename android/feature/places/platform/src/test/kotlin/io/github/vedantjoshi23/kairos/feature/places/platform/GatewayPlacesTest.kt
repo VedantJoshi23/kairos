@@ -16,7 +16,7 @@ class GatewayPlacesTest {
         {"detail":"no name"}],"attribution":"Search by Photon","attributionUrl":"https://www.openstreetmap.org/copyright"}"""
     private val station = Place("New Delhi", "Delhi, India", LatLng(28.6328, 77.2195), "railway", "station")
 
-    @Test fun searchPostsTheQueryAndBiasOnly() = runBlocking {
+    @Test fun searchPostsTheQueryAndBiasOnly() = runBlocking<Unit> {
         var sent: Pair<String, String>? = null
         val places = GatewayPlaces({ path, json ->
             sent = path to json
@@ -31,14 +31,14 @@ class GatewayPlacesTest {
         assertEquals(setOf("q", "limit", "lang"), Json.parseToJsonElement(sent!!.second).jsonObject.keys)
     }
 
-    @Test fun reverseReadsOnePlaceOrNone() = runBlocking {
+    @Test fun reverseReadsOnePlaceOrNone() = runBlocking<Unit> {
         val one = GatewayPlaces({ _, _ -> GatewayResponse.Ok("""{"place":{"name":"Janpath","lat":28.6,"lon":77.2},"attribution":"Nominatim"}""") })
         assertEquals(PlacesAnswer.Ok(Place("Janpath", null, LatLng(28.6, 77.2)), "Nominatim"), one.reverse(LatLng(28.6, 77.2)))
         val none = GatewayPlaces({ _, _ -> GatewayResponse.Ok("""{"place":null,"attribution":"Photon"}""") })
         assertEquals(PlacesAnswer.Ok(null, "Photon"), none.reverse(LatLng(28.6, 77.2)))
     }
 
-    @Test fun failuresMapToOfflineOrUnavailable() = runBlocking {
+    @Test fun failuresMapToOfflineOrUnavailable() = runBlocking<Unit> {
         fun places(r: GatewayResponse) = GatewayPlaces(GatewayTransport { _, _ -> r })
         assertEquals(PlacesAnswer.Offline, places(GatewayResponse.Unreachable(timedOut = false)).search("cafe", null, 8))
         assertEquals(PlacesAnswer.Unavailable, places(GatewayResponse.Unreachable(timedOut = true)).search("cafe", null, 8))

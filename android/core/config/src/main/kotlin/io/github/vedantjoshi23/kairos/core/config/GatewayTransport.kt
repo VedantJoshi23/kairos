@@ -47,9 +47,9 @@ class HttpsGatewayTransport(
         return runInterruptible {
             try {
                 exchange(target.openConnection() as HttpURLConnection, json)
-            } catch (e: SocketTimeoutException) {
+            } catch (ignored: SocketTimeoutException) {
                 GatewayResponse.Unreachable(timedOut = true)
-            } catch (e: IOException) {
+            } catch (ignored: IOException) {
                 GatewayResponse.Unreachable(timedOut = false)
             }
         }

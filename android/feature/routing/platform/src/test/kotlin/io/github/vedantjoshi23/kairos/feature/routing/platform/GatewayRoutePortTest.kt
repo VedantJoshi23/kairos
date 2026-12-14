@@ -17,7 +17,7 @@ class GatewayRoutePortTest {
     private val answer = """{"profile":"foot","distanceM":2400.5,"durationS":610.0,"geometry":[[28.6139,77.209],[28.6328,77.2195]],
         "attribution":"Route by OSRM","attributionUrl":"https://www.openstreetmap.org/copyright","fixTheMapUrl":"https://www.openstreetmap.org/fixthemap"}"""
 
-    @Test fun postsOnlyThePointsAndTheProfile() = runBlocking {
+    @Test fun postsOnlyThePointsAndTheProfile() = runBlocking<Unit> {
         var sent: Pair<String, String>? = null
         val port = GatewayRoutePort { path, json ->
             sent = path to json
@@ -34,7 +34,7 @@ class GatewayRoutePortTest {
         assertEquals(setOf("lat", "lon"), body.getValue("from").jsonObject.keys)
     }
 
-    @Test fun responsesMapToAnswers() = runBlocking {
+    @Test fun responsesMapToAnswers() = runBlocking<Unit> {
         fun port(r: GatewayResponse) = GatewayRoutePort(GatewayTransport { _, _ -> r })
         assertEquals(RouteAnswer.Busy, port(GatewayResponse.Throttled(5)).route(from, to, "car"))
         assertEquals(RouteAnswer.NoRoute, port(GatewayResponse.Refused(422)).route(from, to, "car"))

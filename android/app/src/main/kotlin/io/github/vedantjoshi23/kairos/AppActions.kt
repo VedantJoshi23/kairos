@@ -1,12 +1,17 @@
 package io.github.vedantjoshi23.kairos
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Build
 import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.location.api.DevMovementSimulator
+import io.github.vedantjoshi23.kairos.feature.location.api.LocationAccess
+import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightInput
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightItem
 import io.github.vedantjoshi23.kairos.feature.trip.domain.StopState
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
@@ -51,4 +56,22 @@ internal fun openPreflightFix(item: PreflightItem, ctx: Context, requestLocation
         PreflightItem.ALARM_TONE -> Unit // nothing to open: the bundled tone rings instead (R28)
         else -> requestLocation()
     }
+}
+
+/** R26 inputs, read fresh on every start. A running simulation stands in for a fix source. */
+internal fun preflightInputOf(ctx: Context, access: LocationAccess, smallestRadiusM: Double, disclosed: Boolean): PreflightInput {
+    val audio = ctx.getSystemService(AudioManager::class.java)
+    val nm = ctx.getSystemService(NotificationManager::class.java)
+    return PreflightInput(
+        disclosureRecorded = disclosed,
+        locationPermissionGranted = access.permissionGranted,
+        systemLocationOn = access.systemLocationOn,
+        fixSourceAvailable = access.fixSourceAvailable,
+        preciseGranted = access.precise,
+        reportedAccuracyM = null,
+        notificationsGranted = NotificationManagerCompat.from(ctx).areNotificationsEnabled(),
+        alarmVolumeAboveZero = audio.getStreamVolume(AudioManager.STREAM_ALARM) > 0,
+        fullScreenIntentAvailable = if (Build.VERSION.SDK_INT >= 34) nm.canUseFullScreenIntent() else true,
+        smallestRadiusM = smallestRadiusM,
+    )
 }
