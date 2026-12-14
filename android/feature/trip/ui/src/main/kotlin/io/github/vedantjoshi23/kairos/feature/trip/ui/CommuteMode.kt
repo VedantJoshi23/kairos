@@ -17,6 +17,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -88,20 +89,43 @@ fun TravelModeButton(mode: TravelMode?, onSelect: (TravelMode) -> Unit, modifier
                 Text(mode?.let { ModeHints.label(it) } ?: "Mode", fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            TravelMode.entries.forEach { m ->
-                val chosen = m == mode
-                DropdownMenuItem(
-                    text = { Text(ModeHints.label(m)) },
-                    onClick = {
-                        open = false
-                        onSelect(m)
-                    },
-                    leadingIcon = { Icon(modeIcon(m), null) },
-                    trailingIcon = if (chosen) ChosenMark else null,
-                    modifier = Modifier.heightIn(min = 48.dp).semantics { selected = chosen },
-                )
-            }
+        ModeMenu(open, mode, onDismiss = { open = false }, onSelect = onSelect)
+    }
+}
+
+/**
+ * The mode as the icon button inside the search field (FEAT-COMMUTE-MODE §3, "once search
+ * ships"): 48 dp, the mode's icon alone, the same TalkBack words and the same anchored menu as
+ * [TravelModeButton]. Changing it re-ranks the open results in place (§7).
+ */
+@Composable
+fun TravelModeIconButton(mode: TravelMode?, onSelect: (TravelMode) -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    val description = ModeHints.buttonDescription(mode)
+    Box(modifier) {
+        IconButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = description }) {
+            Icon(modeIcon(mode), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        ModeMenu(open, mode, onDismiss = { open = false }, onSelect = onSelect)
+    }
+}
+
+/** The anchored menu of the four modes; one tap selects (FEAT-COMMUTE-MODE §3). */
+@Composable
+private fun ModeMenu(open: Boolean, mode: TravelMode?, onDismiss: () -> Unit, onSelect: (TravelMode) -> Unit) {
+    DropdownMenu(expanded = open, onDismissRequest = onDismiss) {
+        TravelMode.entries.forEach { m ->
+            val chosen = m == mode
+            DropdownMenuItem(
+                text = { Text(ModeHints.label(m)) },
+                onClick = {
+                    onDismiss()
+                    onSelect(m)
+                },
+                leadingIcon = { Icon(modeIcon(m), null) },
+                trailingIcon = if (chosen) ChosenMark else null,
+                modifier = Modifier.heightIn(min = 48.dp).semantics { selected = chosen },
+            )
         }
     }
 }

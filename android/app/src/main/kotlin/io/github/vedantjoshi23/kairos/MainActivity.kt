@@ -529,11 +529,11 @@ class MainActivity : ComponentActivity() {
         SearchOverlayHost(
             open = searchOpen && !tripActive,
             search = {
-                PlaceSearchPanel(
+                ModeSearchPanel(
                     places = places,
-                    placeholder = SearchCopy.placeholder(commuteMode),
+                    mode = commuteMode,
+                    onModeChange = chooseMode,
                     bias = { viewportCentre ?: me?.position },
-                    boost = commuteMode.searchBoost(),
                     walkFrom = { me?.position },
                     onPick = { place -> dropPin(place.position, place.name) },
                     onClose = { searchOpen = false },

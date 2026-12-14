@@ -59,8 +59,11 @@ import io.github.vedantjoshi23.kairos.feature.places.api.Place
 import io.github.vedantjoshi23.kairos.feature.places.api.PlacesApi
 import io.github.vedantjoshi23.kairos.feature.places.api.SearchBoost
 import io.github.vedantjoshi23.kairos.feature.places.api.SearchOutcome
+import io.github.vedantjoshi23.kairos.feature.places.api.SearchSource
 import io.github.vedantjoshi23.kairos.feature.places.domain.ModeRanker
 import io.github.vedantjoshi23.kairos.feature.places.domain.PlaceSearch
+import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
+import io.github.vedantjoshi23.kairos.feature.trip.ui.TravelModeIconButton
 
 /** The field and the results never grow past this, so in landscape search stays a column at the start edge. */
 private val SEARCH_PANEL_MAX = 560.dp
@@ -88,6 +91,8 @@ fun themeBarsLight(): Boolean = MaterialTheme.colorScheme.surface.luminance() >=
  * Typeahead debounced to 300 ms and 3 characters, the bias from [bias] (the viewport centre, else
  * the last held fix) coarsened inside BC6, results with the provider's attribution (R11), and the
  * offline notice when the gateway can't be reached. Back, the arrow or system back, closes it.
+ * [modeButton] is the commute mode inside the field; the gateway's boost query for the mode
+ * joins the results (M3; ADR-0014).
  */
 @Composable
 fun PlaceSearchPanel(
@@ -98,15 +103,10 @@ fun PlaceSearchPanel(
     walkFrom: () -> LatLng?,
     onPick: (Place) -> Unit,
     onClose: () -> Unit,
+    modeButton: @Composable () -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var outcome by remember { mutableStateOf<SearchOutcome?>(null) }
-    val currentBias = rememberUpdatedState(bias)
-    val currentWalkFrom = rememberUpdatedState(walkFrom)
-    // ADR-0014: the commute mode re-ranks results; a new mode starts a fresh typeahead.
-    LaunchedEffect(places, boost) {
-        PlaceSearch.typeahead(snapshotFlow { query }, { currentBias.value() }, places, { boost }, { currentWalkFrom.value() }).collect { outcome = it }
-    }
+    val outcome = rankedOutcome(places, { query }, bias, boost, walkFrom)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -127,10 +127,14 @@ fun PlaceSearchPanel(
                     leadingIcon = {
                         IconButton(onClick = onClose, modifier = Modifier.semantics { contentDescription = "Close search" }) { Icon(KairosIcons.ArrowBack, null) }
                     },
-                    trailingIcon = if (query.isNotEmpty()) {
-                        { IconButton(onClick = { query = "" }, modifier = Modifier.semantics { contentDescription = "Clear search" }) { Icon(KairosIcons.Close, null) } }
-                    } else {
-                        null
+                    // The mode inside the field (FEAT-COMMUTE-MODE §3; DIV-017), then Clear.
+                    trailingIcon = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            modeButton()
+                            if (query.isNotEmpty()) {
+                                IconButton(onClick = { query = "" }, modifier = Modifier.semantics { contentDescription = "Clear search" }) { Icon(KairosIcons.Close, null) }
+                            }
+                        }
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     // "Search" on the keyboard puts it away, so more results show.
@@ -140,6 +144,54 @@ fun PlaceSearchPanel(
             }
         }
     }
+}
+
+/**
+ * Typeahead over [query] with the commute mode's [boost] (ADR-0014): each search is sent with the
+ * mode it starts under, and an answer that arrives after a mode change is ranked for the new mode
+ * on the device. A mode change re-ranks the shown results in place (FEAT-COMMUTE-MODE §7); the
+ * query goes out again only when the new mode has a boost query the answer lacks (Rail, Road and
+ * Cycle, online).
+ */
+@Composable
+private fun rankedOutcome(places: PlacesApi, query: () -> String, bias: () -> LatLng?, boost: SearchBoost, walkFrom: () -> LatLng?): SearchOutcome? {
+    var outcome by remember { mutableStateOf<SearchOutcome?>(null) }
+    val currentBias = rememberUpdatedState(bias)
+    val currentWalkFrom = rememberUpdatedState(walkFrom)
+    val currentBoost = rememberUpdatedState(boost)
+    val origin = { currentWalkFrom.value() ?: currentBias.value() }
+    LaunchedEffect(places) {
+        PlaceSearch.typeahead(snapshotFlow { query() }, { currentBias.value() }, places, { currentBoost.value }, { currentWalkFrom.value() }).collect { o ->
+            outcome = o?.let { if (it.boost == currentBoost.value) it else places.rerank(it, currentBoost.value, origin()) }
+        }
+    }
+    LaunchedEffect(boost) {
+        val shown = outcome?.takeIf { it.boost != boost } ?: return@LaunchedEffect
+        val ranked = places.rerank(shown, boost, origin())
+        outcome = ranked
+        if (places.needsBoostQuery(ranked)) {
+            val fresh = places.search(ranked.query, currentBias.value(), boost, currentWalkFrom.value())
+            if (outcome?.query == fresh.query && fresh.source == SearchSource.ONLINE) outcome = fresh
+        }
+    }
+    return outcome
+}
+
+/**
+ * [PlaceSearchPanel] for the commute [mode] (FEAT-COMMUTE-MODE §3): the mode's placeholder, its
+ * boost, and the mode as an icon button inside the field; a change there re-ranks in place.
+ */
+@Composable
+fun ModeSearchPanel(
+    places: PlacesApi,
+    mode: TravelMode?,
+    onModeChange: (TravelMode) -> Unit,
+    bias: () -> LatLng?,
+    walkFrom: () -> LatLng?,
+    onPick: (Place) -> Unit,
+    onClose: () -> Unit,
+) = PlaceSearchPanel(places, SearchCopy.placeholder(mode), bias, mode.searchBoost(), walkFrom, onPick, onClose) {
+    TravelModeIconButton(mode, onModeChange)
 }
 
 @Composable
