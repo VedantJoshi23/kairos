@@ -45,7 +45,17 @@ import kotlin.math.pow
  * A marker drawn over the map, passed in by app/. Kinds differ by shape and label, never
  * by colour alone (STD-ACCESSIBILITY rule 3).
  */
-data class Overlay(val id: String, val kind: Kind, val lat: Double, val lon: Double, val label: String) {
+data class Overlay(
+    val id: String,
+    val kind: Kind,
+    val lat: Double,
+    val lon: Double,
+    val label: String,
+    /** The circle's radius in metres, for [Kind.ACCURACY] and [Kind.RADIUS]. */
+    val radiusM: Double = 0.0,
+    /** The circle's opacity, 0 to 1, for [Kind.RADIUS]. */
+    val alpha: Float = 1f,
+) {
     enum class Kind {
         ME,
         DESTINATION,
@@ -55,6 +65,12 @@ data class Overlay(val id: String, val kind: Kind, val lat: Double, val lon: Dou
 
         /** A point of a road line (slice R1): like [PATH], but drawn solid, because it follows the roads. */
         ROAD_PATH,
+
+        /** The accuracy halo around "You" (P1-10): a soft circle of [radiusM], with no marker or label of its own. */
+        ACCURACY,
+
+        /** One alarm's radius preview (UX-19): a dashed amber circle of [radiusM] around its stop, labelled with [label]. */
+        RADIUS,
     }
 }
 
@@ -206,8 +222,17 @@ fun KairosMap(
             }.onFailure(onError)
         }
     }
+    val pinDrop = remember { PinDropAnimator() }
+    DisposableEffect(Unit) { onDispose { pinDrop.cancel() } }
     LaunchedEffect(overlays) {
-        mapView.getMapAsync { map -> map.style?.let { s -> runCatching { drawOverlays(s, overlays) }.onFailure(onError) } }
+        mapView.getMapAsync { map ->
+            map.style?.let { s ->
+                runCatching {
+                    drawOverlays(s, overlays)
+                    pinDrop.onOverlays(s, overlays, animate)
+                }.onFailure(onError)
+            }
+        }
     }
     LaunchedEffect(showGrid) {
         mapView.getMapAsync { map -> map.style?.let { s -> drawGrid(map, s, showGrid) } }
@@ -320,7 +345,7 @@ private fun move(map: MapLibreMap, update: org.maplibre.android.camera.CameraUpd
 
 private const val TILT_3D = 55.0
 
-private const val OVERLAY_SOURCE = "kairos-overlays"
+internal const val OVERLAY_SOURCE = "kairos-overlays"
 
 private val Ink = "#0E1A24"
 private val Amber = "#FFB547"
@@ -328,6 +353,9 @@ private val Teal = "#14A3AD"
 
 private fun kind(k: Overlay.Kind) =
     org.maplibre.android.style.expressions.Expression.eq(org.maplibre.android.style.expressions.Expression.get("kind"), k.name)
+
+/** The overlay kinds drawn as point markers; the rest are lines and circles. */
+private val MARKER_KINDS = setOf(Overlay.Kind.ME, Overlay.Kind.DESTINATION)
 
 /** The bottom marker layer: the path goes below it, so numbers and "You" stay on top. */
 internal const val MARKER_BASE_LAYER = "kairos-destination-edge"
@@ -398,10 +426,11 @@ internal fun drawOverlaysForTest(style: Style, overlays: List<Overlay>) = drawOv
  * never moves the camera: only the user, locate-me and a trip's follow do (EVD-077).
  */
 private fun drawOverlays(style: Style, overlays: List<Overlay>) {
+    drawRings(style, overlays)
     val road = overlays.filter { it.kind == Overlay.Kind.ROAD_PATH }
     val line = road.ifEmpty { overlays.filter { it.kind == Overlay.Kind.PATH } }
     drawPath(style, line.map { it.lat to it.lon }, road = road.isNotEmpty())
-    val features = overlays.filter { it.kind != Overlay.Kind.PATH && it.kind != Overlay.Kind.ROAD_PATH }.map { o ->
+    val features = overlays.filter { it.kind in MARKER_KINDS }.map { o ->
         Feature.fromGeometry(Point.fromLngLat(o.lon, o.lat)).also {
             it.addStringProperty("kind", o.kind.name)
             it.addStringProperty("label", o.label)

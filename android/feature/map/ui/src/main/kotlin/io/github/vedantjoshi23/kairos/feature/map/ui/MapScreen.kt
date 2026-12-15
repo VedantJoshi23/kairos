@@ -73,6 +73,8 @@ fun MapScreen(
     searchBar: (@Composable (Modifier) -> Unit)? = null,
     /** Turn-by-turn guidance's maneuver banner (FEAT-TURN-BY-TURN §3), under the top bar; the slot's room is measured below it. */
     banner: (@Composable () -> Unit)? = null,
+    /** A status pill under the top row, centred (UX-18's offline indicator); null shows nothing. */
+    statusPill: (@Composable () -> Unit)? = null,
     onCameraIdle: (lat: Double, lon: Double) -> Unit = { _, _ -> },
 ) {
     val density = LocalDensity.current
@@ -100,6 +102,7 @@ fun MapScreen(
         MapTopChrome(
             searchBar = searchBar,
             banner = banner,
+            statusPill = statusPill,
             skins = skins,
             onOpenPicker = { pickerOpen = !pickerOpen },
             onOpenSettings = onOpenSettings,

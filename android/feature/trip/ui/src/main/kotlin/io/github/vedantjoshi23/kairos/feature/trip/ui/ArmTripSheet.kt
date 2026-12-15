@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
 import io.github.vedantjoshi23.kairos.core.designsystem.LocalReducedMotion
 import io.github.vedantjoshi23.kairos.core.designsystem.tabular
+import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmContent
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmTriggerMode
@@ -101,6 +102,8 @@ data class ArmContext(
     val preflight: (smallestRadiusM: Double) -> PreflightInput,
     val tones: AlarmToneServices? = null,
     val alarmDefaults: AlarmDefaults = AlarmDefaults(),
+    /** Where the alarms ring around, so their radii can be previewed on the map while the form is open (UX-19). */
+    val previewAt: LatLng? = null,
 )
 
 /** One alarm being set up; the id keeps each card's state stable when another is removed. */
@@ -148,6 +151,7 @@ fun ArmTripSheet(
     val reducedMotion = LocalReducedMotion.current
     val scroll = rememberScrollState()
     val valid = mode != null && alarms.isNotEmpty() && alarms.all { RadiusPolicy.isValid(it.meters) }
+    ReportRadii("arm", context.previewAt?.let { listOf(PreviewRing(it.lat, it.lon, alarms.map { a -> a.meters })) }.orEmpty())
 
     // Haptics per §1.8: Confirm on a successful start, Reject on a blocked pre-flight.
     // Compose 1.7 has neither type, so both use LongPress.

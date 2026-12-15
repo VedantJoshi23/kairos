@@ -65,6 +65,7 @@ private val SEARCH_BAR_MAX = 560.dp
 internal fun MapTopChrome(
     searchBar: (@Composable (Modifier) -> Unit)?,
     banner: (@Composable () -> Unit)?,
+    statusPill: (@Composable () -> Unit)?,
     skins: MapSkins,
     onOpenPicker: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -92,6 +93,7 @@ internal fun MapTopChrome(
                     RoundButton(KairosIcons.Settings, "Settings", onOpenSettings)
                 }
                 if (stacked) MapStylePill(skins, onOpenPicker, Modifier.widthIn(min = TopRowFit.PILL_MIN_DP.dp, max = pillMax))
+                statusPill?.let { pill -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { pill() } }
                 banner?.invoke()
             }
             AnimatedVisibility(
