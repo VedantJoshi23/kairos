@@ -17,8 +17,11 @@ android {
     targetProjectPath = ":app"
     experimentalProperties["android.experimental.self-instrumenting"] = true
     buildTypes {
-        release {
+        // The test module has no release type of its own: this one selects the app's release.
+        create("benchmark") {
+            isDebuggable = true
             signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
         }
     }
     compileOptions {

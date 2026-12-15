@@ -38,7 +38,7 @@ fi
 adb uninstall "$PKG" > /dev/null || true
 
 # The cold-start benchmark installs the same variant itself.
-./gradlew :benchmark:connectedReleaseAndroidTest -Pkairos.testSign=true \
+./gradlew :benchmark:connectedBenchmarkAndroidTest -Pkairos.testSign=true \
   -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,LOW-BATTERY,UNLOCKED \
   --console=plain || fail "the cold-start benchmark did not run"
 adb logcat -d > ../release-logcat-benchmark.txt 2>/dev/null || true
