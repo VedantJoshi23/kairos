@@ -1,5 +1,6 @@
 package io.github.vedantjoshi23.kairos
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +53,7 @@ class ErasureSemanticsTest {
         rule.setContent {
             val base = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale)) {
-                KairosTheme { ErasureRows(tripActive, busy) { confirmed += it } }
+                KairosTheme { Column { ErasureRows(tripActive, busy) { confirmed += it } } }
             }
         }
     }
@@ -104,7 +105,7 @@ class ErasureSemanticsTest {
 
     @Test fun aTripStartingBehindTheDialogTurnsItsConfirmOff() {
         var trip by mutableStateOf(false)
-        rule.setContent { KairosTheme { ErasureRows(trip, false) { confirmed += it } } }
+        rule.setContent { KairosTheme { Column { ErasureRows(trip, false) { confirmed += it } } } }
         rule.onNodeWithText(ERASE_ALL).performClick()
         rule.runOnIdle { trip = true }
         rule.onNodeWithText("Erase").assertIsNotEnabled()
