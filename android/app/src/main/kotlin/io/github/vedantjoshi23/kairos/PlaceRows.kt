@@ -73,6 +73,31 @@ object PlaceRows {
     }
 
     /**
+     * Each place's detail, with the trailing parts that every row of the same name shares (the state and the
+     * country) dropped, so same-name rows show only what tells them apart. At least the first part stays; a
+     * name that is alone keeps its whole detail.
+     */
+    fun sharedTrimmed(places: List<Place>): List<String?> {
+        val parts = places.map { p -> p.detail?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } }
+        val groups = places.indices.groupBy { places[it].name.trim().lowercase() }
+        val drop = IntArray(places.size)
+        for (idx in groups.values.filter { it.size > 1 }) {
+            val lists = idx.map { parts[it] }
+            if (lists.any { it == null }) continue
+            val common = commonSuffix(lists.filterNotNull())
+            idx.forEach { drop[it] = common }
+        }
+        return places.indices.map { i -> parts[i]?.let { it.dropLast(drop[i]).joinToString(", ") }?.takeIf { it.isNotEmpty() } }
+    }
+
+    private fun commonSuffix(lists: List<List<String>>): Int {
+        val max = lists.minOf { it.size } - 1
+        var n = 0
+        while (n < max && lists.all { it[it.size - 1 - n].equals(lists[0][lists[0].size - 1 - n], ignoreCase = true) }) n++
+        return n
+    }
+
+    /**
      * The second line of each row, in order. A row whose name another row shares says what it is
      * ("Railway station") ahead of where it is (the gateway's locality, district, city); if that
      * still reads the same as another row of the same name, its straight-line distance from [from]
@@ -81,8 +106,9 @@ object PlaceRows {
     fun secondaryLines(places: List<Place>, from: LatLng?): List<String?> {
         fun key(p: Place) = p.name.trim().lowercase()
         val same = places.groupingBy { key(it) }.eachCount()
-        val texts = places.map { p ->
-            val detail = p.detail?.trim()?.takeIf { it.isNotEmpty() }
+        val details = sharedTrimmed(places)
+        val texts = places.mapIndexed { i, p ->
+            val detail = details[i]
             if ((same[key(p)] ?: 0) > 1) listOfNotNull(kindLabel(p.osmKey, p.osmValue), detail).joinToString(" · ").ifBlank { null } else detail
         }
         val reading = places.indices.groupingBy { key(places[it]) to texts[it] }.eachCount()

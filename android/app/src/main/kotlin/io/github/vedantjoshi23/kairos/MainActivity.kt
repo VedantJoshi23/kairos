@@ -153,7 +153,7 @@ class MainActivity : ComponentActivity() {
     @Volatile private var styleReady = false
 
     /** The in-app Reduce motion, for the splash's exit (UX-13); false until the setting has been read. */
-    @Volatile private var reduceMotionNow = false
+    @Volatile private var reduceMotionNow: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installAppSplash(this, styleReady = { styleReady }, reduceMotion = { reduceMotionNow })

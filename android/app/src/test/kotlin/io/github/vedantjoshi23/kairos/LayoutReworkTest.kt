@@ -104,6 +104,16 @@ class LayoutReworkTest {
         assertEquals("Mumbai", tied[2])
     }
 
+    @Test fun sameNamedRowsDropTheStateAndCountryTheyAllShare() {
+        val one = Place("Gaondevi Dongri", "Gaondevi Dongri, K/W Ward, Maharashtra, India", a, "railway", "station")
+        val two = Place("Gaondevi Dongri", "Gaondevi Dongri, H/E Ward, Maharashtra, India", b, "railway", "station")
+        val lines = PlaceRows.secondaryLines(listOf(one, two), null)
+        assertEquals(listOf("Railway station · Gaondevi Dongri, K/W Ward", "Railway station · Gaondevi Dongri, H/E Ward"), lines)
+        // A name that is alone keeps its whole detail, and one part always stays.
+        assertEquals(listOf("Maharashtra, India"), PlaceRows.secondaryLines(listOf(Place("Solo", "Maharashtra, India", a)), null))
+        assertEquals(listOf("Mumbai", "Mumbai"), PlaceRows.sharedTrimmed(listOf(Place("X", "Mumbai", a), Place("X", "Mumbai", b))))
+    }
+
     @Test fun aStraightPreviewAddsOnlyItsLabelToThePinCard() {
         val rail = RoutePreview.Straight(listOf(a, b), 2_300.0, "Rail: straight line (no rail routing)")
         assertNull(RouteText.cardHeadline(rail))
