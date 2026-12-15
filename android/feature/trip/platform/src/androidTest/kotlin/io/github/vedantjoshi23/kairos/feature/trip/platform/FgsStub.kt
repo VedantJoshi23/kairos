@@ -7,7 +7,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.Channels
 
-/** Test stand-in for TripService's foreground notification: same channel, flags and category as TripService.ongoing(). */
+/**
+ * Test stand-in for TripService's foreground notification: the same channel, ongoing and silent
+ * flags and CATEGORY_SERVICE as TripService.ongoing(), but type shortService, because the real
+ * location type needs a granted location permission (KC-279).
+ */
 class FgsStub : Service() {
     override fun onBind(intent: Intent?) = null
 
