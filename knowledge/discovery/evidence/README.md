@@ -5926,7 +5926,7 @@ claims:
       image was observed (systemui flags notification_avalanche_suppression and the polite
       ones true). Treated as real, since the cost of the fix is a cancel call and the failure
       is a silent alarm.
-  - id: KC-279
+  - id: KC-281
     statement: >
       The trip service's foreground notification does not make Android 16 group the R25 alert or
       the arrival alarm, so neither loses sound, vibration or full-screen intent. With a
@@ -5949,6 +5949,24 @@ claims:
       service on a physical Android 16 phone stays in QA-PLAN 15.2. Not tested: two arrival
       alarms ringing beside the foreground notification (their ring is a MediaPlayer, and the
       first alarm's full-screen intent has already opened the screen that lists them all).
+  - id: KC-282
+    statement: >
+      The first fix of KC-275 was racy and is corrected. Cancelling the other notifications and
+      posting the R25 alert straight after left it silent in 3 of 15 tries on the API 36 image
+      (stale prompt posted first, run 49535578464; the regression test failed once in run
+      49533709144 and passed in 49528785222): the cancel is asynchronous and a post that
+      overtakes it is still grouped with the notification being cancelled. Notifications.
+      clearOthers now waits until the cancelled notifications are gone from the active list (at
+      most 1.5 s) and then 200 ms more before the caller posts; 0 of 30 were silent with that
+      (run 49536748309). The wait runs in the boot or watchdog receiver or the service, which
+      can afford it; only when something had to be cancelled.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-099]
+    investigation: technical-debt
+    notes: >
+      The 200 ms settle is empirical, not derived from the system's source; 30 of 30 is the
+      evidence, not a proof. QA-PLAN 15.2's stale-prompt case repeats it on a phone.
 ```
 
 ---
