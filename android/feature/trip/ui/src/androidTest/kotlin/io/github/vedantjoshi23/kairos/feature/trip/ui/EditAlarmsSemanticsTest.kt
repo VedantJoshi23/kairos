@@ -46,8 +46,11 @@ class EditAlarmsSemanticsTest {
     )
 
     private fun stop(vararg radii: Double) = EditableStop(
-        "s1", "Chemist", 19.0, 72.8,
-        radii.mapIndexed { i, r -> EditableAlarm("a$i", r, r) },
+        id = "s1",
+        name = "Chemist",
+        lat = 19.0,
+        lon = 72.8,
+        alarms = radii.mapIndexed { i, r -> EditableAlarm("a$i", r, r) },
     )
 
     private fun show(stops: List<EditableStop>, ctx: PlanContext = context(), fontScale: Float = 1f, onSave: (List<StopAlarmEdit>) -> Unit = {}) =

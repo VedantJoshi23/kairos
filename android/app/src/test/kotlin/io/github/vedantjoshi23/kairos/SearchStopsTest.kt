@@ -57,7 +57,8 @@ class SearchStopsTest {
     @Test fun thePickedPlaceIsDrawnDuringATripAndNeverWithoutOne() {
         val s = ErrandUiState()
         s.tripPlace = PickedPlace(grocer, "Grocer A")
-        val during = mapOverlays(null, trip(stop("A")), s, null)
+        // The armed alarms' circles (UX-19) are drawn too; this is about the markers.
+        val during = mapOverlays(null, trip(stop("A")), s, null).filter { it.kind != Overlay.Kind.RADIUS }
         assertEquals(listOf("stop-A", "picked-place"), during.map { it.id })
         assertEquals("Grocer A", during.last().label)
         val after = mapOverlays(null, null, s, null)
@@ -68,7 +69,7 @@ class SearchStopsTest {
         val s = ErrandUiState()
         val pin = mapOverlays(LatLng(19.0, 72.8), null, s, PickedPlace(grocer, "Dropped pin"))
         assertEquals(listOf(Overlay.Kind.ME, Overlay.Kind.DESTINATION), pin.map { it.kind })
-        val single = mapOverlays(null, trip(stop("A")).copy(errand = false, label = "Home"), s, null)
+        val single = mapOverlays(null, trip(stop("A")).copy(errand = false, label = "Home"), s, null).filter { it.kind != Overlay.Kind.RADIUS }
         assertEquals(listOf("destination"), single.map { it.id })
         assertEquals("Home", single.single().label)
     }

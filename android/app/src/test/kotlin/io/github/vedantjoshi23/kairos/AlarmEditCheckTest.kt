@@ -44,7 +44,12 @@ class AlarmEditCheckTest {
 
     @Test fun onlyStopsWithArmedAlarmsCanBeEdited() {
         val trip = TripService.Companion.Status(
-            lat = 19.0, lon = 72.8, label = "x", armedRadiiM = listOf(1_000.0), allRadiiM = listOf(1_000.0), mode = TravelMode.WALK,
+            lat = 19.0,
+            lon = 72.8,
+            label = "x",
+            armedRadiiM = listOf(1_000.0),
+            allRadiiM = listOf(1_000.0),
+            mode = TravelMode.WALK,
             stops = listOf(stop("s1", listOf("a"), listOf(1_000.0)), stop("s2", emptyList(), emptyList())),
         )
         val editable = AlarmEditText.editable(trip)
