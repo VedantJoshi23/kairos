@@ -82,7 +82,7 @@ rule 1).
 | DIV-017 | `FEAT-COMMUTE-MODE` §3 "Home map placement" (Frozen v0.1.0): once search ships, the mode is the leading icon button inside the search field | The mode is the leading icon button inside the search field | M3: the full-screen search panel (owner request, second round; DIV-015) keeps its back arrow "Close search" as the leading icon, so the mode is a 48 dp icon button at the trailing end of the field, before ✕ "Clear search", with the same TalkBack words and menu as the rail button; the rail button stays (DIV-015). A change there re-ranks in place (§7). Resolved by owner-proxy ruling 2026-12-14: FEAT-COMMUTE-MODE v0.1.1 §3 puts the mode inside the field at the trailing end (KC-246). See Notes | `m8/slice-1` (M3) | spec-updated | 2027-01-15 | 2026-12-14 |
 | DIV-018 | `FEAT-ERRAND-TRIP` §3 "Adding stops" (a place card or Codex entry offers 'Add as stop'), §2 "via app/"; `FEAT-PLACE-SEARCH` §3 (the place card offers 'Wake me', 'Mark as…' and 'Route') | A Codex entry offers 'Add as stop'; the place card offers 'Route' | S1: the place card offers 'Add as stop' while planning and during a trip (the 'Wake me' handoff adds a stop when a trip exists, §2). Not built: 'Add as stop' from a Codex entry, because the Codex (FEAT-CODEX-PARKING) does not exist (DIV-011). During a trip the place card offers 'Add as stop N' and Close, with no 'Route': the single-leg preview is drawn only with no trip running, and once added the stop joins the trip's own line. Resolved by owner-proxy ruling 2026-12-15: FEAT-PLACE-SEARCH v1.2.2 §3 drops 'Route' from the mid-trip card; the Codex half moved to DIV-011 (KC-254). See Notes | `m8/slice-1` (S1) | spec-updated | 2027-03-31 | 2026-12-15 |
 | DIV-019 | `ADR-0013` point 4 and Options; `FEAT-TURN-BY-TURN` §2, §3, §4, §7 (v0.2.0); `DOM-ROUTING` §2, §4 (v1.2.0) | Guidance wraps MapLibre `navigation-core` 5.x (its route progress, off-route, leg arrival, dead reckoning) behind `RoutingApi.startGuidance` and friends | N2: an in-house engine in `feature/routing/domain` behind a sibling `GuidanceApi` (navigation-core 5.0.1 needs Kotlin 2.4, KC-252); the banner sits in the map's top column with "Next stop"; banner, follow and TTS wiring in `app/`. Resolved by owner-proxy ruling 2026-12-15: ADR-0013 v0.2.0, FEAT-TURN-BY-TURN v0.3.0 and DOM-ROUTING v1.3.0 ratify the engine; the fix-source part (item 3) is not ratified and moves to DIV-020 (KC-253). See Notes | `m8/slice-1` (N2) | spec-updated | 2027-01-31 | 2026-12-15 |
-| DIV-020 | `FEAT-TURN-BY-TURN` v0.3.0 §2, §3 (Starting and stopping; Map), §9; `DOM-LOCATION` v1.1.0 §4 (GUIDANCE hint); `ADR-0013` point 8 | Guidance consumes trip-scope fixes with the GUIDANCE cadence hint for the trip's lifetime; stopping it restores adaptive sampling (test); BC1 gets a superset of NORMAL fixes (test); voice takes transient ducking audio focus | N2 hands guidance only the in-use fixes collected in `MainActivity`'s composition (5 s), so with the screen off or the app in the background guidance gets no fixes and goes silent; the GUIDANCE hint is not built; `AndroidGuidanceVoice` sets navigation-guidance audio attributes but requests no audio focus; the banner has no Compose semantics test. Found in the owner-proxy review of DIV-019. See Notes | `m8/slice-1` (N2) | open | 2027-01-31 |  |
+| DIV-020 | `FEAT-TURN-BY-TURN` v0.3.0 §2, §3 (Starting and stopping; Map), §9; `DOM-LOCATION` v1.1.0 §4 (GUIDANCE hint); `ADR-0013` point 8 | Guidance consumes trip-scope fixes with the GUIDANCE cadence hint for the trip's lifetime; stopping it restores adaptive sampling (test); BC1 gets a superset of NORMAL fixes (test); voice takes transient ducking audio focus | Was: N2 handed guidance only the in-use fixes collected in `MainActivity`'s composition (5 s), so with the screen off or the app in the background guidance got no fixes and went silent; the GUIDANCE hint was not built; the voice set navigation-guidance audio attributes but requested no audio focus; the banner had no Compose semantics test. Now (run 49482379577, EVD-092): items 1 to 4 are built and green in CI; the device check is pending, so the row stays open. See Notes | `m8/slice-1` (N2) | open | 2027-01-31 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -518,4 +518,42 @@ no spec change:
 
 Closes code-fixed when 1–4 are in CI and the real-road run (QA-PLAN section 14) includes a
 screen-off stretch with voice prompts.
+
+Implementation (2026-12-15, CI run 49482379577 green on every job; EVD-092, KC-255). The code
+half of the close rule is met; the device half is not, so the status stays `open` (due
+2027-01-31) until the owner runs QA-PLAN 14.9 (screen off) and 14.10 (music, alarm):
+
+1. `TripService.fixes` is a one-way, lossy tap (`SharedFlow`, 16 buffered, drop oldest,
+   `tryEmit`) of the trip-scope fixes the service already collects; it is emitted after the trip
+   engine has handled the fix and never suspends, so no reader can delay an alarm. No new
+   location stream and no new permission. `app/GuidanceFixFeed.kt` relays it in the guidance
+   process-scope coroutine (`wireGuidanceFixes`) while a trip runs and guidance is on, not from
+   `MainActivity`'s `LaunchedEffect`. `GuidanceFixFeed.offer` drops any fix not newer than the
+   last by `elapsedMs`, so the in-use relay (kept for the foreground) and the trip stream do not
+   double-feed. `GuidanceLawTest` gained a run where every fix arrives twice through the feed:
+   identical effects and `AlarmFired`. `GuidanceFixFeedTest` covers dedupe, relay only while
+   trip and guidance run, and the hint following them.
+2. `SamplingHint` and `SamplingHints` in `feature/location/api`; `Cadence` and
+   `CadenceController` (pure, `feature/location/domain`) and `FusedLocationSource` (the only
+   platform code) apply them to the one live request through the same callback, so no fix is
+   lost on a change. GUIDANCE is 1 s, trip scope only (an in-use collector ignores it), and
+   because 1 s divides the 15 s trip and 5 s in-use intervals, every NORMAL fix is also a
+   GUIDANCE fix (`CadenceTest`: superset; stopping guidance restores NORMAL at once, with no
+   delay but the callback). The hint is GUIDANCE only while the trip is active and guidance
+   running, and is NORMAL again the moment either ends.
+3. `FocusedGuidanceVoice` takes `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` (navigation-guidance
+   attributes) for each prompt and abandons it when the utterance ends, fails or is stopped; a
+   prompt flushed by the next one cannot drop the next one's focus. An alarm still cuts the voice
+   through `GuidanceSpeaker` (stop, which abandons focus) and holds it mute (prompts dropped, no
+   focus taken). If focus is denied the prompt is still spoken (a courtesy request, not a gate).
+   `GuidanceVoiceTest` uses a fake focus port.
+4. `GuidanceBannerSemanticsTest` (emulator): one polite live region per maneuver, unchanged by
+   a distance tick; Mute/Unmute, Next stop, Stop guidance and Restart are labelled and at least
+   48 dp; the distance has one line and no ellipsis at 200% font. To make the "Re-centre"
+   requirement testable, `LocateState.RECENTRE` (a trip, after a pan) reads "Re-centre on my
+   location" and `LocateFab` is public.
+
+Finding: at 200% font the first version of the width check (`didOverflowWidth`) failed on the
+emulator although the text sat whole on one line, so it asserts the distance is displayed, on
+one line and not clipped vertically, instead of that flag.
 

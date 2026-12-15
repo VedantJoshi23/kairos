@@ -206,7 +206,7 @@ Use real settings: PIN lock on, battery as normal.
 
 ## 14. Turn-by-turn guidance (N2, needs you, pending)
 
-Status: pending. Not yet run on a real road; the automated parts are the Law 2 equivalence test and the Rail test.
+Status: pending. Not yet run on a real road; the automated parts are the Law 2 equivalence test, the Rail test, the trip-fix relay and cadence tests, the audio-focus test and the banner semantics test. DIV-020 closes when 14.9 and 14.10 pass.
 
 - [ ] 14.1 Start a trip with a road stop on Foot, Bike or Car; tap Start guidance (accept the route disclosure if asked). The banner shows the next manoeuvre and distance, the map follows you, and the attribution and "Fix the map" link show.
 - [ ] 14.2 Voice speaks each manoeuvre once; the mute control silences it and tapping again resumes it. With no voice data the app says so and the banner still works.

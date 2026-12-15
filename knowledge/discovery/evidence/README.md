@@ -5254,6 +5254,46 @@ claims:
 
 ---
 
+## EVD-092
+
+```yaml
+id: EVD-092
+type: repository
+source: m8/slice-1 at 624c7ca, CI run 49482379577 (every job green: specs, secret scan, Android build with Android Lint and denylist, lint and boundaries with ktlint 1.5.0 and detekt, domain tests with Kover, emulator tests); the DIV-020 code (TripService.fixes, GuidanceFixFeed, SamplingHints, Cadence, FusedLocationSource, FocusedGuidanceVoice, LocateState.RECENTRE) and its tests
+received: 2026-12-15
+summary: >
+  DIV-020 implemented. Guidance now gets trip-scope fixes from the trip service's own
+  collection (a one-way, lossy SharedFlow tap emitted after the trip engine has handled each
+  fix), relayed by app/ in a process-scope coroutine while a trip runs and guidance is on, with
+  duplicates from the in-use relay dropped by timestamp. The GUIDANCE cadence hint (1 s, trip
+  scope only, reverting at once) is applied to the one live location request. Voice takes
+  transient ducking audio focus per prompt. The banner has a Compose semantics test. Three
+  rounds of CI fixes on the way: ktlint class-signature (supertypes on their own lines),
+  detekt LongParameterList and MatchingDeclarationName, Android Lint
+  StateFlowValueCalledInComposition in the test, and a width-overflow flag that the 200% font
+  check could not rely on (the text was whole on one line). The real-road run with a screen-off
+  stretch (QA-PLAN 14.9, 14.10) is pending the owner.
+pipeline: vision
+processed: true
+claims:
+  - id: KC-255
+    statement: >
+      DIV-020 items 1 to 4 are built and green in CI at run 49482379577. The row stays open
+      (due 2027-01-31): its close rule also needs the real-road run with a screen-off stretch
+      and voice prompts (QA-PLAN 14.9) and the music and alarm check (14.10).
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-092, EVD-091]
+    investigation: technical-architecture
+    notes: >
+      Law 1, 2 and 3 are structural, not procedural: the tap is emitted after the alarm path
+      and cannot suspend; guidance has no input into the trip; no new stream or permission; the
+      hint is trip scope only and only denser. What CI cannot show: whether the fused provider
+      really delivers about 1 s fixes with the screen off on the owner's phone, and how the
+      phone's music app responds to ducking.
+
+---
+
 ---
 
 ## Investigation Coverage (OV-000 exit criteria)
