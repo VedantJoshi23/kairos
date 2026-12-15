@@ -237,8 +237,10 @@ class AlarmScreenSemanticsTest {
     fun theInterruptedAlertBeforeUnlockListsTheStopLabels() {
         val shown = AlarmShown(AlertKind.TRIP_INTERRUPTED, null, null, null, null, "2 stops still armed: Grocer A, Pharmacy")
         show(emptyList(), shown = shown, locked = true)
-        rule.onNodeWithText("Trip alarm interrupted").assertIsDisplayed()
-        rule.onNodeWithText("2 stops still armed: Grocer A, Pharmacy", substring = true).assertIsDisplayed()
+        // The content scrolls above the pinned actions. From API 35 the host's safe-drawing insets
+        // shrink the viewport on the emulator, so scroll to each line instead of assuming it is in view.
+        rule.onNodeWithText("Trip alarm interrupted").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("2 stops still armed: Grocer A, Pharmacy", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Unlock to resume").assertHeightIsAtLeast(72.dp)
     }
 
