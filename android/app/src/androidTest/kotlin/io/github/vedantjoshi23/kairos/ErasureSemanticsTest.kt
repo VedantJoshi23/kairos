@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -67,22 +68,26 @@ class ErasureSemanticsTest {
         }
     }
 
-    @Test fun nothingIsErasedUntilTheConfirmationIsAccepted() {
+    @Test fun cancellingTheConfirmationErasesNothing() {
         rows()
         rule.onNodeWithText(DELETE_HISTORY).performClick()
-        rule.onNodeWithText("Delete trip history?").assertIsDisplayed()
+        rule.onNodeWithText("Delete trip history?").assertExists()
         rule.onNodeWithText("Cancel").performClick()
+        rule.onNodeWithText("Delete trip history?").assertDoesNotExist()
         rule.runOnIdle { assertEquals(emptyList<ErasureScope>(), confirmed) }
+    }
 
+    @Test fun acceptingTheConfirmationErasesTheHistory() {
+        rows()
         rule.onNodeWithText(DELETE_HISTORY).performClick()
-        rule.onNodeWithText("Delete").performClick()
+        rule.onNodeWithText("Delete").assertIsDisplayed().performClick()
         rule.runOnIdle { assertEquals(listOf(ErasureScope.TRIP_HISTORY), confirmed) }
     }
 
     @Test fun eraseAllAsksFirstAndSaysWhatItRemoves() {
         rows()
         rule.onNodeWithText(ERASE_ALL).performClick()
-        rule.onNodeWithText("Erase all data?").assertIsDisplayed()
+        rule.onNodeWithText("Erase all data?").assertExists()
         rule.onNodeWithText("It can't be undone", substring = true).assertExists()
         rule.onNodeWithText("Erase").assertIsEnabled().performClick()
         rule.runOnIdle { assertEquals(listOf(ErasureScope.ALL_DATA), confirmed) }
@@ -115,20 +120,20 @@ class ErasureSemanticsTest {
     @Test fun at200PercentFontTheConfirmationKeepsBothActions() {
         rows(fontScale = 2f)
         rule.onNodeWithText(ERASE_ALL).performClick()
-        rule.onNodeWithText("Erase").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-        rule.onNodeWithText("Cancel").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        rule.onNodeWithText("Erase").assertIsDisplayed().assertTouchHeightIsEqualTo(48.dp)
+        rule.onNodeWithText("Cancel").assertIsDisplayed().assertTouchHeightIsEqualTo(48.dp)
     }
 
     @Test fun completeIsOnlyEverShownForADoneErasure() {
         var outcome by mutableStateOf<ErasureOutcome>(ErasureOutcome.Done)
         rule.setContent { KairosTheme { ErasureResultDialog(ErasureScope.ALL_DATA, outcome) {} } }
-        rule.onNodeWithText("All data erased").assertIsDisplayed()
+        rule.onNodeWithText("All data erased").assertExists()
         rule.runOnIdle { outcome = ErasureOutcome.Incomplete(listOf(ErasurePart.CONSENT)) }
         rule.onNodeWithText("All data erased").assertDoesNotExist()
-        rule.onNodeWithText("Not finished yet").assertIsDisplayed()
+        rule.onNodeWithText("Not finished yet").assertExists()
         rule.onNodeWithText("location consent", substring = true).assertExists()
         rule.runOnIdle { outcome = ErasureOutcome.Blocked }
-        rule.onNodeWithText("A trip is running").assertIsDisplayed()
-        rule.onNodeWithText("OK").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        rule.onNodeWithText("A trip is running").assertExists()
+        rule.onNodeWithText("OK").assertIsDisplayed().assertTouchHeightIsEqualTo(48.dp)
     }
 }

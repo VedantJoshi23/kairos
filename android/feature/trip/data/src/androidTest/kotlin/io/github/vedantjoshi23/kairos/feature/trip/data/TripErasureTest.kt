@@ -30,7 +30,11 @@ class TripErasureTest {
 
     @After fun tearDown() = wipe()
 
-    private fun wipe() = runBlocking {
+    private fun wipe() {
+        runBlocking { wipeNow() }
+    }
+
+    private suspend fun wipeNow() {
         // The test's own cleanup: end any trip it armed, then erase.
         val db = TripDatabase.get(context)
         db.dao().activeTrip()?.let { db.dao().deactivate(it.id) }
