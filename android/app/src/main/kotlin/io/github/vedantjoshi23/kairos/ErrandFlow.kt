@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -18,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.vedantjoshi23.kairos.core.kernel.Geo
@@ -249,18 +251,25 @@ fun ErrandSheets(
         LaunchedEffect(sheet) { state.sheet = null }
         return
     }
+    // The forms that draw alarm circles sit at half height over a clear map (UX-19); the lists keep full height.
+    val showsCircles = sheet is ErrandSheet.EditPlanStop || sheet is ErrandSheet.EditTripStop ||
+        sheet is ErrandSheet.AddTripStop || sheet is ErrandSheet.EditAlarms
     ModalBottomSheet(
         onDismissRequest = { state.sheet = null },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        scrimColor = if (showsCircles) Color.Transparent else BottomSheetDefaults.ScrimColor,
         modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 24.dp),
         sheetMaxWidth = sheetMaxWidth(),
     ) {
         sheetBars()
-        if (trip == null) {
-            PlanSheets(sheet, state, context, commuteMode, onModeChange, onStartPlan, onFix, PathInput(routing, me, path))
-        } else {
-            TripSheets(sheet, state, trip, me, context, onFix, PathInput(routing, me, path))
+        val body: @Composable () -> Unit = {
+            if (trip == null) {
+                PlanSheets(sheet, state, context, commuteMode, onModeChange, onStartPlan, onFix, PathInput(routing, me, path))
+            } else {
+                TripSheets(sheet, state, trip, me, context, onFix, PathInput(routing, me, path))
+            }
         }
+        if (showsCircles) FormSheetBody(body) else body()
     }
 }
 

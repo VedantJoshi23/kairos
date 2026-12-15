@@ -157,7 +157,7 @@ class CommuteModeSemanticsTest {
         )
         show { TripModeSection(mode = TravelMode.WALK, warnings = findings, onChangeMode = {}) }
         rule.onNodeWithText("Allow notifications so the alarm can ring.").assertExists()
-        rule.onNodeWithText("Alarm volume is 0; vibration and the screen will still wake you.").assertExists()
+        rule.onNodeWithText("Alarm volume is low; vibration and the screen will still wake you.").assertExists()
         rule.onAllNodesWithContentDescription("Warning").assertCountEquals(2)
         rule.onAllNodesWithText("Switch to walking").assertCountEquals(0)
     }

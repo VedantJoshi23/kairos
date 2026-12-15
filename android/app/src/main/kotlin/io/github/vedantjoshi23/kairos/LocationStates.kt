@@ -125,7 +125,7 @@ internal fun LocationStateChip(
         LocationState.NO_PERMISSION -> LocationOffChip(onEnable)
         LocationState.APPROXIMATE_ONLY -> Row(verticalAlignment = Alignment.CenterVertically) {
             ActionChip("Approximate location · Make precise", KairosIcons.LocationSearching, onMakePrecise)
-            TextButton(onClick = onNotNow, modifier = Modifier.padding(bottom = 8.dp).heightIn(min = 48.dp)) { Text("Not now") }
+            TextButton(onClick = onNotNow, modifier = Modifier.padding(bottom = 8.dp).heightIn(min = 48.dp)) { Text("Not now", maxLines = 1, softWrap = false) }
         }
         LocationState.STALE ->
             if (onUpdate != null) {

@@ -62,6 +62,8 @@ fun StopEditor(
     var draft by remember { mutableStateOf(initial) }
     // During a trip an existing stop's alarms are shown, not edited, so only the text is checked.
     val valid = !alarmsEditable || draft.alarms.size in StopRules.MIN_ALARMS..StopRules.MAX_ALARMS && draft.alarms.all { RadiusPolicy.isValid(it.meters) }
+    // UX-19: the stop's circles show on the map while the editor is open, as for the arm form.
+    ReportRadii("stop", listOf(PreviewRing(draft.lat, draft.lon, draft.alarms.map { it.meters })))
     Column(Modifier.fillMaxWidth().fillMaxHeight()) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),

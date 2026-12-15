@@ -96,8 +96,15 @@ sealed interface CameraRequest {
     /** Centre on a point, zooming in to at least [minZoom]. */
     data class Center(val lat: Double, val lon: Double, val minZoom: Double, override val id: Long = System.nanoTime()) : CameraRequest
 
-    /** Fit every point in view. */
-    data class Fit(val points: List<Pair<Double, Double>>, override val id: Long = System.nanoTime()) : CameraRequest
+    /**
+     * Fit every point in view. [reserveBottomPx] keeps at least that much of the map's bottom edge clear, for a
+     * form sheet that covers it (UX-19); the larger of it and the bottom slot's height applies.
+     */
+    data class Fit(
+        val points: List<Pair<Double, Double>>,
+        val reserveBottomPx: Int = 0,
+        override val id: Long = System.nanoTime(),
+    ) : CameraRequest
 
     /** Zoom in to at least [zoom], keeping the centre (the 2D/3D button, so 3D buildings show). */
     data class ZoomAtLeast(val zoom: Double, override val id: Long = System.nanoTime()) : CameraRequest
@@ -115,9 +122,10 @@ sealed interface CameraRequest {
     /**
      * Keep a point in view above the bottom slot (a dropped pin under its card): the camera
      * moves only while the point is hidden, centring it in the space left, at the same zoom.
-     * It is re-checked as the slot grows, for [REVEAL_WINDOW_MS] after the request.
+     * It is re-checked as the slot grows, for [REVEAL_WINDOW_MS] after the request. With [minZoom] it also
+     * zooms in to at least that, once, even when the point is already in view (a picked search result).
      */
-    data class Reveal(val lat: Double, val lon: Double, override val id: Long = System.nanoTime()) : CameraRequest
+    data class Reveal(val lat: Double, val lon: Double, val minZoom: Double? = null, override val id: Long = System.nanoTime()) : CameraRequest
 }
 
 /** How long a [CameraRequest.Reveal] follows the bottom slot's height while its card opens. */
@@ -288,7 +296,7 @@ fun KairosMap(
                     if (request.points.size < 2) return@getMapAsync
                     val bounds = LatLngBounds.Builder().apply { request.points.forEach { include(LatLng(it.first, it.second)) } }.build()
                     val pad = (64 * density).toInt()
-                    val update = CameraUpdateFactory.newLatLngBounds(bounds, pad, (top + pad).toInt(), pad, (bottom + pad).toInt())
+                    val update = CameraUpdateFactory.newLatLngBounds(bounds, pad, (top + pad).toInt(), pad, (max(bottom, request.reserveBottomPx.coerceAtMost(mapView.height / 2).toDouble()) + pad).toInt())
                     move(map, update, animate, 600)
                 }
                 is CameraRequest.ZoomAtLeast -> {
@@ -328,9 +336,11 @@ private fun RevealAboveSlot(mapView: MapView, request: CameraRequest.Reveal?, to
             val margin = 40 * density
             val p = map.projection.toScreenLocation(LatLng(r.lat, r.lon))
             val hidden = p.y > mapView.height - bottom - margin || p.y < top + margin || p.x < side || p.x > mapView.width - side
-            if (!hidden) return@getMapAsync
+            val tooFar = r.minZoom != null && map.cameraPosition.zoom < r.minZoom
+            if (!hidden && !tooFar) return@getMapAsync
             val position = CameraPosition.Builder(map.cameraPosition)
                 .target(LatLng(r.lat, r.lon))
+                .zoom(max(map.cameraPosition.zoom, r.minZoom ?: 0.0))
                 .padding(side.toDouble(), top.toDouble(), side.toDouble(), bottom.toDouble())
                 .build()
             move(map, CameraUpdateFactory.newCameraPosition(position), animate, 400)

@@ -42,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -465,7 +466,8 @@ class MainActivity : ComponentActivity() {
             pinDrops++
             destination = at
             destinationLabel = label
-            camera = CameraRequest.Reveal(at.lat, at.lon)
+            // A picked search result also zooms in once to street level (KC-286; never follows, KC-233).
+            camera = CameraRequest.Reveal(at.lat, at.lon, minZoom = if (label == PIN_LABEL) null else PICKED_PLACE_ZOOM)
             if (!welcomeSeen) scope.launch { settings.setWelcomeSeen() }
         }
 
@@ -479,7 +481,10 @@ class MainActivity : ComponentActivity() {
         }
 
         val running = trip?.takeIf { tripActive }
-        val circles = MapCircles.all(me?.position, me?.accuracyM, RadiusPreview.rings.values.flatten(), running)
+        val formRings = RadiusPreview.rings.values.flatten()
+        val circles = MapCircles.all(me?.position, me?.accuracyM, formRings, running)
+        // UX-19 (KC-285): an open form's largest circle is framed, once per change, above the compact form.
+        FitToFormCircles(formRings, formSheetReserveDp()) { camera = it }
         val overlays = mapOverlays(me?.position, running, errand, destination?.let { PickedPlace(it, destinationLabel) }, circles)
         // The trip and errand line (slices E5 and R1; ADR-0012): in the plan, and during any trip
         // from You through the stops still to visit. Along the roads in Walk, Cycle and Road once
@@ -532,7 +537,7 @@ class MainActivity : ComponentActivity() {
                         if (tripActive) {
                             searchOpen = false
                             errand.tripPlace = PickedPlace(place.position, place.name)
-                            camera = CameraRequest.Reveal(place.position.lat, place.position.lon)
+                            camera = CameraRequest.Reveal(place.position.lat, place.position.lon, minZoom = PICKED_PLACE_ZOOM)
                         } else {
                             dropPin(place.position, place.name)
                         }
@@ -701,45 +706,49 @@ class MainActivity : ComponentActivity() {
             ModalBottomSheet(
                 onDismissRequest = { arming = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                // The map and its circle stay visible above the compact form (UX-19).
+                scrimColor = Color.Transparent,
                 // The sheet stops 24 dp below the status bar (UX-BRIEF §3.5; proxy review A).
                 modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 24.dp),
                 sheetMaxWidth = sheetMaxWidth(),
             ) {
                 SheetBarsFollowTheme()
-                ArmTripSheet(
-                    destinationLabel = destLabel,
-                    context = ArmContext(
-                        tripDistanceM = me?.let { Geo.distanceMeters(it.position, dest) },
-                        preflight = { smallest -> preflightInput(ctx, smallest, disclosed) },
-                        tones = alarmTones,
-                        alarmDefaults = alarmDefaults,
-                        previewAt = dest,
-                    ),
-                    initialMode = commuteMode,
-                    onModeChange = chooseMode,
-                    onStart = { mode, radii, contents, triggerModes ->
-                        withLocation {
-                            val failure = startTripService(
-                                TripService.startIntent(ctx, dest.lat, dest.lon, destLabel, mode.name, radii.toDoubleArray(), contents, triggerModes),
-                            )
-                            if (failure == null) {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                arming = false
-                                destination = null
-                                scope.launch { settings.setPinHintDone() }
-                                camera = me?.let { CameraRequest.Fit(listOf(it.position.lat to it.position.lon, dest.lat to dest.lon)) }
-                                    ?: CameraRequest.Center(dest.lat, dest.lon, 12.0)
-                            } else {
-                                scope.launch {
-                                    val r = snackbar.showSnackbar("Couldn't start the trip. Try again.", actionLabel = "Details", duration = SnackbarDuration.Long)
-                                    if (r == SnackbarResult.ActionPerformed) snackbar.showSnackbar("${failure::class.java.simpleName}: ${failure.message}", duration = SnackbarDuration.Long)
+                FormSheetBody {
+                    ArmTripSheet(
+                        destinationLabel = destLabel,
+                        context = ArmContext(
+                            tripDistanceM = me?.let { Geo.distanceMeters(it.position, dest) },
+                            preflight = { smallest -> preflightInput(ctx, smallest, disclosed) },
+                            tones = alarmTones,
+                            alarmDefaults = alarmDefaults,
+                            previewAt = dest,
+                        ),
+                        initialMode = commuteMode,
+                        onModeChange = chooseMode,
+                        onStart = { mode, radii, contents, triggerModes ->
+                            withLocation {
+                                val failure = startTripService(
+                                    TripService.startIntent(ctx, dest.lat, dest.lon, destLabel, mode.name, radii.toDoubleArray(), contents, triggerModes),
+                                )
+                                if (failure == null) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    arming = false
+                                    destination = null
+                                    scope.launch { settings.setPinHintDone() }
+                                    camera = me?.let { CameraRequest.Fit(listOf(it.position.lat to it.position.lon, dest.lat to dest.lon)) }
+                                        ?: CameraRequest.Center(dest.lat, dest.lon, 12.0)
+                                } else {
+                                    scope.launch {
+                                        val r = snackbar.showSnackbar("Couldn't start the trip. Try again.", actionLabel = "Details", duration = SnackbarDuration.Long)
+                                        if (r == SnackbarResult.ActionPerformed) snackbar.showSnackbar("${failure::class.java.simpleName}: ${failure.message}", duration = SnackbarDuration.Long)
+                                    }
                                 }
                             }
-                        }
-                    },
-                    onFix = { item -> openPreflightFix(item, ctx) { withLocation {} } },
-                    onCancel = { arming = false },
-                )
+                        },
+                        onFix = { item -> openPreflightFix(item, ctx) { withLocation {} } },
+                        onCancel = { arming = false },
+                    )
+                }
             }
         }
 

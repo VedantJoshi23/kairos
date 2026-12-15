@@ -63,13 +63,15 @@ object AlarmEditRequest {
         val requestId = intent.getStringExtra(EXTRA_REQUEST)
         val changes = parse(intent)
         val stopIds = intent.getStringArrayExtra(EXTRA_ALARM_STOPS)?.distinct().orEmpty()
-        val accepted = changes != null && try {
-            session.editAlarms(changes, nowElapsedMs)
-            true
-        } catch (e: IllegalArgumentException) {
-            android.util.Log.w("KairosTrip", "alarm edit refused: ${e.message}")
-            false
-        }
+        val accepted = changes != null && apply(session, changes, nowElapsedMs)
         return requestId?.let { AlarmEditResult(it, accepted, stopIds) }
+    }
+
+    private fun apply(session: TripSession, changes: List<Pair<StopId, List<AlarmEdit>>>, nowElapsedMs: Long): Boolean = try {
+        session.editAlarms(changes, nowElapsedMs)
+        true
+    } catch (e: IllegalArgumentException) {
+        android.util.Log.w("KairosTrip", "alarm edit refused: ${e.message}")
+        false
     }
 }
