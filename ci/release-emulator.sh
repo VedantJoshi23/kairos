@@ -31,9 +31,15 @@ sleep 20
 adb shell pidof "$PKG" > /dev/null || fail "the minified app is not running 20 s after launch"
 adb shell uiautomator dump /sdcard/window.xml > /dev/null 2>&1 && adb shell cat /sdcard/window.xml > ../release-window.xml
 grep -q "package=\"$PKG\"" ../release-window.xml 2>/dev/null || echo "NOTE: the app's window is not in the UI dump (a system dialog may be on top)"
+PID=$(adb shell pidof "$PKG" | tr -d '\r' | awk '{print $1}')
 adb logcat -d > ../release-logcat.txt 2>/dev/null || true
-if grep -E "FATAL EXCEPTION|ClassNotFoundException|NoSuchMethodException|NoSuchFieldException|SerializationException|MissingMethodException|ANR in $PKG" ../release-logcat.txt; then
-  fail "a crash or an R8 reflection failure in the logcat"
+# Only this app's own lines: the system processes log their own, unrelated reflection misses.
+adb logcat -d --pid="$PID" > ../release-logcat-app.txt 2>/dev/null || true
+if grep -E "ClassNotFoundException|NoSuchMethodException|NoSuchFieldException|SerializationException|MissingMethodException" ../release-logcat-app.txt; then
+  fail "an R8 reflection failure in the app's logcat"
+fi
+if grep -E "FATAL EXCEPTION|ANR in" -A 12 ../release-logcat.txt | grep -E "$PKG"; then
+  fail "the app crashed or did not respond"
 fi
 adb uninstall "$PKG" > /dev/null || true
 
