@@ -4,10 +4,15 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.media.AudioAttributes
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.vedantjoshi23.kairos.core.kernel.TripId
+import io.github.vedantjoshi23.kairos.feature.trip.domain.Alert
+import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
 import io.github.vedantjoshi23.kairos.feature.trip.platform.SafetyDevice.context
 import io.github.vedantjoshi23.kairos.feature.trip.platform.SafetyDevice.eventually
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.AlarmSound
 import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.Channels
 import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.InterruptedNotifier
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.PhoneAlertAdapter
 import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.Vibration
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -78,6 +83,25 @@ class InterruptedAlertTest {
 
         InterruptedNotifier.clear(context)
         assertTrue("The sound kept playing after the alert was cleared", eventually { !SafetyDevice.alarmPlaybackActive() })
+    }
+
+    /**
+     * KC-275: on Android 16 a second posted notification from the app gets both of them grouped
+     * by the system, which then plays no sound and vibration for the new one. The R25 alert must
+     * not be left to that: it clears the others (the stale prompt here) before it posts.
+     */
+    @Test
+    fun noServiceAlertRingsEvenWhenAStalePromptIsStillPosted() {
+        val adapter = PhoneAlertAdapter(context, AlarmSound(context))
+        try {
+            adapter.raise(Alert(AlertKind.STALE_TRIP_PROMPT, TripId("e0-trip")))
+            assertTrue("The prompt was not posted", eventually { SafetyDevice.activeNotification(PhoneAlertAdapter.notificationId(Alert(AlertKind.STALE_TRIP_PROMPT, TripId("e0-trip")))) != null })
+            InterruptedNotifier.raise(context, "E0 test stop")
+            assertTrue("No sound for the interrupted alert beside a prompt", eventually { SafetyDevice.alarmPlaybackActive() })
+            assertTrue("No vibration for the interrupted alert beside a prompt:\n" + SafetyDevice.currentVibration(), eventually { SafetyDevice.vibratingForUs() })
+        } finally {
+            context.getSystemService(NotificationManager::class.java).cancelAll()
+        }
     }
 
     @Test

@@ -428,6 +428,9 @@ class PhoneAlertAdapter(
                     .build(),
             )
         }
+        // A ringing alarm supersedes a "still travelling?" prompt, and keeping both would let
+        // Android 16 group them and drop this alarm's full-screen intent (KC-275).
+        if (channel == Channels.ALARM) Notifications.clearOthers(context, keepId = notificationId(alert), onlyChannel = Channels.PROMPT)
         NotificationManagerCompat.from(context).notifySafely(notificationId(alert)) { builder.build() }
         if (fullScreen) openOverTheApp(open)
     }
@@ -497,6 +500,8 @@ object InterruptedNotifier {
             .setContentIntent(pi)
             .build()
         n.flags = n.flags or Notification.FLAG_INSISTENT
+        // No service is running, so the prompt and any ring notification left behind are moot.
+        Notifications.clearOthers(context, keepId = ID)
         NotificationManagerCompat.from(context).notifySafely(ID) { n }
     }
 
@@ -506,6 +511,27 @@ object InterruptedNotifier {
 /** Shared notification styling (UX-BRIEF §2.2): the brand small icon, tinted amber. */
 internal object Notifications {
     val BRAND_AMBER: Int = 0xFFFFB547.toInt()
+
+    /**
+     * Cancels this app's other posted notifications, except [keepId] and any bound to a
+     * foreground service (which the system will not cancel anyway). [onlyChannel] limits it to
+     * one channel.
+     *
+     * Why (DIV-023, KC-275): the Android 16 emulator image groups an app's notifications into a
+     * system "Aggregate_AlertingSection" group as soon as the app has two posted, and the
+     * system then plays no sound, no vibration and starts no full-screen intent for the new
+     * one. A leftover "still travelling?" prompt was enough to silence the R25 alert. An
+     * alert that must be heard is therefore posted when it is the only one of ours.
+     */
+    fun clearOthers(context: Context, keepId: Int, onlyChannel: String? = null) {
+        runCatching {
+            val nm = context.getSystemService(NotificationManager::class.java)
+            nm.activeNotifications
+                .filter { it.id != keepId && it.notification.flags and Notification.FLAG_FOREGROUND_SERVICE == 0 }
+                .filter { onlyChannel == null || it.notification.channelId == onlyChannel }
+                .forEach { nm.cancel(it.tag, it.id) }
+        }
+    }
 }
 
 /**
