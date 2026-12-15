@@ -5509,6 +5509,97 @@ claims:
 
 ---
 
+## EVD-095
+
+```yaml
+id: EVD-095
+type: repository
+source: >
+  Release preparation part A on m8/slice-1 (PRM-FEATURE), 2026-12-15. CI runs 49489357289,
+  49490947895 and 49494829507 (jobs Android build, Lint and boundaries, Release build all green;
+  the emulator jobs' failures there are the unrelated local-erasure tests landing in parallel and
+  the API 35/36 findings below). Play Console Help, "Target API level requirements for Google Play
+  apps" (https://support.google.com/googleplay/android-developer/answer/11926878), read on
+  2026-12-15 with a fetch tool that returns a model-extracted digest of the page, so claims from it
+  are capped at 90; a web search the same day agreed with it.
+received: 2026-12-15
+summary: >
+  Play requires Android 16 (API 36) for new apps and for app updates of phones and tablets from
+  2026-08-31 (a developer could request an extension to 2026-11-01; Wear OS and Automotive need
+  API 35). The app is raised to compileSdk and targetSdk 36 (all modules; AGP 8.7.3 with
+  android.suppressUnsupportedCompileSdk=36) and versionName 1.0.0. The behaviour changes for apps
+  targeting 36 were read against the code: predictive back is default but every back handler is an
+  androidx BackHandler or OnBackPressedDispatcher use (no onBackPressed override, no KEYCODE_BACK);
+  the edge-to-edge opt-out is removed but the app already calls enableEdgeToEdge (target 35
+  enforced it) and sets no opt-out attribute; orientation and resizability restrictions are
+  ignored on large screens and the manifest sets none; the foreground service stays type
+  location with FOREGROUND_SERVICE_LOCATION; the full-screen intent and POST_NOTIFICATIONS flows
+  are unchanged at 36; the only alarm scheduling is the watchdog's setAndAllowWhileIdle (no exact-alarm permission), and there is no JobScheduler, WorkManager or ordered-broadcast use.
+  The release variant builds with R8 and resource shrinking (rules in android/app/proguard-rules.pro
+  for kotlinx.serialization, Room, DataStore protobuf, MapLibre and Gson; Hilt and Compose need
+  none) and the minified build installs, launches and stays up on an API 34 emulator with no
+  crash or R8 reflection failure in the app's logcat. The AAB is built unsigned when no upload key
+  is configured (checked with jarsigner in CI); the native libraries pass Play's 16 KB page-size
+  check. Macrobenchmark cold start (time to initial display, 8 runs, minified release, API 34
+  x86_64 emulator on a shared runner): median 1108 ms, range 985 to 1607 ms in the first run
+  and median 987 ms, range 658 to 1188 ms in the second; the gate is 5000 ms because emulator
+  timings are not device timings (STD-PERFORMANCE Enforcement). The matrix of emulator jobs now
+  has API 35 and 36 legs. Finding: on the API 36 emulator image six trip/platform tests fail
+  (the no-service interrupted alert starts no sound or vibration, three lock-screen presentation
+  tests, one Compose test), identically with the test APK's targetSdk 35 and 36 (an experiment
+  branch, since deleted); on API 35 only the Compose test
+  AlarmScreenSemanticsTest.theInterruptedAlertBeforeUnlockListsTheStopLabels fails; on API 34
+  all pass. The service ring (ForegroundAlarmTest, AlarmRingTest, ErrandAlarmScreenTest) passes on
+  34, 35 and 36. The 35 and 36 legs are informational until the cause is known.
+pipeline: technical-architecture
+processed: true
+claims:
+  - id: KC-265
+    statement: >
+      Google Play requires targetSdk 36 (Android 16) for new apps and updates from 2026-08-31;
+      TD14 is repaid for the 2026 cycle (the next deadline is expected around 2027-08-31 for
+      API 37 and is a recurring task).
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-095]
+    investigation: technical-debt
+    notes: >
+      Source is a fetch-tool digest of the Play Console Help page, so capped at 90. The
+      expectation for 2027 is an inference from the yearly cadence, not read from the page.
+  - id: KC-266
+    statement: >
+      The minified release build starts and stays up on an API 34 emulator, its native libraries
+      are 16 KB aligned, its AAB is unsigned without the upload key, and cold start to first frame
+      on the CI emulator is about 1.0 to 1.1 s median (a relative number, not a device number).
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-095]
+    investigation: technical-architecture
+    notes: >
+      CI cannot prove R8 on every screen: the launched app shows the first screen only, so the
+      lead walks QA-PLAN sections 0 to 8 on the debug-signed release build on a real device
+      (RELEASE-CHECKLIST section 2). Device cold start against the 2.0 s target is also a device
+      run.
+  - id: KC-267
+    statement: >
+      On the API 36 emulator image the trip/platform no-service interrupted-alert tests (sound,
+      vibration, lock screen) fail at test targetSdk 35 and 36 alike while they pass on API 34 and
+      the service-ring tests pass on 34, 35 and 36, so the cause is the OS image (or an Android 16
+      behaviour independent of targetSdk), not the targetSdk bump.
+    status: inference
+    confidence: 70
+    evidence_ids: [EVD-095]
+    investigation: technical-architecture
+    notes: >
+      Not yet a Law 1 verdict. The API 36 logcat shows "AudioHardening background playback would
+      be muted" for the test process; whether the real no-service alert (a notification posted by
+      the boot or watchdog receiver, played by the system) is affected on a phone is untested.
+      RELEASE-CHECKLIST section 2 asks the lead for QA-PLAN section 8 on an Android 16 device
+      before release.
+```
+
+---
+
 ---
 
 ## Investigation Coverage (OV-000 exit criteria)
