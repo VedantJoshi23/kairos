@@ -6210,7 +6210,7 @@ source: >
   Implementation of the EVD-101 review fixes on branch m8/review2-fix, merged to slice-1
   2026-12-15: commits 80d48fc (DIV-026, FEAT-ARRIVAL-ALARM v1.2.1), 552ac9a (DIV-027), 95b32d0
   (DIV-025 items 2 to 4 and 6), ca039bb (erasure resume), 8df334c (UX-19), the item 5 commit,
-  the polish commit and the lint and test fixes after them. CI run RUN_ID_PLACEHOLDER is the
+  the polish commit and the lint and test fixes after them. CI run 49633987137 (every job green, including the API 34, 35 and 36 emulator legs) is the
   green run for the whole set. Two owner decisions of the same day were relayed by the lead.
 claims:
   - id: KC-290
