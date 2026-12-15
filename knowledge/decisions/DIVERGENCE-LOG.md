@@ -765,6 +765,12 @@ the lock screen, not the no-service alert. Conditions:
    Android 16 phone (and Android 15 if available). "accepted" is not a status value. Section 15
    stays release-blocking either way. Due 2027-01-15.
 
+Slice C2 note (2026-12-15, EVD-098, KC-273, KC-274; run 49526043289): the four
+AlarmScreenSemanticsTest failures on API 35 were titles below the fold, fixed by scrolling to
+them first (the screen is not clipped). The location:data instrumentation crash on API 35 and 36
+was a missing AndroidJUnitRunner, now set. Status and exit rule are unchanged; the API 36 failures
+left are the DndAndLockScreenTest and InterruptedAlertTest ones.
+
 #### DIV-024
 
 Opened by the owner-proxy ruling on DIV-021 and DIV-022 (2026-12-15, KC-269). Code work for an

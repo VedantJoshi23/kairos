@@ -5770,6 +5770,58 @@ claims:
 
 ---
 
+## EVD-098
+
+```yaml
+id: EVD-098
+type: ci-run
+source: >
+  CI runs 49520081366 and 49521872858 (failing) and 49526043289 (scratch branch m8/c2-a at the
+  C2 fix); job logs read with gh run view --log.
+received: 2026-12-15
+summary: >
+  Slice C2: why :feature:location:data:connectedDebugAndroidTest crashed on API 35 and 36, and
+  why four AlarmScreenSemanticsTest tests failed on API 35.
+pipeline: vision
+processed: true
+claims:
+  - id: KC-273
+    statement: >
+      The location:data "Process crashed" on API 35 and 36 was not a flake. The module declared
+      no testInstrumentationRunner and no androidTest dependencies, so its test APK used the
+      default android.test.InstrumentationTestRunner (run: "Starting 0 tests ... Instrumentation
+      run failed due to Process crashed"). Every other module that runs instrumented tests sets
+      androidx.test.runner.AndroidJUnitRunner. The module now sets it and declares the four
+      androidTest dependencies; with that, API 35 passed (run 49526043289). The failure of
+      run 49520081366 was seen on 35 and 36 only; API 34 tolerates the legacy runner.
+    status: inference
+    confidence: 80
+    evidence_ids: [EVD-098]
+    investigation: technical-debt
+    notes: >
+      The crash stack was not captured (0 tests, no logcat excerpt of the instrumentation
+      process). The cause is inferred from the missing runner and the fix flipping the result on
+      API 35 and, with the same test APK, API 36 (no location:data failure in run 49526043289).
+  - id: KC-274
+    statement: >
+      The four AlarmScreenSemanticsTest failures on API 35 ("The component is not displayed")
+      were assertIsDisplayed on a title that sits below the clock and the 200 dp ring in the
+      scrolling content, outside the viewport once the host's safe-drawing insets shrink it. The
+      content scrolls above the pinned actions and Dismiss and Snooze stay pinned, so this is
+      not clipping. performScrollTo before assertIsDisplayed fixed all four on API 35 (run
+      49526043289); API 36 shows none of them. The remaining API 36 failures in that run are
+      DndAndLockScreenTest (3) and InterruptedAlertTest (2), owned by slice D1.
+    status: fact
+    confidence: 88
+    evidence_ids: [EVD-098]
+    investigation: technical-debt
+    notes: >
+      Whether a short phone should show the title without scrolling is a design question, not
+      raised here; the 200 dp ring is unchanged.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |
