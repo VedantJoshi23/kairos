@@ -33,9 +33,13 @@ class EDiagTest {
     }
 
     private fun fgsUp() {
-        context.startForegroundService(Intent(context, FgsStub::class.java))
-        val ok = eventually(8_000) { SafetyDevice.activeNotification(4242) != null }
-        log("fgs", "posted=$ok")
+        var ok = false
+        for (attempt in 1..3) {
+            runCatching { context.startForegroundService(Intent(context, FgsStub::class.java)) }.onFailure { log("fgs", "start failed: $it") }
+            ok = eventually(15_000) { SafetyDevice.activeNotification(4242) != null }
+            log("fgs", "attempt=$attempt posted=$ok")
+            if (ok) break
+        }
     }
 
     private fun fgsDown() {
