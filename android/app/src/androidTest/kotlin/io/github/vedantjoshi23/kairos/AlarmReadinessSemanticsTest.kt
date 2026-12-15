@@ -1,5 +1,6 @@
 package io.github.vedantjoshi23.kairos
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHasClickAction
@@ -36,7 +37,8 @@ class AlarmReadinessSemanticsTest {
         rule.setContent {
             val base = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale)) {
-                KairosTheme { ReadinessList(rows, onFix) }
+                // A Column, as in Settings: loose children of the root would be stacked on top of each other.
+                KairosTheme { Column { ReadinessList(rows, onFix) } }
             }
         }
     }
