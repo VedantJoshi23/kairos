@@ -21,7 +21,7 @@ class KairosApplication : Application() {
         // Installs a handler only; it writes nothing until a crash (direct-boot safe).
         CrashGuard.install(this)
         // Finishes an erasure a crash interrupted (Law 6); touches CE storage only after unlock.
-        AppErasure.resumeWhenUnlocked(this) { consent.get() }
+        AppErasure.resumeWhenUnlocked(this, consent = { consent.get() })
         AppErasure.resumeWhenTripEnds(this, { consent.get() }, TripService.active)
     }
 }

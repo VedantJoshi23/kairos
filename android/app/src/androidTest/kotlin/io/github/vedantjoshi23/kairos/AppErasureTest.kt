@@ -93,8 +93,10 @@ class AppErasureTest {
         val path = context.getDatabasePath("trip.db").path
         return SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
             listOf("trip", "stop", "alarm", "checklist_item").sumOf { table ->
-                db.rawQuery("SELECT COUNT(*) FROM $table", null).use { it.moveToFirst()
-                    it.getInt(0) }
+                db.rawQuery("SELECT COUNT(*) FROM $table", null).use { cursor ->
+                    cursor.moveToFirst()
+                    cursor.getInt(0)
+                }
             }
         }
     }
@@ -141,7 +143,7 @@ class AppErasureTest {
     @Test fun aPendingRequestFinishesOnResume() = runBlocking {
         seedEverything()
         pendingFile.writeText(ErasureScope.ALL_DATA.name)
-        AppErasure.resumeWhenUnlocked(context) { consent }
+        AppErasure.resumeWhenUnlocked(context, consent = { consent })
         val deadline = System.currentTimeMillis() + RESUME_WAIT_MS
         while (pendingFile.exists() && System.currentTimeMillis() < deadline) Thread.sleep(POLL_MS)
         assertFalse("the request finished", pendingFile.exists())
