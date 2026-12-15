@@ -5447,7 +5447,7 @@ summary: >
   The four release documents were updated to the owner's decisions, local erasure was built
   (DIV-022), the disclosure no longer names parking and the exploration map (DIV-021), About
   credits Photon and FOSSGIS, the in-app privacy link points at the future Pages URL, and the
-  policy page is generated and held back behind a release switch. CI run: RUN_ID_PLACEHOLDER.
+  policy page is generated and held back behind a release switch. CI run 49496767511 green (all gating jobs; API 34 emulator runs ErasureSemanticsTest and TripErasureTest; the API 35/36 legs, informational under part A, fail only in the existing lock-screen alarm tests).
 pipeline: vision
 processed: true
 claims:
