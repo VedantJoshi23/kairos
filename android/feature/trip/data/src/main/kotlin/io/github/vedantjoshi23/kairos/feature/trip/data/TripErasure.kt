@@ -7,9 +7,7 @@ import androidx.room.Query
 import androidx.room.withTransaction
 import io.github.vedantjoshi23.kairos.feature.trip.data.bootrecord.BootRecordStore
 import io.github.vedantjoshi23.kairos.feature.trip.data.bootrecord.TripBootRecordProto
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 
 /**
  * Local erasure queries (Law 6). Every statement names the armed trip's rows to keep, so an armed
@@ -57,7 +55,7 @@ object TripErasure {
     suspend fun tripArmed(context: Context): Boolean =
         TripDatabase.get(context).erasureDao().armedCount() > 0 || BootRecordStore.read(context)?.armed == true
 
-    /** Deletes every ended trip with its stops, notes, checklists and alarms, then compacts the file. */
+    /** Deletes every ended trip with its stops, notes, checklists and alarms, then truncates the log and compacts the file; false if the log could not be truncated. */
     suspend fun deleteEndedTrips(context: Context): Boolean {
         val db = TripDatabase.get(context)
         val dao = db.erasureDao()
@@ -67,8 +65,9 @@ object TripErasure {
             dao.deleteEndedStops()
             dao.deleteEndedTrips()
         }
-        compact(db)
-        return dao.endedRows() == 0
+        // The deletes ran with secure_delete on; the log is truncated and the file compacted.
+        val checkpointed = SecureDelete.checkpointAndCompact(db.openHelper.writableDatabase, "trips")
+        return checkpointed && dao.endedRows() == 0
     }
 
     /** The end-of-trip summary card's store (stop names, unticked items). */
@@ -88,17 +87,5 @@ object TripErasure {
         val trip = context.applicationContext.tripSettings
         trip.edit { it.clear() }
         return AlarmDefaultsStore.reset(context) && trip.data.first().asMap().isEmpty()
-    }
-
-    /**
-     * Folds the write-ahead log into the file and rewrites it, so deleted rows do not linger in
-     * free pages. Best effort: the rows are already gone, and a reader holding the file can make it fail.
-     */
-    private suspend fun compact(db: TripDatabase) = withContext(Dispatchers.IO) {
-        runCatching {
-            val sqlite = db.openHelper.writableDatabase
-            sqlite.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
-            sqlite.execSQL("VACUUM")
-        }
     }
 }

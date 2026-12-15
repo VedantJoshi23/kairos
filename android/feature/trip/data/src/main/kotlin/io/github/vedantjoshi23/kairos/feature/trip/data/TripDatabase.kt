@@ -221,6 +221,7 @@ internal abstract class TripDatabase : RoomDatabase() {
         fun build(context: Context, name: String): TripDatabase =
             Room.databaseBuilder(context.applicationContext, TripDatabase::class.java, name)
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addCallback(SecureDelete.onOpen)
                 .build()
 
         /** CE storage: only call after the user has unlocked the device. */

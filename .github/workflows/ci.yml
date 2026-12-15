@@ -303,6 +303,14 @@ jobs:
             echo "signed=false" >> "$GITHUB_ENV"
           fi
           ./gradlew :app:bundleRelease --console=plain || ./gradlew --refresh-dependencies :app:bundleRelease --console=plain
+      # DIV-024 item 2 (Laws 5, 6): no cloud backup, no device-to-device transfer, in the release build.
+      - name: Backup and device-transfer check (merged release manifest)
+        working-directory: android
+        run: |
+          manifest=$(find app/build/intermediates -path "*merged_manifest*" -path "*elease*" -name AndroidManifest.xml | head -1)
+          echo "Checking $manifest"
+          test -n "$manifest"
+          python3 ../tools/check_backup_manifest.py "$manifest" app/src/main/res/xml
       - name: Check the AAB's signature state (never the debug key)
         working-directory: android
         run: |

@@ -5,6 +5,7 @@ import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import io.github.vedantjoshi23.kairos.erasure.AppErasure
 import io.github.vedantjoshi23.kairos.feature.location.api.ConsentApi
+import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
 import javax.inject.Inject
 
 /**
@@ -21,5 +22,6 @@ class KairosApplication : Application() {
         CrashGuard.install(this)
         // Finishes an erasure a crash interrupted (Law 6); touches CE storage only after unlock.
         AppErasure.resumeWhenUnlocked(this) { consent.get() }
+        AppErasure.resumeWhenTripEnds(this, { consent.get() }, TripService.active)
     }
 }

@@ -19,6 +19,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -107,17 +108,27 @@ object AppErasure {
     /**
      * Retries a pending erasure when the app starts, once the user has unlocked the phone
      * (credential-encrypted storage is unreadable before then). Nothing happens when none is pending.
+     * [isUnlocked] and [register] are injected so the locked path can be tested.
      */
-    fun resumeWhenUnlocked(app: Context, consent: () -> ConsentApi) {
-        val launchResume = { appScope.launch { get(app, consent()).resume() } }
-        if (app.getSystemService(UserManager::class.java)?.isUserUnlocked != false) {
-            launchResume()
-            return
-        }
+    fun resumeWhenUnlocked(
+        app: Context,
+        consent: () -> ConsentApi,
+        isUnlocked: () -> Boolean = { app.getSystemService(UserManager::class.java)?.isUserUnlocked != false },
+        register: (onUnlocked: () -> Unit) -> Unit = { onUnlocked -> registerUnlockReceiver(app, onUnlocked) },
+    ) {
+        ErasureResume.whenUnlocked(isUnlocked, register) { appScope.launch { get(app, consent()).resume() } }
+    }
+
+    /** Also retries each time a trip ends, so a request blocked at start is not left to the next cold start. */
+    fun resumeWhenTripEnds(app: Context, consent: () -> ConsentApi, active: Flow<Boolean>) {
+        appScope.launch { ErasureResume.whenTripEnds(active) { get(app, consent()).resume() } }
+    }
+
+    private fun registerUnlockReceiver(app: Context, onUnlocked: () -> Unit) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 app.unregisterReceiver(this)
-                launchResume()
+                onUnlocked()
             }
         }
         ContextCompat.registerReceiver(app, receiver, IntentFilter(Intent.ACTION_USER_UNLOCKED), ContextCompat.RECEIVER_NOT_EXPORTED)

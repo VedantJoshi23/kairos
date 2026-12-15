@@ -91,4 +91,19 @@ class TripErasureTest {
         assertNull(CommuteModeStore.flow(context).first())
         assertTrue(LockScreenStore.flow(context).first())
     }
+
+    /** DIV-024 item 1: secure_delete and the truncating checkpoint leave no trace of an erased note in the files. */
+    @Test fun anErasedNoteLeavesNoBytesInTheDatabaseOrItsLog() = runBlocking {
+        val marker = "ZQX-MARKER-" + java.util.UUID.randomUUID()
+        val stored = trip("marked", active = false)
+        TripStore.save(context, stored.copy(stops = listOf(stored.stops[0].copy(note = marker))))
+        val dbFile = context.getDatabasePath("trip.db")
+        val wal = java.io.File(dbFile.path + "-wal")
+        val before = dbFile.readBytes() + (if (wal.exists()) wal.readBytes() else ByteArray(0))
+        assertTrue("the marker was stored", String(before, Charsets.ISO_8859_1).contains(marker))
+        assertTrue(TripErasure.deleteEndedTrips(context))
+        assertFalse("not in trip.db", String(dbFile.readBytes(), Charsets.ISO_8859_1).contains(marker))
+        val log = if (wal.exists()) String(wal.readBytes(), Charsets.ISO_8859_1) else ""
+        assertFalse("not in trip.db-wal", log.contains(marker))
+    }
 }

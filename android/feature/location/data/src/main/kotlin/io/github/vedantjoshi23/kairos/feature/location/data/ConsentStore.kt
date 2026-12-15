@@ -16,8 +16,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.vedantjoshi23.kairos.feature.location.api.ConsentApi
 import io.github.vedantjoshi23.kairos.feature.location.api.ConsentKind
 import io.github.vedantjoshi23.kairos.feature.location.api.DisclosureVersion
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -73,6 +71,7 @@ class ConsentStore @Inject constructor(@ApplicationContext context: Context) : C
     private val db by lazy {
         Room.databaseBuilder(context.applicationContext, LocationDatabase::class.java, "location.db")
             .addMigrations(LocationDatabase.MIGRATION_1_2)
+            .addCallback(SecureDelete.onOpen)
             .build()
     }
     private val version = runCatching {
@@ -89,15 +88,8 @@ class ConsentStore @Inject constructor(@ApplicationContext context: Context) : C
 
     override suspend fun eraseAll(): Boolean {
         db.consent().deleteAll()
-        // Folds the log into the file and rewrites it so deleted rows do not linger; best effort.
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val sqlite = db.openHelper.writableDatabase
-                sqlite.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
-                sqlite.execSQL("VACUUM")
-            }
-        }
-        return db.consent().count() == 0
+        val checkpointed = SecureDelete.checkpointAndCompact(db.openHelper.writableDatabase, "consent")
+        return checkpointed && db.consent().count() == 0
     }
 
     override suspend fun isInForce(kind: ConsentKind): Boolean =

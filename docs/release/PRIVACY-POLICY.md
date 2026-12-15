@@ -54,8 +54,9 @@ Kairos's server or anyone else:
 Your current location is used in memory while the app or a trip needs it. Kairos does not
 keep a log of where you have been.
 
-Kairos turns off Android's cloud backup for its data, so this data is not copied to your
-Google account backup.
+Kairos turns off Android's cloud backup and the transfer of its data to a new phone, so this
+data is not copied to your Google account backup and does not move with you when you set up
+another phone. You start fresh there.
 
 **How long it is kept:** until you delete it or remove the app. A finished trip's stops and
 alarms stay on your phone until you delete them. You can delete them yourself, inside Kairos,
@@ -185,7 +186,7 @@ not knowingly collect data from children.
 ## 7. Security
 
 Data stored by Kairos stays in the app's private storage, which other apps cannot read, and is
-excluded from cloud backup. Every network connection the app makes uses HTTPS; the app refuses
+excluded from cloud backup and from transfer to a new phone. Every network connection the app makes uses HTTPS; the app refuses
 plain HTTP. Kairos's server keeps no positions and no IP addresses in its logs, and no
 user-linked records.
 
@@ -218,7 +219,9 @@ Code references for each claim (m8/slice-1, 2026-12-15):
   per-part confirmation, resume on start, refused while a trip is armed), the parts in
   `AndroidErasure.kt`, `feature/trip/data/TripErasure.kt`, `ConsentStore.eraseAll`,
   `feature/map/platform/MapCaches.kt`, and the rows in `settings/ErasureSettings.kt`.
-  `android:allowBackup="false"` in `app/src/main/AndroidManifest.xml`. No LocationFix log exists.
+  `android:allowBackup="false"`, `dataExtractionRules` (cloud backup and device transfer exclude
+  every domain) and `fullBackupContent="false"` in `app/src/main/AndroidManifest.xml`; the
+  databases delete with `secure_delete` and a truncating checkpoint. No LocationFix log exists.
 - Location: manifest removes `ACCESS_BACKGROUND_LOCATION`; `TripService` is
   `foregroundServiceType="location"`, started from the user's Start action;
   `DisclosureScreen.kt` (v1.1.0 wording, KC-242); withdrawal in `settings/SettingsScreen.kt`.

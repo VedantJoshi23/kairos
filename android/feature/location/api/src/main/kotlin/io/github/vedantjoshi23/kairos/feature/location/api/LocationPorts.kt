@@ -53,8 +53,10 @@ interface ConsentApi {
 
 /**
  * The prominent disclosure's wording, recorded with each consent (FEAT-LOCATION-CONSENT v1.1.0
- * §3). A consent of an earlier wording still covers alarms, locate-me, parking and reveal; route
- * and order requests and guidance need [ROUTES] or later, shown before the first such request.
+ * §3; v1.2.0). A consent of an earlier wording still covers alarms and locate-me, and (from [ROUTES])
+ * route and order requests and guidance. A consent never covers a purpose added later: parking and
+ * reveal will need the version that adds their lines, shown before their first use, and the reveal
+ * gate's `disclosureListsExploration` must come from `inForceVersion` at least that version.
  */
 object DisclosureVersion {
     /** v1.0.0: alarms, locate-me, parking and the exploration map. */
