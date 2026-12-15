@@ -80,6 +80,9 @@ class AlarmScreenSemanticsTest {
 
     private val arrival = AlarmShown(AlertKind.ARRIVAL, "B-alarm", null, null, null, null)
 
+    // From API 35 the host's safe-drawing insets shrink the viewport on the emulator, and the clock
+    // and ring above the title can push it below the fold (DIV-023). The content scrolls, so
+    // each line is scrolled to before it is asserted visible; the pinned actions never scroll.
     private fun show(
         cards: List<RingingCard>,
         shown: AlarmShown = arrival,
@@ -116,7 +119,7 @@ class AlarmScreenSemanticsTest {
     fun twoStopsRingingShowTwoCardsNewestFirstEachWithItsOwnButtons() {
         // B rang last, so it is first, and its buttons are the pinned ones.
         show(listOf(card("B", "z"), card("A", "x", "y")))
-        rule.onNodeWithText("2 alarms ringing").assertIsDisplayed()
+        rule.onNodeWithText("2 alarms ringing").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag(AlarmTags.HEADLINE).assert(
             SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("2 alarms ringing. Arriving at B. 1 item: z")),
         )
@@ -166,7 +169,7 @@ class AlarmScreenSemanticsTest {
     fun checklistItemsAreCheckboxesThatTick() {
         show(listOf(card("A", "x", "y")))
         // One ringing alarm keeps the slice-1 layout: its title, then its checklist.
-        rule.onNodeWithText("300 m alarm · A").assertIsDisplayed()
+        rule.onNodeWithText("300 m alarm · A").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag(AlarmTags.HEADLINE).assert(
             SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("300 m alarm · A. Arriving at A. 2 items: x, y")),
         )
@@ -212,7 +215,7 @@ class AlarmScreenSemanticsTest {
     @Test
     fun withDetailsHiddenTheLockedScreenShowsTheStopAndAlarmOnly() {
         show(listOf(card("A", "x", "y", note = "Back door")), showOnLockScreen = false, locked = true)
-        rule.onNodeWithText("300 m alarm · A").assertIsDisplayed()
+        rule.onNodeWithText("300 m alarm · A").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Within 300 m of A").assertExists()
         rule.onNodeWithText("Unlock to see 2 items").assertExists()
         rule.onAllNodesWithContentDescription("x, not got").assertCountEquals(0)
@@ -248,7 +251,7 @@ class AlarmScreenSemanticsTest {
     fun withNoTripTheArrivalScreenIsTheSliceOneScreen() {
         val shown = AlarmShown(AlertKind.ARRIVAL, null, 10_000.0, 9_600.0, null, null)
         show(emptyList(), shown = shown)
-        rule.onNodeWithText("You're nearly there").assertIsDisplayed()
+        rule.onNodeWithText("You're nearly there").performScrollTo().assertIsDisplayed()
         rule.onNodeWithContentDescription("Dismiss arrival alarm").assertHeightIsAtLeast(64.dp).performClick()
         assertEquals(listOf<String?>(null), dismissed)
     }
