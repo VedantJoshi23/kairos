@@ -46,16 +46,21 @@ object AlarmEditRequest {
 
     /** Each stop's edits in the order sent, or null when the intent is malformed (arrays of different lengths, none). */
     internal fun parse(intent: Intent): List<Pair<StopId, List<AlarmEdit>>>? {
-        val stops = intent.getStringArrayExtra(EXTRA_ALARM_STOPS)
-        val ids = intent.getStringArrayExtra(EXTRA_ALARM_IDS)
-        val radii = intent.getDoubleArrayExtra(EXTRA_RADII)
-        if (stops == null || ids == null || radii == null) return null
-        if (!sameSize(stops.size, ids.size, radii.size)) return null
+        val (stops, ids, radii) = arrays(intent) ?: return null
         val edits = ids.indices.map { i -> stops[i] to AlarmEdit(AlarmId(ids[i]), radii[i], TripService.triggerModeExtra(intent, i)) }
         return edits.groupBy({ it.first }, { it.second }).map { (stop, list) -> StopId(stop) to list }
     }
 
-    private fun sameSize(stops: Int, ids: Int, radii: Int): Boolean = stops > 0 && stops == ids && ids == radii
+    /** The stop, id and radius arrays when present, non-empty and of one length; else null. */
+    private fun arrays(intent: Intent): Triple<Array<String>, Array<String>, DoubleArray>? {
+        val stops = intent.getStringArrayExtra(EXTRA_ALARM_STOPS)
+        val ids = intent.getStringArrayExtra(EXTRA_ALARM_IDS)
+        val radii = intent.getDoubleArrayExtra(EXTRA_RADII)
+        return if (stops != null && ids != null && radii != null) sameLength(stops, ids, radii) else null
+    }
+
+    private fun sameLength(stops: Array<String>, ids: Array<String>, radii: DoubleArray): Triple<Array<String>, Array<String>, DoubleArray>? =
+        if (stops.isNotEmpty() && stops.size == ids.size && ids.size == radii.size) Triple(stops, ids, radii) else null
 
     /**
      * Applies [intent] to [session]. Null when it has no request id (nothing to report; a valid save is still
