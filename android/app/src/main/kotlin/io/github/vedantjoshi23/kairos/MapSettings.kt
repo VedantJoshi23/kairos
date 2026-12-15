@@ -20,6 +20,7 @@ class MapSettings(private val context: Context) {
     private val reduceMotionKey = booleanPreferencesKey("reduce_motion")
     private val welcomeSeenKey = booleanPreferencesKey("welcome_seen")
     private val pinHintDoneKey = booleanPreferencesKey("pin_hint_done")
+    private val approxChipDismissedKey = booleanPreferencesKey("approx_chip_dismissed")
 
     fun skin(default: String): Flow<String> = context.settings.data.map { it[skinKey] ?: default }
     fun flat(default: Boolean): Flow<Boolean> = context.settings.data.map { it[flatKey] ?: default }
@@ -27,6 +28,13 @@ class MapSettings(private val context: Context) {
     val reduceMotion: Flow<Boolean> = context.settings.data.map { it[reduceMotionKey] ?: false }
     val welcomeSeen: Flow<Boolean> = context.settings.data.map { it[welcomeSeenKey] ?: false }
     val pinHintDone: Flow<Boolean> = context.settings.data.map { it[pinHintDoneKey] ?: false }
+
+    /** The "Approximate location" chip was dismissed with "Not now"; cleared when the access changes (DIV-027). */
+    val approxChipDismissed: Flow<Boolean> = context.settings.data.map { it[approxChipDismissedKey] ?: false }
+
+    suspend fun setApproxChipDismissed(dismissed: Boolean) {
+        context.settings.edit { it[approxChipDismissedKey] = dismissed }
+    }
 
     suspend fun setSkin(id: String) {
         context.settings.edit { it[skinKey] = id }

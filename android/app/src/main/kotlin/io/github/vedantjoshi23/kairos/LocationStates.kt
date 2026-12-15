@@ -2,6 +2,7 @@ package io.github.vedantjoshi23.kairos
 
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AssistChip
@@ -10,6 +11,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -53,9 +55,19 @@ object LocationStates {
     /**
      * No permission wins (it is the one thing the user can fix in a tap), then approximate-only, then
      * waiting for a first fix, then a stale one. [asked] is true once location was asked for or declined.
-     * [fixAgeMs] is null before any fix.
+     * [fixAgeMs] is null before any fix. A user who was asked and has no consent in force (declined or
+     * withdrawn) is NO_PERMISSION even with the Android permission still granted: locating needs both
+     * (FEAT-LOCATION-CONSENT; DIV-027). One who was never asked stays OK.
      */
-    fun of(access: LocationAccess, asked: Boolean, locating: Boolean, fixAgeMs: Long?, onTrip: Boolean): LocationState = when {
+    fun of(
+        access: LocationAccess,
+        asked: Boolean,
+        locating: Boolean,
+        fixAgeMs: Long?,
+        onTrip: Boolean,
+        consentInForce: Boolean,
+    ): LocationState = when {
+        asked && !consentInForce -> LocationState.NO_PERMISSION
         !access.permissionGranted -> if (asked) LocationState.NO_PERMISSION else LocationState.OK
         !access.precise -> LocationState.APPROXIMATE_ONLY
         locating || (onTrip && fixAgeMs == null) -> LocationState.WAITING
@@ -70,7 +82,14 @@ object LocationStates {
  * no location request: it only reads what is already known (Law 3).
  */
 @Composable
-internal fun rememberLocationState(access: LocationAccessProvider, asked: Boolean, locating: Boolean, me: LocationFixDto?, onTrip: Boolean): LocationState {
+internal fun rememberLocationState(
+    access: LocationAccessProvider,
+    asked: Boolean,
+    consentInForce: Boolean,
+    locating: Boolean,
+    me: LocationFixDto?,
+    onTrip: Boolean,
+): LocationState {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var current by remember { mutableStateOf(access.current()) }
     DisposableEffect(lifecycle) {
@@ -85,7 +104,7 @@ internal fun rememberLocationState(access: LocationAccessProvider, asked: Boolea
             delay(10_000)
         }
     }
-    return LocationStates.of(current, asked, locating, me?.let { (now - it.elapsedMs).coerceAtLeast(0L) }, onTrip)
+    return LocationStates.of(current, asked, locating, me?.let { (now - it.elapsedMs).coerceAtLeast(0L) }, onTrip, consentInForce)
 }
 
 /**
@@ -94,11 +113,20 @@ internal fun rememberLocationState(access: LocationAccessProvider, asked: Boolea
  * fix there is the trip's own business (R3 raises the loud alert), never this chip's.
  */
 @Composable
-internal fun LocationStateChip(state: LocationState, onEnable: () -> Unit, onMakePrecise: () -> Unit, onUpdate: (() -> Unit)?) {
+internal fun LocationStateChip(
+    state: LocationState,
+    onEnable: () -> Unit,
+    onMakePrecise: () -> Unit,
+    onUpdate: (() -> Unit)?,
+    onNotNow: () -> Unit = {},
+) {
     when (state) {
         LocationState.OK -> Unit
         LocationState.NO_PERMISSION -> LocationOffChip(onEnable)
-        LocationState.APPROXIMATE_ONLY -> ActionChip("Approximate location · Make precise", KairosIcons.LocationSearching, onMakePrecise)
+        LocationState.APPROXIMATE_ONLY -> Row(verticalAlignment = Alignment.CenterVertically) {
+            ActionChip("Approximate location · Make precise", KairosIcons.LocationSearching, onMakePrecise)
+            TextButton(onClick = onNotNow, modifier = Modifier.padding(bottom = 8.dp).heightIn(min = 48.dp)) { Text("Not now") }
+        }
         LocationState.STALE ->
             if (onUpdate != null) {
                 ActionChip("Location is out of date · Update", KairosIcons.Schedule, onUpdate)

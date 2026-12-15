@@ -304,7 +304,14 @@ class MainActivity : ComponentActivity() {
         var showDisclosure by remember { mutableStateOf(false) }
         var disclosed by remember { mutableStateOf(false) }
         var declined by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) { disclosed = consent.isInForce(ConsentKind.LOCATION_DISCLOSURE) }
+        // Asked before = a consent record exists, so a decline or withdrawal still counts after a restart (DIV-027).
+        var askedBefore by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            disclosed = consent.isInForce(ConsentKind.LOCATION_DISCLOSURE)
+            askedBefore = consent.wasAsked(ConsentKind.LOCATION_DISCLOSURE)
+            // Settings' readiness "Fix" for a consent not in force comes back here to show the disclosure.
+            if (DisclosureRequest.take() && !disclosed) showDisclosure = true
+        }
         val routeConsent = rememberRouteConsent(consent, routeGate)
         var pendingAfterConsent by remember { mutableStateOf<(() -> Unit)?>(null) }
         var me by remember { mutableStateOf<LocationFixDto?>(null) }
@@ -490,7 +497,9 @@ class MainActivity : ComponentActivity() {
         RouteConsentPrompt(routeConsent, wantsRoadRoute(pathStops, pathMode, me != null), otherDisclosureOpen = showDisclosure) { disclosed = true }
         // The previewed route, drawn while its pin is open (no trip running); it replaces the errand line.
         val routeLine = if (destination != null && !tripActive) RouteText.line(routeState) else emptyList()
-        val locState = rememberLocationState(access, declined || disclosed, locating, me, tripActive || simulating)
+        val locState = rememberLocationState(access, declined || askedBefore || disclosed, disclosed, locating, me, tripActive || simulating)
+        val approxDismissed by settings.approxChipDismissed.collectAsState(initial = true)
+        LaunchedEffect(locState) { if (locState != LocationState.APPROXIMATE_ONLY && approxDismissed) settings.setApproxChipDismissed(false) }
         val locateState = when {
             locating -> LocateState.SEARCHING
             locState == LocationState.NO_PERMISSION -> LocateState.DENIED
@@ -596,10 +605,11 @@ class MainActivity : ComponentActivity() {
                     aboveSlot = {
                         SnackbarHost(snackbar)
                         LocationStateChip(
-                            locState,
+                            if (locState == LocationState.APPROXIMATE_ONLY && approxDismissed) LocationState.OK else locState,
                             onEnable = { withLocation { locateOnce() } },
                             onMakePrecise = { openPreflightFix(PreflightItem.PRECISION, ctx) { withLocation {} } },
                             onUpdate = if (tripActive) null else ({ withLocation { locateOnce() } }),
+                            onNotNow = { scope.launch { settings.setApproxChipDismissed(true) } },
                         )
                     },
                     bottomSlot = {
@@ -767,6 +777,7 @@ class MainActivity : ComponentActivity() {
                 showDisclosure = false
                 pendingAfterConsent = null
                 declined = true
+                askedBefore = true
             }
             DisclosureDialog(
                 onAccept = {

@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import io.github.vedantjoshi23.kairos.CrashGuard
+import io.github.vedantjoshi23.kairos.DisclosureRequest
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
 import io.github.vedantjoshi23.kairos.core.designsystem.ThemeMode
 import io.github.vedantjoshi23.kairos.core.designsystem.systemAnimationsOff
@@ -160,7 +161,10 @@ internal fun SettingsScreen(deps: SettingsDeps, onBack: () -> Unit, onNavigate: 
             modifier = Modifier.clickable(onClickLabel = "Change the default vibration") { editVibration = true },
         )
         SettingRow(headline = "Snooze", supporting = "2 minutes", leading = KairosIcons.Snooze)
-        AlarmReadinessRows()
+        AlarmReadinessRows(deps.consent) {
+            DisclosureRequest.request()
+            onBack()
+        }
         // FEAT-ERRAND-TRIP §3 "Lock-screen privacy", default on. Dismiss and Snooze work either way.
         SwitchRow(
             headline = "Show stop details on the lock screen",

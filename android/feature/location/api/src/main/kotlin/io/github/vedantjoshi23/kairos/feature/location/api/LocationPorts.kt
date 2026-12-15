@@ -34,6 +34,13 @@ interface ConsentApi {
     suspend fun withdraw(kind: ConsentKind)
     suspend fun isInForce(kind: ConsentKind): Boolean
 
+    /**
+     * True once the user was shown this disclosure, whatever they chose: a declined or withdrawn
+     * consent leaves its record (Law 12). False for a user who was never asked, so the map does not
+     * nag them (DIV-027).
+     */
+    suspend fun wasAsked(kind: ConsentKind): Boolean = false
+
     /** When the consent now in force was given (wall-clock ms), or null if none is in force. Read-only, for Settings. */
     suspend fun recordedAtMillis(kind: ConsentKind): Long? = null
 

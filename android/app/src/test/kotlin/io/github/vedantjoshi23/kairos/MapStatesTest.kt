@@ -23,7 +23,8 @@ class MapStatesTest {
         locating: Boolean = false,
         ageMs: Long? = 5_000,
         onTrip: Boolean = false,
-    ) = LocationStates.of(access, asked, locating, ageMs, onTrip)
+        consentInForce: Boolean = true,
+    ) = LocationStates.of(access, asked, locating, ageMs, onTrip, consentInForce)
 
     @Test fun aFirstTimeUserWithNoPermissionIsNeverNagged() {
         assertEquals(LocationState.OK, state(granted.copy(permissionGranted = false, precise = false), asked = false, ageMs = null))
@@ -31,6 +32,20 @@ class MapStatesTest {
 
     @Test fun afterADeclineOrARevokeTheChipOffersTheWayBack() {
         assertEquals(LocationState.NO_PERMISSION, state(granted.copy(permissionGranted = false, precise = false), asked = true, ageMs = null))
+    }
+
+    @Test fun aDeclinedConsentWithThePermissionStillGrantedIsLocationOff() {
+        // DIV-027 / s10: the Android permission is granted, but the user declined the disclosure.
+        assertEquals(LocationState.NO_PERMISSION, state(asked = true, consentInForce = false))
+    }
+
+    @Test fun aWithdrawnConsentWithThePermissionStillGrantedIsLocationOff() {
+        assertEquals(LocationState.NO_PERMISSION, state(asked = true, consentInForce = false, ageMs = null, onTrip = true))
+        assertEquals(LocationState.NO_PERMISSION, state(granted.copy(precise = false), asked = true, consentInForce = false))
+    }
+
+    @Test fun neverAskedStaysQuietEvenWithoutConsent() {
+        assertEquals(LocationState.OK, state(asked = false, consentInForce = false))
     }
 
     @Test fun approximateOnlyIsSaidBeforeAnythingElseOncePermissionIsGiven() {

@@ -29,11 +29,11 @@ import org.junit.runner.RunWith
 class MapStatesSemanticsTest {
     @get:Rule val rule = createComposeRule()
 
-    private fun chip(state: LocationState, fontScale: Float = 1f, onEnable: () -> Unit = {}, onPrecise: () -> Unit = {}, onUpdate: (() -> Unit)? = {}) {
+    private fun chip(state: LocationState, fontScale: Float = 1f, onEnable: () -> Unit = {}, onPrecise: () -> Unit = {}, onUpdate: (() -> Unit)? = {}, onNotNow: () -> Unit = {}) {
         rule.setContent {
             val base = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale)) {
-                KairosTheme { LocationStateChip(state, onEnable, onPrecise, onUpdate) }
+                KairosTheme { LocationStateChip(state, onEnable, onPrecise, onUpdate, onNotNow) }
             }
         }
     }
@@ -56,6 +56,13 @@ class MapStatesSemanticsTest {
         chip(LocationState.APPROXIMATE_ONLY, fontScale = 2f, onPrecise = { precise++ })
         rule.onNodeWithText("Approximate location · Make precise").assertHasClickAction().performClick()
         rule.runOnIdle { assertEquals(1, precise) }
+    }
+
+    @Test fun theApproximateChipHasANotNowThatIsA48dpButton() {
+        var notNow = 0
+        chip(LocationState.APPROXIMATE_ONLY, onNotNow = { notNow++ })
+        rule.onNodeWithText("Not now").assertHasClickAction().assertTouchHeightIsEqualTo(48.dp).performClick()
+        rule.runOnIdle { assertEquals(1, notNow) }
     }
 
     @Test fun waitingIsAnnouncedAndHasNothingToTap() {

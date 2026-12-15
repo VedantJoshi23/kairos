@@ -61,4 +61,17 @@ class AlarmReadinessTest {
         assertFalse(status(3).ok)
         assertTrue(status(4).ok)
     }
+
+    @Test fun consentNotInForceIsALocationWarningWhoseFixIsTheDisclosure() {
+        // DIV-027: the Android permission is on, but the user declined or withdrew the disclosure.
+        val row = AlarmReadiness.rows(ready.copy(disclosureRecorded = false)).last()
+        assertFalse(row.ok)
+        assertEquals("Not agreed. Alarms need location.", row.status)
+        assertEquals(PreflightItem.DISCLOSURE, row.item)
+        // The other three rows are unaffected.
+        assertEquals(listOf(true, true, true, false), AlarmReadiness.rows(ready.copy(disclosureRecorded = false)).map { it.ok })
+        // Without the permission too, the consent still comes first.
+        assertEquals(PreflightItem.DISCLOSURE, AlarmReadiness.rows(ready.copy(disclosureRecorded = false, locationPermissionGranted = false)).last().item)
+        assertEquals(PreflightItem.LOCATION_PERMISSION, AlarmReadiness.rows(ready.copy(locationPermissionGranted = false)).last().item)
+    }
 }

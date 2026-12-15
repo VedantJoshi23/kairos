@@ -95,6 +95,8 @@ class ConsentStore @Inject constructor(@ApplicationContext context: Context) : C
     override suspend fun isInForce(kind: ConsentKind): Boolean =
         db.consent().latest(kind.name)?.let { it.granted && it.withdrawnAtMs == null } ?: false
 
+    override suspend fun wasAsked(kind: ConsentKind): Boolean = db.consent().latest(kind.name) != null
+
     override suspend fun inForceVersion(kind: ConsentKind): Int? =
         db.consent().latest(kind.name)?.takeIf { it.granted && it.withdrawnAtMs == null }?.disclosureVersion
 
