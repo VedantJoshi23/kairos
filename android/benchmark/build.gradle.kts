@@ -34,6 +34,14 @@ kotlin {
     jvmToolchain(17)
 }
 
+// Only the benchmark variant is meant to run: the debug one would measure a debuggable app, which
+// Macrobenchmark refuses, and `connectedDebugAndroidTest` (the emulator job) must not pick it up.
+androidComponents {
+    beforeVariants(selector().all()) { variant ->
+        variant.enable = variant.buildType == "benchmark"
+    }
+}
+
 dependencies {
     implementation(libs.androidx.test.ext.junit)
     implementation(libs.androidx.benchmark.macro.junit4)
