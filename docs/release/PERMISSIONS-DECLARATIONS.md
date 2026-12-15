@@ -137,10 +137,10 @@ requested (Law 3), so the background-location form does not appear.
 
 **Prominent disclosure** (User Data policy 10144311; location policy 9799150): shown in normal
 use before the runtime prompt, uses the word "location", lists the features, needs an
-affirmative action, and treats leaving the screen as "Not now". `DisclosureScreen.kt` (v1.1.0,
-reviewed in KC-242) says "Kairos uses your location", lists arrival alarms, locate me, parking,
-exploration map, and road routes and turn-by-turn guidance (naming the server and the
-OpenStreetMap routing service), states "During a trip you start, Kairos collects location even
+affirmative action, and treats leaving the screen as "Not now". `DisclosureScreen.kt` (v1.1.0 wording
+reviewed in KC-242, narrowed by FEAT-LOCATION-CONSENT v1.2.0, KC-268) says "Kairos uses your
+location", lists arrival alarms, locate me, and road routes and turn-by-turn guidance (naming the
+server and the OpenStreetMap routing service), states "During a trip you start, Kairos collects location even
 when the app is closed or not in use, until the trip ends. It never collects location in the
 background otherwise.", and has Continue and Not now (system back is Not now).
 
@@ -157,6 +157,8 @@ before release, either remove those two rows (a text-only change to the Frozen v
 which needs a FEAT-LOCATION-CONSENT patch and the proxy's review) or leave them and never show
 them in the listing. Recommended: remove them in the release build; the rows come back with
 the features. Not escalated (no Law changes; the proxy can review the patch).
+*Closed 2026-12-15:* the rows are removed (DIV-021) and the owner proxy ratified it as
+FEAT-LOCATION-CONSENT v1.2.0 (KC-268); `DisclosureVersion.CURRENT` stays 2.
 
 ## 4. Notifications (`POST_NOTIFICATIONS`)
 
@@ -210,7 +212,7 @@ constant is changed in a code commit. Not done here: publishing to Pages is outs
 | F2 | Full-screen intent not auto-granted | Medium | Listing leads with the alarm; graceful fallback already built | Escalated |
 | F4 | Privacy policy link is the repo | Certain if unfixed | Host the policy; change `Links.PRIVACY_POLICY` | Escalated (hosting, identity) |
 | F5 | Play requires the developer's public contact details on the listing; FOSSGIS terms require an operator e-mail on the store listing and the website (KC-249) | Certain | `{{OPERATOR_EMAIL}}` filled at release | Escalated |
-| F3 | Disclosure names parking and exploration map | Low | Remove the two rows for this release | Proxy |
+| F3 | Disclosure names parking and exploration map | Closed | Rows removed (DIV-021); ratified as FEAT-LOCATION-CONSENT v1.2.0 (KC-268) | Proxy |
 | F6 | FOSSGIS terms forbid high-traffic and commercial use, and FOSSGIS may withdraw permission; Play-scale guidance could exceed fair use | Low at launch | Caps already in the gateway (4/min, 30/h guidance; 1 req/s shared pace); watch `/metrics`; self-host or a paid router needs the owner (Law 7) | Escalated (watch item) |
 
 ## Sources (read 2026-12-15)

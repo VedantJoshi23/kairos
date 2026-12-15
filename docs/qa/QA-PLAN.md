@@ -227,7 +227,7 @@ have one, an **Android 15** phone, with the release-signed-for-test build (RELEA
 or fail with the Android version and phone model goes in the report.
 
 - [ ] 15.1 **Lock-screen alarm.** Arm a trip to a stop a few minutes away (or use the demo-free "test alarm" path you used in section 8). Lock the phone with a swipe lock and a PIN lock in turn. When the alarm fires the alarm screen shows over the lock screen, rings and vibrates, and Dismiss and Snooze work without unlocking.
-- [ ] 15.2 **No-service alert under Do Not Disturb.** Arm a trip, turn Do Not Disturb on with "alarms allowed", then kill the app and its service (Settings, Apps, Kairos, Force stop). Within the watchdog window the "Trip alarm interrupted" alert appears, rings on the alarm stream and vibrates, repeating until you act, with the screen locked and unlocked.
+- [ ] 15.2 **No-service alert under Do Not Disturb.** Arm a trip, turn Do Not Disturb on with "alarms allowed", then end the service **without Force stop**: restart the phone (Do Not Disturb stays on), or use the 8.3 method. Do not use Force stop: it cancels the watchdog and is the known silent limit (8.11), so it cannot pass (owner-proxy ruling on DIV-023). The "Trip alarm interrupted" alert appears, rings on the alarm stream at full alarm volume and vibrates, repeating until you act, with the screen locked and unlocked. Record how long it took.
 - [ ] 15.3 **Interrupted alert before unlock.** Arm a trip, restart the phone and do not unlock it. Before the first unlock the "Trip alarm interrupted" screen or notification shows the headline and the stop names, rings, and says "Unlock to resume"; after unlock it says "Open Kairos to resume" and resumes the trip.
 
 ## Reporting back

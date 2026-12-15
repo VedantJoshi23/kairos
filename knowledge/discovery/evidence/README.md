@@ -5602,6 +5602,112 @@ claims:
 
 ---
 
+## EVD-096
+
+```yaml
+id: EVD-096
+type: conversation
+source: >
+  Owner-proxy review (ADR-0001; PRM-REVIEW) of DIV-021, DIV-022 and DIV-023 on m8/slice-1 at
+  d991a87, 2026-12-15. Read: CONST-CORE Laws 1, 5, 6, 13 and 14; FEAT-LOCATION-CONSENT v1.1.0;
+  FEAT-LOCAL-ERASURE v1.0.1; STD-TESTING rules 2 and 4; Oriveda ADR-0007 rule 3; KC-092, KC-242,
+  KC-259, KC-263, KC-267; docs/release (PERMISSIONS-DECLARATIONS, PRIVACY-POLICY, DATA-SAFETY,
+  RELEASE-CHECKLIST) and QA-PLAN sections 8, 14 and 15. Code: DisclosureScreen.kt,
+  LocationPorts.kt (DisclosureVersion), ConsentStore.kt, CollectionPolicy.kt; LocalErasure.kt,
+  AndroidErasure.kt, FilePendingErasure.kt, ErasureSettings.kt, KairosApplication.kt,
+  TripLocalData.kt, TripErasure.kt, LockScreenStore.kt, MapCaches.kt, MapSettings.kt,
+  Bootstrap.kt, CrashGuard.kt, the app manifest, LocalErasureTest; Alerts.kt (Channels,
+  Vibration, AlarmSound, InterruptedNotifier), the AlarmActivity manifest entry,
+  DndAndLockScreenTest, InterruptedAlertTest, SafetyDevice, and the CI emulator matrix. No
+  Gradle run, no device, and no web read: the Android platform behaviours named below
+  (device-to-device transfer, notification cooldown, AudioHardening) are the proxy's knowledge,
+  so the claims that rest on them are marked for verification.
+received: 2026-12-15
+summary: >
+  Rulings on the three open release-preparation divergences. DIV-021 is approved as
+  FEAT-LOCATION-CONSENT v1.2.0 with DisclosureVersion.CURRENT kept at 2. DIV-022 is approved as
+  FEAT-LOCAL-ERASURE v1.1.0, with code follow-ups opened as DIV-024 (items 1 to 3 block release).
+  For DIV-023 the interim is accepted for release gating only: investigation slice D1 comes
+  before any new feature slice, QA-PLAN 15.2 is corrected (it used Force stop, which cannot
+  raise the alert), and the exit rule is tightened.
+pipeline: vision
+processed: true
+claims:
+  - id: KC-268
+    statement: >
+      Owner proxy ruled on DIV-021 on 2026-12-15: the disclosure without the Parking and
+      Exploration map lines is approved, and DisclosureVersion.CURRENT stays 2. It is written
+      as FEAT-LOCATION-CONSENT v1.2.0 (Frozen), a normal revision because it rewrites an
+      acceptance criterion: the disclosure names every built location feature and no other.
+      It also adds a rule: a feature that adds a purpose adds its line and a new
+      DisclosureVersion in the same change, and its gate requires a consent of at least that
+      version; earlier consents, including v1, which named parking, never cover it.
+      FEAT-LOCATION-CONSENT §9's KC-092 review is met for v1.2.0.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-096, EVD-093, EVD-019, EVD-083]
+    investigation: recommendations
+    notes: >
+      Why no bump: versions follow purposes (v1.1.0 §3). Narrowing adds none. The app is
+      unreleased, so no public v2 record was made with the wider text. Play's
+      prominent-disclosure rules want an accurate description of the collection and its use,
+      and naming unbuilt features would itself be inaccurate. Not escalated: no Law changes,
+      the listing copy is unchanged, and the policy risk goes down. Follow-up: DIV-024 item 6
+      (the DisclosureVersion KDoc says the opposite of the new rule).
+  - id: KC-269
+    statement: >
+      Owner proxy ruled on DIV-022 on 2026-12-15: local erasure as built is approved as
+      FEAT-LOCAL-ERASURE v1.1.0 (Frozen). It adds §10, the release build before slices 2 and 4
+      (orchestrator in app/, request in no-backup storage, the parts that exist, the two
+      Settings actions); the running-trip rule in §7; and three no-residue rules in §3 (secure
+      deletion with a checked WAL checkpoint; exclusion from cloud backup and device-to-device
+      transfer; a device check that no user file remains). §9 adds an instrumented test of the
+      device wiring. Law 1 holds by construction: erasure is blocked before anything is written,
+      and every delete keeps the armed trip's rows and boot record. Every on-device store found
+      in the code is covered by a part. DIV-024 tracks the code: items 1 to 3 (secure_delete and
+      checkpoint, dataExtractionRules, AppErasureTest) block release; items 4 to 6 (a testable
+      after-unlock resume, a retry when the trip ends, the DisclosureVersion KDoc) are due
+      2027-01-15.
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-096, EVD-094]
+    investigation: technical-debt
+    notes: >
+      Confidence 90: the store list comes from a code search, not a device listing.
+      RELEASE-CHECKLIST section 6 adds that listing as a device check. The device-to-device
+      finding rests on Android 12's documented behaviour change (allowBackup="false" no longer
+      stops device-to-device transfer for apps targeting 31 or later) as the proxy knows it;
+      the implementer confirms it against the current Android documentation while doing item 2.
+      The MapLibre clear and the cache-directory confirmation become device checks, not
+      blockers.
+  - id: KC-270
+    statement: >
+      Owner proxy ruled on DIV-023 on 2026-12-15. Informational API 35 and 36 legs plus
+      release-blocking QA-PLAN section 15 device checks are acceptable for release gating,
+      because API 34 still gates every STD-TESTING rule 2 test. They are not enough to resume
+      feature work. Investigation slice D1, time-boxed to one slice, is the next code slice
+      before any new feature slice. It tests three hypotheses: H1, cross-test notification
+      cooldown silencing the four no-service failures (sound and vibration fail together);
+      H2, AudioHardening, judged a likely red herring; H3, a harness cause for the lock-screen
+      alarm screen (the full-screen-intent appop grant, or the display state after
+      KEYCODE_SLEEP). QA-PLAN 15.2 killed the app with Force stop, which can never raise the
+      alert, and now uses a restart or the 8.3 method. The exit rule closes the row code-fixed
+      either when the tests are green, or when a KC at confidence 85 or higher names the cause
+      from an experiment that flips the result, the image-only skip cites that KC, and section 15
+      passes on an Android 16 phone. "accepted" is not a log status.
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-096, EVD-095]
+    investigation: technical-architecture
+    notes: >
+      The hypotheses are inferences from the test code and the failure pattern, not observed
+      causes. The cooldown setting's key and its default on the API 36 image are to be verified.
+      If H2 turns out real (the system mutes the notification sound of a background uid), the
+      R25 path fails silently on Android 16: a Law 1 defect to escalate to the owner at once.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

@@ -83,9 +83,10 @@ rule 1).
 | DIV-018 | `FEAT-ERRAND-TRIP` §3 "Adding stops" (a place card or Codex entry offers 'Add as stop'), §2 "via app/"; `FEAT-PLACE-SEARCH` §3 (the place card offers 'Wake me', 'Mark as…' and 'Route') | A Codex entry offers 'Add as stop'; the place card offers 'Route' | S1: the place card offers 'Add as stop' while planning and during a trip (the 'Wake me' handoff adds a stop when a trip exists, §2). Not built: 'Add as stop' from a Codex entry, because the Codex (FEAT-CODEX-PARKING) does not exist (DIV-011). During a trip the place card offers 'Add as stop N' and Close, with no 'Route': the single-leg preview is drawn only with no trip running, and once added the stop joins the trip's own line. Resolved by owner-proxy ruling 2026-12-15: FEAT-PLACE-SEARCH v1.2.2 §3 drops 'Route' from the mid-trip card; the Codex half moved to DIV-011 (KC-254). See Notes | `m8/slice-1` (S1) | spec-updated | 2027-03-31 | 2026-12-15 |
 | DIV-019 | `ADR-0013` point 4 and Options; `FEAT-TURN-BY-TURN` §2, §3, §4, §7 (v0.2.0); `DOM-ROUTING` §2, §4 (v1.2.0) | Guidance wraps MapLibre `navigation-core` 5.x (its route progress, off-route, leg arrival, dead reckoning) behind `RoutingApi.startGuidance` and friends | N2: an in-house engine in `feature/routing/domain` behind a sibling `GuidanceApi` (navigation-core 5.0.1 needs Kotlin 2.4, KC-252); the banner sits in the map's top column with "Next stop"; banner, follow and TTS wiring in `app/`. Resolved by owner-proxy ruling 2026-12-15: ADR-0013 v0.2.0, FEAT-TURN-BY-TURN v0.3.0 and DOM-ROUTING v1.3.0 ratify the engine; the fix-source part (item 3) is not ratified and moves to DIV-020 (KC-253). See Notes | `m8/slice-1` (N2) | spec-updated | 2027-01-31 | 2026-12-15 |
 | DIV-020 | `FEAT-TURN-BY-TURN` v0.3.0 §2, §3 (Starting and stopping; Map), §9; `DOM-LOCATION` v1.1.0 §4 (GUIDANCE hint); `ADR-0013` point 8 | Guidance consumes trip-scope fixes with the GUIDANCE cadence hint for the trip's lifetime; stopping it restores adaptive sampling (test); BC1 gets a superset of NORMAL fixes (test); voice takes transient ducking audio focus | Was: N2 handed guidance only the in-use fixes collected in `MainActivity`'s composition (5 s), so with the screen off or the app in the background guidance got no fixes and went silent; the GUIDANCE hint was not built; the voice set navigation-guidance audio attributes but requested no audio focus; the banner had no Compose semantics test. Now (run 49482379577, EVD-092): items 1 to 4 are built and green in CI; the device check is pending, so the row stays open. See Notes | `m8/slice-1` (N2) | open | 2027-01-31 |  |
-| DIV-021 | `FEAT-LOCATION-CONSENT` v1.1.0 §3 (acceptance criterion: the disclosure "names alarms, locate-me, parking and the exploration map") | The prominent disclosure names parking and the exploration map | The disclosure names alarms, locate-me and road routes and guidance only. Parking (FEAT-CODEX-PARKING) and the exploration map (FEAT-EXPLORE-REVEAL) are not built, and a disclosure that names a collection the app does not make is inaccurate (EVD-093, KC-259 item 3). `DisclosureVersion.CURRENT` stays 2: the change narrows the wording and adds no purpose, so no one is re-asked. Proposed patch (owner proxy to ratify): FEAT-LOCATION-CONSENT v1.1.1 says the disclosure names the features that are built, and a feature that collects location for a new purpose adds its line with a new `DisclosureVersion` before its first use. See Notes | `m8/slice-1` (release prep part C) | open | 2027-01-31 |  |
-| DIV-022 | `FEAT-LOCAL-ERASURE` v1.0.1 §2, §3, §6, §7 (command persisted in `exploration.db`; owned by DOM-EXPLORATION; calls `LocationApi.eraseFixes()` and `TripApi.clearSafetyLog()`; publishes ExplorationCleared; silent on a running trip); `STD-DATABASE` rule 7 | EraseLocalHistory is a persisted, idempotent command in `exploration.db`, retried on start; "complete" only after every part confirms | Exploration, the LocationFix log and the safety debug log are not built, so there is no `exploration.db`. Built for what exists (Law 6, before the first release): the request is a small file in no-backup storage (the scope name only), the orchestrator `LocalErasure` lives in `app/` and reaches BC1, BC2 and BC3 through their platform APIs (no new module edge), and the parts are trip history (trip.db), the trip summary, the device-protected TripBootRecord, DataStores, ConsentRecord, the crash report and caches. Two actions in Settings › Privacy (Delete trip history, Erase all data); both are refused while a trip is running or armed (spec silent; Law 1). Persist-first, per-part confirmation, resume on start, no-op re-run and "complete only when confirmed" are as specified. See Notes | `m8/slice-1` (release prep part C) | open | 2027-01-31 |  |
-| DIV-023 | `STD-TESTING` rule 2 (the safety-path instrumented tests run on every supported API); `STD-CICD` rule 2 (merge only when green) | The CI emulator legs for API 35 and API 36 are informational (`continue-on-error`), not gating; API 34 gates | Run 49494829507 and 49493154387 (EVD-095, KC-267): on the API 36 emulator image six `feature/trip/platform` tests fail, on API 35 one. The cause is not yet known to be the image rather than Android 15/16 behaviour, so the legs report but do not block until it is. See Notes | `m8/slice-1` | open | 2027-01-15 | |
+| DIV-021 | `FEAT-LOCATION-CONSENT` v1.1.0 §3 (acceptance criterion: the disclosure "names alarms, locate-me, parking and the exploration map") | The prominent disclosure names parking and the exploration map | The disclosure names alarms, locate-me and road routes and guidance only. Parking (FEAT-CODEX-PARKING) and the exploration map (FEAT-EXPLORE-REVEAL) are not built, and a disclosure that names a collection the app does not make is inaccurate (EVD-093, KC-259 item 3). `DisclosureVersion.CURRENT` stays 2: the change narrows the wording and adds no purpose, so no one is re-asked. Proposed patch (owner proxy to ratify): FEAT-LOCATION-CONSENT v1.1.1 says the disclosure names the features that are built, and a feature that collects location for a new purpose adds its line with a new `DisclosureVersion` before its first use. Resolved by owner-proxy ruling 2026-12-15: FEAT-LOCATION-CONSENT v1.2.0 (a normal revision, not a patch: it changes an acceptance criterion and adds the new-purpose rule) names only built features; `CURRENT` stays 2 (KC-268). The DisclosureVersion KDoc follow-up is DIV-024 item 6. See Notes | `m8/slice-1` (release prep part C) | spec-updated | 2027-01-31 | 2026-12-15 |
+| DIV-022 | `FEAT-LOCAL-ERASURE` v1.0.1 §2, §3, §6, §7 (command persisted in `exploration.db`; owned by DOM-EXPLORATION; calls `LocationApi.eraseFixes()` and `TripApi.clearSafetyLog()`; publishes ExplorationCleared; silent on a running trip); `STD-DATABASE` rule 7 | EraseLocalHistory is a persisted, idempotent command in `exploration.db`, retried on start; "complete" only after every part confirms | Exploration, the LocationFix log and the safety debug log are not built, so there is no `exploration.db`. Built for what exists (Law 6, before the first release): the request is a small file in no-backup storage (the scope name only), the orchestrator `LocalErasure` lives in `app/` and reaches BC1, BC2 and BC3 through their platform APIs (no new module edge), and the parts are trip history (trip.db), the trip summary, the device-protected TripBootRecord, DataStores, ConsentRecord, the crash report and caches. Two actions in Settings › Privacy (Delete trip history, Erase all data); both are refused while a trip is running or armed (spec silent; Law 1). Persist-first, per-part confirmation, resume on start, no-op re-run and "complete only when confirmed" are as specified. Resolved by owner-proxy ruling 2026-12-15: FEAT-LOCAL-ERASURE v1.1.0 ratifies the build (§10) and the running-trip rule (§7) and adds no-residue, backup and device-transfer rules; the code they need is DIV-024 (KC-269). See Notes | `m8/slice-1` (release prep part C) | spec-updated | 2027-01-31 | 2026-12-15 |
+| DIV-023 | `STD-TESTING` rule 2 (the safety-path instrumented tests run on every supported API); `STD-CICD` rule 2 (merge only when green) | The CI emulator legs for API 35 and API 36 are informational (`continue-on-error`), not gating; API 34 gates | Run 49494829507 and 49493154387 (EVD-095, KC-267): on the API 36 emulator image six `feature/trip/platform` tests failed, on API 35 one; after the scroll fix (run 49497100434) five fail on API 36 only (no-service alert sound and vibration, lock-screen alarm screen). The cause is not yet known to be the image rather than Android 16 behaviour, so the legs report but do not block until it is. Owner-proxy ruling 2026-12-15 (KC-270): the interim is accepted only with investigation slice D1 as the next code slice, before any new feature slice; QA-PLAN 15.2 corrected (it used Force stop); exit rule tightened. See Notes | `m8/slice-1` | open | 2027-01-15 | |
+| DIV-024 | `FEAT-LOCAL-ERASURE` v1.1.0 §3, §7, §9; `FEAT-LOCATION-CONSENT` v1.2.0 §3; CONST-CORE Laws 5, 6 | Erasable databases delete securely and checkpoint; app data is excluded from cloud backup and device-to-device transfer; an instrumented test covers the device wiring; earlier consents never cover a new purpose | From the DIV-021 and DIV-022 ruling (KC-269): `trip.db` and `location.db` delete without `secure_delete` and compact best effort only; the manifest sets `allowBackup="false"` but no `dataExtractionRules`, so Android 12+ still copies the app's data in a device-to-device transfer; `AppErasure`, `AndroidErasureTargets` and the after-unlock resume have no automated test; a request blocked at start waits for the next cold start; the `DisclosureVersion` KDoc says earlier consents cover parking and reveal. Items 1 to 3 block release. See Notes | owner-proxy review of DIV-021, DIV-022 | open | 2027-01-15 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -573,6 +574,27 @@ its line returns with `DisclosureVersion` 3 and is shown before the first parkin
 Request to the owner proxy: ratify the patch (FEAT-LOCATION-CONSENT v1.1.1: the disclosure names
 the built features; the acceptance criterion is reworded), then close this row as `spec-updated`.
 
+Resolution (owner proxy, ADR-0001, 2026-12-15; EVD-096, KC-268): **APPROVE; `CURRENT` stays
+2.** FEAT-LOCATION-CONSENT v1.1.0 §3 versions the disclosure by purpose: a user whose consent
+predates a purpose sees the new version before that purpose is used. Removing the Parking and
+Exploration map lines adds no purpose and collects nothing new, so nothing triggers a bump, and
+bumping would re-ask every user for a narrower text, which the spec does not require. The only
+v2 records made with the wider text are on the owner's and test phones (the app is not yet
+released), so a public v2 record always means the narrowed wording. Play's prominent-disclosure
+rules (KC-092; User Data policy) want the disclosure to describe the data collected and its use
+accurately, in normal use, before the runtime prompt and with an affirmative action. The screen
+still says "location", lists the three built features and states trip-time collection "even when
+the app is closed or not in use", and naming features that do not exist would itself be
+inaccurate, so the change improves compliance. KC-242's wording for the guidance line is
+unchanged. Written as FEAT-LOCATION-CONSENT **v1.2.0**, not v1.1.1: ADR-0007 rule 3 (Oriveda)
+reserves patch versions for revisions that add no decision, and this one rewrites an acceptance
+criterion and adds a rule. The rule: a feature that adds a purpose (parking, reveal) adds its line
+and a new `DisclosureVersion` in the same change, and its gate requires a consent of at least that
+version; a v1 consent, whose text named parking and the exploration map, does not count. Code
+follow-up: the `DisclosureVersion` KDoc in `LocationPorts.kt` says the opposite (DIV-024 item 6).
+`docs/release/PERMISSIONS-DECLARATIONS.md` (F3) is updated to the shipped text. Status:
+spec-updated.
+
 #### DIV-022
 
 Built in release preparation part C (2026-12-15), at the owner's instruction that Law 6 local
@@ -609,6 +631,45 @@ ratified. Tests: `LocalErasureTest` (JVM: persist-first, confirmation, crash-res
 blocked while armed, partial failure), `ErasureSemanticsTest` (Compose: labels, 48 dp, confirm,
 disabled while a trip runs, 200% font), `TripErasureTest` (emulator: an armed trip and its boot
 record survive a history delete).
+
+Resolution (owner proxy, ADR-0001, 2026-12-15; EVD-096, KC-269): **APPROVE the build as
+FEAT-LOCAL-ERASURE v1.1.0, with code follow-ups in DIV-024.** Checked against Laws 1, 5, 6 and 13,
+STD-TESTING rule 4 and STD-DATABASE rule 7:
+
+- *Law 1.* Sound by construction. `LocalErasure` returns `Blocked` before writing the request
+  when `TripService.active`, an `active = 1` trip row or an armed boot record exists, and every
+  delete in `TripErasureDao` names the active trip's rows to keep, while `clearBootRecord` leaves
+  an armed record unchanged and reports "not confirmed". A trip armed during a running erasure is
+  therefore left whole. The remaining parts a newly armed trip could see (settings reset, consent
+  erased) change no alarm: the trip reads its alarms from its rows, the lock-screen detail switch
+  defaults on, and nothing observes consent after the trip starts. The running-trip rule matches
+  consent withdrawal (DIV-005) and is written into §7.
+- *Law 6, every on-device store.* Enumerated from the code: Room `trip.db` and `location.db`; the
+  Preferences DataStores `settings`, `alarm_defaults`, `trip_settings` (which also holds the
+  lock-screen switch) and `bootstrap_last_known_good`; the proto DataStores `trip_summary.pb` and
+  the device-protected `trip_boot.pb`; `last_crash.txt` and `erasure_pending` in no-backup
+  storage; MapLibre's ambient cache; `cacheDir` and `externalCacheDir`. Every one is covered by a
+  part (`erasure_pending` by its own removal). There are no SharedPreferences, other databases,
+  external files or persisted URI grants. Found: (1) deleted rows can survive in SQLite free pages
+  and WAL frames, because compaction is best effort and `secure_delete` is off. "Every copy" (Law
+  6) needs these gone, so secure deletion is a release-blocking follow-up. (2) `allowBackup="false"`
+  does not stop Android 12+ device-to-device transfer without `dataExtractionRules`. That would
+  copy trip state to another device, against Law 5 ("never leave the device"), and put a copy out
+  of the erasure's reach (Law 6). It might also carry an armed device-protected boot record to
+  the new phone. Release-blocking.
+- *Law 13.* The orchestrator in `app/` reaches BC1, BC2 and BC3 through their API and platform
+  objects. That is a composition-root handoff with no new module edge, and it is interim (§10).
+- *The listed gaps.* (a) No automated test of `AppErasure` and the real targets: the JVM tests
+  cover the logic and `TripErasureTest` covers BC1 only. An instrumented test of the device wiring
+  is required before release (DIV-024 item 3). (b) The after-unlock receiver is untested.
+  Its failure mode is a request finished at the next cold start instead of after unlock, and the UI
+  has already said "Not finished yet". It is not release-blocking: it gets a refactor and test
+  (item 4). (c) Best-effort `trip.db` compaction is superseded by item 1. (d) The asynchronous
+  MapLibre clear confirms only on the library's success callback within 15 s, which is right.
+  Tiles cached by a map drawn afterwards are new data, not residue. It becomes a device check
+  (RELEASE-CHECKLIST section 6), not a blocker.
+
+Status: spec-updated (the code half is DIV-024).
 
 #### DIV-023
 
@@ -648,3 +709,103 @@ Android 15 and Android 16 phone by the QA-PLAN section 15 checks and the cause i
 recorded as a KC. Until then those three device checks are release-blocking
 (`docs/release/RELEASE-CHECKLIST.md` section 2). Close as `code-fixed` for (a), `spec-updated`
 or `accepted` with the KC for (b). Due 2027-01-15.
+
+Ruling (owner proxy, ADR-0001, 2026-12-15; EVD-096, KC-270): **the interim is accepted, with
+conditions; something stronger is required before further feature work.** API 34 still gates
+every STD-TESTING rule 2 test, so no path lost its gate entirely. Informational legs plus
+release-blocking device checks are acceptable for *release* under Law 1 and STD-TESTING. They
+are not enough to carry on building features. The failing paths are the R25 backup alert (sound
+and vibration both missing) and the lock-screen alarm screen. Android 16 is Play's target, every
+new user's likely OS and the owner's own phone. The owner's report covers the service ring over
+the lock screen, not the no-service alert. Conditions:
+
+1. **Investigation slice D1 is the next code slice**, before any new feature slice (release-prep
+   documents and the DIV-020 and DIV-024 code may proceed). It is time-boxed to one slice and
+   ends with a KC naming the cause, the experiment that flips the result, and a fix.
+   Starting hypotheses, in order:
+   - *H1, cross-test notification cooldown (most likely for the four no-service failures).*
+     Sound **and** vibration fail together, which an audio-only mechanism cannot explain, while
+     the app's own `MediaPlayer` ring in the same test process passes on API 36. Android 15
+     added notification cooldown ("polite notifications"), which lowers and then silences the
+     sound and vibration of successive alerting notifications from one app. It may be on by
+     default on the API 36 image. The suite posts `InterruptedNotifier` and other alerting
+     notifications from one package within seconds. Run each failing test **alone** on a fresh
+     API 36 emulator, then the class, then the suite. Read the setting
+     (`adb shell settings list system | grep -i cooldown`; the key is expected to be
+     `notification_cooldown_enabled`, to verify on the image), set it off in `@Before` and
+     restore it in `@After`, and re-run. Also check `dumpsys notification` for the record's
+     attenuation. If confirmed, the test fix closes the CI half. The product question is then
+     whether cooldown exempts `CATEGORY_ALARM`, `USAGE_ALARM` or DND-bypassing channels. If not, an
+     R25 alert that follows another Kairos alerting notification within the window (the PROMPT
+     channel's stale-trip prompt, the watchdog re-raising the interrupted alert) could ring
+     quietly on an Android 16 phone. That gets a device check and, if real, a code change.
+   - *H2, `AudioHardening`.* The logcat line ("background playback would be muted", for the
+     test process) is probably a red herring. "Would be" is the enforcer's log-only mode, the
+     same process's `AlarmSound` ring passes, and the insistent notification's sound is played
+     by the system's ringtone player, not by the app. Confirm from `dumpsys audio` during a
+     failing run: the player's uid, and whether the line's timestamps match the failing tests or
+     passing ones. If the system attributes the notification sound to the posting uid and mutes
+     uids without a foreground state, that is a real Android 16 Law 1 defect: the R25 alert is
+     posted by a receiver with no foreground service. Then stop and escalate.
+   - *H3, lock-screen alarm screen (`serviceRingWorksOnTheLockScreen`; the FSI part of
+     `noServiceAlertWorksOnTheLockScreenUnderDnd`).* The sound passes and `AlarmActivity` never
+     reaches RESUMED. Log `NotificationManager.canUseFullScreenIntent()` in `setUp` after the
+     `appops` grant, which may not take on 36. On failure dump `dumpsys activity activities`
+     (does `AlarmActivity` exist, and in what state), `dumpsys power` (wakefulness after
+     `KEYCODE_SLEEP`) and the keyguard state. The prior is the harness, because the owner's
+     Android 16 alarms have shown over the lock screen in real use.
+2. **QA-PLAN 15.2 is corrected.** It killed the app with Force stop, which cancels the watchdog
+   and is the known silent limit (8.11), so it could never pass. It now uses a restart with DND
+   on, or the 8.3 method.
+3. **Exit rule (replaces the one above).** The legs gate again (remove `continue-on-error`) and
+   the row closes `code-fixed` when either (a) all five pass in CI after a test or code fix, or
+   (b) the cause is recorded as a KC at confidence 85 or higher from an experiment that flips
+   the result, the test is skipped **only** on the named image by an explicit, commented filter
+   citing that KC, every other test gates on 35 and 36, and QA-PLAN section 15 passes on a real
+   Android 16 phone (and Android 15 if available). "accepted" is not a status value. Section 15
+   stays release-blocking either way. Due 2027-01-15.
+
+#### DIV-024
+
+Opened by the owner-proxy ruling on DIV-021 and DIV-022 (2026-12-15, KC-269). Code work for an
+implementer; the specs are Frozen (FEAT-LOCAL-ERASURE v1.1.0, FEAT-LOCATION-CONSENT v1.2.0).
+Items 1 to 3 block release.
+
+1. **Secure deletion** (FEAT-LOCAL-ERASURE §3). In a `RoomDatabase.Callback.onOpen` for
+   `trip.db` and `location.db`, run `PRAGMA secure_delete = ON`. Erasure deletes on the writer
+   connection, so freed pages are zeroed. After the deletes, `PRAGMA wal_checkpoint(TRUNCATE)`
+   and read its result row. If `busy` is not 0, retry up to 3 times, 200 ms apart, and if it
+   never completes the part returns false (not confirmed). `VACUUM` stays best effort, and its
+   failure is logged by part name only (Law 5). Test (emulator): erase an ended trip whose note
+   holds a unique marker string, then assert the marker's bytes are in neither `trip.db` nor
+   `trip.db-wal`.
+2. **No backup or device transfer** (Laws 5, 6). Add
+   `android:dataExtractionRules="@xml/data_extraction_rules"`. Its `<cloud-backup>` and
+   `<device-transfer>` each exclude every domain (`root`, `file`, `database`, `sharedpref`,
+   `external`, `device_root`, `device_file`, `device_database`, `device_sharedpref`). Keep
+   `allowBackup="false"` and add `android:fullBackupContent="false"` for API 30 and below. Add a
+   CI check on the merged manifest, beside the Law 3 check. Then the privacy policy (§2, "cloud
+   backup") says "cloud backup or transfer to a new phone", and the page is regenerated.
+3. **`AppErasureTest`** (`app/src/androidTest`; FEAT-LOCAL-ERASURE §9). Seed every part: an
+   ended trip with a note, the summary, an unarmed boot record, a key in each of the three
+   DataStores, a consent record, `last_crash.txt`, a file in `cacheDir` and `externalCacheDir`,
+   and the bootstrap last-known-good. Run `AppErasure.start(ALL_DATA).await()` and assert `Done`,
+   every part empty and no `erasure_pending`. Armed variant: an active trip row, or an armed
+   boot record. Assert `Blocked`, every seed intact and no `erasure_pending`. Pending variant:
+   write `erasure_pending` = `ALL_DATA`, call `resumeWhenUnlocked` on the unlocked emulator and
+   assert it finishes.
+4. **After-unlock resume, testable.** Give `resumeWhenUnlocked` an `isUnlocked: () -> Boolean`
+   and a registration function, defaulting to the real ones. Test that while locked nothing runs
+   until the receiver fires, that it then runs once and unregisters, and that an unlocked start
+   runs at once.
+5. **Retry when the trip ends.** A request left `Blocked` at start is resumed when the trip ends
+   (`TripService.active` turns false and no armed record is left), not only at the next cold
+   start. JVM test with the fakes in `LocalErasureTest`.
+6. **`DisclosureVersion` KDoc** (`feature/location/api/LocationPorts.kt`): per
+   FEAT-LOCATION-CONSENT v1.2.0, earlier consents cover alarms, locate-me and (from v2) routes
+   and guidance. Parking and reveal will need the version that adds their lines, and the reveal
+   gate's `disclosureListsExploration` must come from `inForceVersion` at least that version.
+   Comment only; no behaviour exists yet.
+
+Closes `code-fixed` when items 1 to 6 are in CI and the
+erasure device checks in RELEASE-CHECKLIST section 6 pass.

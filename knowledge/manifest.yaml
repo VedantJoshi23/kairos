@@ -290,13 +290,13 @@ documents:
     title: "Kairos — Feature: Location Disclosure, Consent & Collection Scope"
     path: knowledge/features/FEAT-LOCATION-CONSENT.md
     status: Frozen
-    version: 1.1.0
+    version: 1.2.0
     milestone: M6
   - id: FEAT-LOCAL-ERASURE
     title: "Kairos — Feature: Local History Erasure"
     path: knowledge/features/FEAT-LOCAL-ERASURE.md
     status: Frozen
-    version: 1.0.1
+    version: 1.1.0
     milestone: M6
   - id: FEAT-SKINNED-MAP
     title: "Kairos — Feature: Skinned Map, Locate-me & Skin Switching"
