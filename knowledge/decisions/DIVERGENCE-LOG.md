@@ -545,7 +545,8 @@ half of the close rule is met; the device half is not, so the status stays `open
    attributes) for each prompt and abandons it when the utterance ends, fails or is stopped; a
    prompt flushed by the next one cannot drop the next one's focus. An alarm still cuts the voice
    through `GuidanceSpeaker` (stop, which abandons focus) and holds it mute (prompts dropped, no
-   focus taken). If focus is denied the prompt is still spoken (a courtesy request, not a gate).
+   focus taken). If focus is denied the prompt is still spoken (a courtesy request, not a gate);
+   the owner confirmed this on 2026-12-15 ("keep speaking it over other audio, that's fine").
    `GuidanceVoiceTest` uses a fake focus port.
 4. `GuidanceBannerSemanticsTest` (emulator): one polite live region per maneuver, unchanged by
    a distance tick; Mute/Unmute, Next stop, Stop guidance and Restart are labelled and at least
