@@ -44,6 +44,9 @@ import kotlinx.coroutines.delay
  */
 enum class LocationState { OK, NO_PERMISSION, APPROXIMATE_ONLY, WAITING, STALE }
 
+/** Where the location disclosure stands: never shown, in force, or lapsed (declined or withdrawn). */
+enum class ConsentStanding { NEVER_ASKED, IN_FORCE, LAPSED }
+
 /** The rule that picks the state; pure, so it is tested without a device. */
 object LocationStates {
     /** A fix older than this, during a trip, is out of date: fixes arrive every few seconds. */
@@ -54,25 +57,24 @@ object LocationStates {
 
     /**
      * No permission wins (it is the one thing the user can fix in a tap), then approximate-only, then
-     * waiting for a first fix, then a stale one. [asked] is true once location was asked for or declined.
-     * [fixAgeMs] is null before any fix. A user who was asked and has no consent in force (declined or
-     * withdrawn) is NO_PERMISSION even with the Android permission still granted: locating needs both
-     * (FEAT-LOCATION-CONSENT; DIV-027). One who was never asked stays OK.
+     * waiting for a first fix, then a stale one. [fixAgeMs] is null before any fix. A user whose [consent] has
+     * lapsed (declined or withdrawn) is NO_PERMISSION even with the Android permission still granted: locating
+     * needs both (FEAT-LOCATION-CONSENT; DIV-027). One who was never asked stays OK.
      */
-    fun of(
-        access: LocationAccess,
-        asked: Boolean,
-        locating: Boolean,
-        fixAgeMs: Long?,
-        onTrip: Boolean,
-        consentInForce: Boolean,
-    ): LocationState = when {
-        asked && !consentInForce -> LocationState.NO_PERMISSION
-        !access.permissionGranted -> if (asked) LocationState.NO_PERMISSION else LocationState.OK
+    fun of(access: LocationAccess, consent: ConsentStanding, locating: Boolean, fixAgeMs: Long?, onTrip: Boolean): LocationState = when {
+        consent == ConsentStanding.LAPSED -> LocationState.NO_PERMISSION
+        !access.permissionGranted -> if (consent == ConsentStanding.NEVER_ASKED) LocationState.OK else LocationState.NO_PERMISSION
         !access.precise -> LocationState.APPROXIMATE_ONLY
         locating || (onTrip && fixAgeMs == null) -> LocationState.WAITING
         fixAgeMs != null && fixAgeMs > (if (onTrip) STALE_ON_TRIP_MS else STALE_IDLE_MS) -> LocationState.STALE
         else -> LocationState.OK
+    }
+
+    /** From what the map knows: whether location was asked for or declined, and whether the consent is in force. */
+    fun standing(asked: Boolean, inForce: Boolean): ConsentStanding = when {
+        inForce -> ConsentStanding.IN_FORCE
+        asked -> ConsentStanding.LAPSED
+        else -> ConsentStanding.NEVER_ASKED
     }
 }
 
@@ -84,8 +86,7 @@ object LocationStates {
 @Composable
 internal fun rememberLocationState(
     access: LocationAccessProvider,
-    asked: Boolean,
-    consentInForce: Boolean,
+    consent: ConsentStanding,
     locating: Boolean,
     me: LocationFixDto?,
     onTrip: Boolean,
@@ -104,7 +105,7 @@ internal fun rememberLocationState(
             delay(10_000)
         }
     }
-    return LocationStates.of(current, asked, locating, me?.let { (now - it.elapsedMs).coerceAtLeast(0L) }, onTrip, consentInForce)
+    return LocationStates.of(current, consent, locating, me?.let { (now - it.elapsedMs).coerceAtLeast(0L) }, onTrip)
 }
 
 /**

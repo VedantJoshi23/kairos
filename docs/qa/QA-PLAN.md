@@ -244,7 +244,7 @@ Needs the gateway redeployed for 16.9 (the other items work without it).
 - [ ] 16.9 **Alarm readiness (UX-20).** Open Settings: "Alarm readiness" lists notifications, full-screen alarms, alarm volume and precise location, each with a status. Turn one off in system settings and come back: it shows a warning with "Fix", and Fix opens the right system page (alarm volume opens the sound settings). Nothing is changed by only viewing it.
 - [ ] 16.10 **Same-name stations (needs the gateway redeploy).** Search a rail station name that exists in several places: each row says "Railway station" and where it is (area, city); two rows that still look alike also say how far away each is.
 - [ ] 16.11 **Low alarm volume (DIV-026).** Set the alarm volume to its lowest step above 0. Settings › Alarm readiness and Start trip both warn that the alarm volume is low (the trip still starts).
-- [ ] 16.12 **Radius preview in view (UX-19, after the fix).** Opening the arm form frames the alarm circle around the pin, the circle stays visible while you change the distance, and picking a search result moves the map to the pin.
+- [ ] 16.12 **Radius preview in view (UX-19, after the fix).** Opening the arm form frames the alarm circle around the pin, the circle stays visible while you change the distance, and picking a search result moves the map to the pin. The form opens at half height with an "Expand form" button ("Show map" returns); the same holds for the edit-alarms form and a stop editor, and Save stays reachable at 200% font and in landscape. Tapping "Not now" on the approximate-location chip hides it until the access changes.
 
 ## Reporting back
 

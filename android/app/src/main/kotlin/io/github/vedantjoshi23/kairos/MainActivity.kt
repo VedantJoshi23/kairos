@@ -15,21 +15,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -42,11 +36,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.NavHost
@@ -107,7 +99,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 /** The composition root: map, skins, long-press destinations, the trip flow and Settings (J1, J2, J3). */
@@ -416,12 +407,7 @@ class MainActivity : ComponentActivity() {
         fun locateOnce(then: (LocationFixDto) -> Unit = {}) = scope.launch {
             locating = true
             val fix = try {
-                withTimeoutOrNull(15_000) { location.fixes(tripActive = false).firstOrNull() }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                CrashGuard.record(ctx, "locateOnce", e)
-                null
+                findFix(location, ctx)
             } finally {
                 locating = false
             }
@@ -502,7 +488,7 @@ class MainActivity : ComponentActivity() {
         RouteConsentPrompt(routeConsent, wantsRoadRoute(pathStops, pathMode, me != null), otherDisclosureOpen = showDisclosure) { disclosed = true }
         // The previewed route, drawn while its pin is open (no trip running); it replaces the errand line.
         val routeLine = if (destination != null && !tripActive) RouteText.line(routeState) else emptyList()
-        val locState = rememberLocationState(access, declined || askedBefore || disclosed, disclosed, locating, me, tripActive || simulating)
+        val locState = rememberLocationState(access, LocationStates.standing(declined || askedBefore, disclosed), locating, me, tripActive || simulating)
         val approxDismissed by settings.approxChipDismissed.collectAsState(initial = true)
         LaunchedEffect(locState) { if (locState != LocationState.APPROXIMATE_ONLY && approxDismissed) settings.setApproxChipDismissed(false) }
         val locateState = when {
@@ -703,52 +689,41 @@ class MainActivity : ComponentActivity() {
         val dest = destination
         val destLabel = destinationLabel
         if (arming && dest != null && !tripActive) {
-            ModalBottomSheet(
-                onDismissRequest = { arming = false },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                // The map and its circle stay visible above the compact form (UX-19).
-                scrimColor = Color.Transparent,
-                // The sheet stops 24 dp below the status bar (UX-BRIEF §3.5; proxy review A).
-                modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 24.dp),
-                sheetMaxWidth = sheetMaxWidth(),
-            ) {
-                SheetBarsFollowTheme()
-                FormSheetBody {
-                    ArmTripSheet(
-                        destinationLabel = destLabel,
-                        context = ArmContext(
-                            tripDistanceM = me?.let { Geo.distanceMeters(it.position, dest) },
-                            preflight = { smallest -> preflightInput(ctx, smallest, disclosed) },
-                            tones = alarmTones,
-                            alarmDefaults = alarmDefaults,
-                            previewAt = dest,
-                        ),
-                        initialMode = commuteMode,
-                        onModeChange = chooseMode,
-                        onStart = { mode, radii, contents, triggerModes ->
-                            withLocation {
-                                val failure = startTripService(
-                                    TripService.startIntent(ctx, dest.lat, dest.lon, destLabel, mode.name, radii.toDoubleArray(), contents, triggerModes),
-                                )
-                                if (failure == null) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    arming = false
-                                    destination = null
-                                    scope.launch { settings.setPinHintDone() }
-                                    camera = me?.let { CameraRequest.Fit(listOf(it.position.lat to it.position.lon, dest.lat to dest.lon)) }
-                                        ?: CameraRequest.Center(dest.lat, dest.lon, 12.0)
-                                } else {
-                                    scope.launch {
-                                        val r = snackbar.showSnackbar("Couldn't start the trip. Try again.", actionLabel = "Details", duration = SnackbarDuration.Long)
-                                        if (r == SnackbarResult.ActionPerformed) snackbar.showSnackbar("${failure::class.java.simpleName}: ${failure.message}", duration = SnackbarDuration.Long)
-                                    }
+            FormModalSheet(onDismiss = { arming = false }) {
+                ArmTripSheet(
+                    destinationLabel = destLabel,
+                    context = ArmContext(
+                        tripDistanceM = me?.let { Geo.distanceMeters(it.position, dest) },
+                        preflight = { smallest -> preflightInput(ctx, smallest, disclosed) },
+                        tones = alarmTones,
+                        alarmDefaults = alarmDefaults,
+                        previewAt = dest,
+                    ),
+                    initialMode = commuteMode,
+                    onModeChange = chooseMode,
+                    onStart = { mode, radii, contents, triggerModes ->
+                        withLocation {
+                            val failure = startTripService(
+                                TripService.startIntent(ctx, dest.lat, dest.lon, destLabel, mode.name, radii.toDoubleArray(), contents, triggerModes),
+                            )
+                            if (failure == null) {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                arming = false
+                                destination = null
+                                scope.launch { settings.setPinHintDone() }
+                                camera = me?.let { CameraRequest.Fit(listOf(it.position.lat to it.position.lon, dest.lat to dest.lon)) }
+                                    ?: CameraRequest.Center(dest.lat, dest.lon, 12.0)
+                            } else {
+                                scope.launch {
+                                    val r = snackbar.showSnackbar("Couldn't start the trip. Try again.", actionLabel = "Details", duration = SnackbarDuration.Long)
+                                    if (r == SnackbarResult.ActionPerformed) snackbar.showSnackbar("${failure::class.java.simpleName}: ${failure.message}", duration = SnackbarDuration.Long)
                                 }
                             }
-                        },
-                        onFix = { item -> openPreflightFix(item, ctx) { withLocation {} } },
-                        onCancel = { arming = false },
-                    )
-                }
+                        }
+                    },
+                    onFix = { item -> openPreflightFix(item, ctx) { withLocation {} } },
+                    onCancel = { arming = false },
+                )
             }
         }
 
@@ -781,24 +756,21 @@ class MainActivity : ComponentActivity() {
         // The disclosure gets its own full-screen window, so it is always on top, even over the
         // arm-trip sheet (STD-COMPLIANCE rule 2; EVD-057). Back or outside = "Not now".
         if (showDisclosure) {
-            val decline = {
-                scope.launch { consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = false) }
-                showDisclosure = false
-                pendingAfterConsent = null
-                declined = true
-                askedBefore = true
-            }
-            DisclosureDialog(
-                onAccept = {
-                    scope.launch {
-                        consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = true)
-                        disclosed = true
-                        routeConsent.granted() // the record carries the current (v1.1.0) wording
-                        showDisclosure = false
-                        permissions.launch(locationPermissions())
-                    }
+            DisclosureHost(
+                consent,
+                routeConsent,
+                scope,
+                onDeclined = {
+                    showDisclosure = false
+                    pendingAfterConsent = null
+                    declined = true
+                    askedBefore = true
                 },
-                onDecline = decline,
+                onAccepted = {
+                    disclosed = true
+                    showDisclosure = false
+                },
+                requestPermissions = { permissions.launch(locationPermissions()) },
             )
         }
 

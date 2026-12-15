@@ -252,10 +252,7 @@ fun ErrandSheets(
         return
     }
     // The forms that draw alarm circles sit at half height over a clear map (UX-19); the lists keep full height.
-    val showsCircles = sheet is ErrandSheet.EditPlanStop ||
-        sheet is ErrandSheet.EditTripStop ||
-        sheet is ErrandSheet.AddTripStop ||
-        sheet is ErrandSheet.EditAlarms
+    val showsCircles = sheet.showsCircles()
     ModalBottomSheet(
         onDismissRequest = { state.sheet = null },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -274,6 +271,10 @@ fun ErrandSheets(
         if (showsCircles) FormSheetBody(body) else body()
     }
 }
+
+/** The sheets that hold a form with alarm circles (UX-19); the lists do not. */
+private fun ErrandSheet.showsCircles(): Boolean =
+    this is ErrandSheet.EditPlanStop || this is ErrandSheet.EditTripStop || this is ErrandSheet.AddTripStop || this is ErrandSheet.EditAlarms
 
 /** What the sheets need for "Suggest order" and the path panel. */
 private class PathInput(val routing: RoutingApi, val me: LatLng?, val path: PathView?)

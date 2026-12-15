@@ -21,7 +21,10 @@ class FormCameraTest {
     @Test fun fourPointsLieOnTheLargestCircleNorthSouthEastWest() {
         val pts = CircleFraming.points(listOf(ring))
         assertEquals(4, pts.size)
-        val (n, s, e, w) = pts
+        val n = pts[0]
+        val s = pts[1]
+        val e = pts[2]
+        val w = pts[3]
         assertEquals(19.0 + 10_000.0 / 111_195.0, n.first, 1e-9)
         assertEquals(19.0 - 10_000.0 / 111_195.0, s.first, 1e-9)
         assertTrue(e.second > 72.8 && w.second < 72.8)

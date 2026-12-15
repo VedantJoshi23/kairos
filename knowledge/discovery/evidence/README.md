@@ -6201,6 +6201,85 @@ claims:
 
 ---
 
+## EVD-102
+
+```yaml
+id: EVD-102
+type: code
+source: >
+  Implementation of the EVD-101 review fixes on branch m8/review2-fix, merged to slice-1
+  2026-12-15: commits 80d48fc (DIV-026, FEAT-ARRIVAL-ALARM v1.2.1), 552ac9a (DIV-027), 95b32d0
+  (DIV-025 items 2 to 4 and 6), ca039bb (erasure resume), 8df334c (UX-19), the item 5 commit,
+  the polish commit and the lint and test fixes after them. CI run RUN_ID_PLACEHOLDER is the
+  green run for the whole set. Two owner decisions of the same day were relayed by the lead.
+claims:
+  - id: KC-290
+    statement: >
+      The owner decided on 2026-12-15 that Kairos never changes the user's alarm volume. The
+      proxy's optional idea of raising the alarm stream while an alarm rings is declined. The
+      DIV-026 low-volume warning (pre-flight and Settings readiness, below a quarter of the
+      maximum, naming the level, never blocking) is the whole response.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-102]
+    investigation: user-journeys
+  - id: KC-291
+    statement: >
+      The question in KC-287 is closed: consent was not lost across the update. The owner
+      confirmed they used erase in Settings that afternoon, which explains the empty consent and
+      trip history and the disclosure being shown again (s09). It is not a defect.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-102, EVD-101]
+    investigation: technical-debt
+  - id: KC-292
+    statement: >
+      Item 7 check. LocalErasure.resume() reads the pending request first and returns null when
+      there is none, touching no part, whether or not a trip is armed; it is called at every
+      start (after unlock) and every trip end, and writes no request itself. The only code that
+      creates a request is LocalErasure.run, reached only from AppErasure.start, which only the
+      confirmed "Erase" or "Delete" dialog in Settings calls. An unreadable request file reads
+      as no request. No path erases without an explicit user request, so there is no Law 6
+      defect. Tests: LocalErasureTest withNoPendingRequestResumeErasesNothingOnAnyStartOrTripEnd
+      and anUnreadableOrAbsentRequestFileNeverCountsAsARequest.
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-102]
+    investigation: technical-debt
+  - id: KC-293
+    statement: >
+      Fixes built, each with JVM or instrumented tests. DIV-026: PreflightInput carries the alarm
+      volume and maximum; AlarmVolume.low is muted or level * 4 < max; the arm form and readiness
+      name the level; Fix opens sound settings; boundaries 0, 1, 3, 4 of 16 tested. DIV-027:
+      LocationStates.of takes consentInForce; ConsentApi.wasAsked (a record exists) keeps a
+      withdrawn consent counted after a restart; readiness reads consent and its Fix sets
+      DisclosureRequest and returns to the map, which shows the disclosure; the approximate chip
+      has "Not now", stored in MapSettings. DIV-025 items 2 to 4: the service keeps
+      lastAlarmEdit (request id, accepted, stop ids) in its status; one intent per save, applied
+      by TripSession.editAlarms(changes) all or none; the app's armed-set comparison is gone; a
+      refused save with the app out of sight posts "Alarm changes not saved" on the prompt
+      channel (not while an alarm rings; a ringing alarm's clearOthers may clear it, as
+      accepted in the ruling); Clear is called when the app shows the answer. Item 5: EditCarry
+      reloads the sheet on a change of armed ids and keeps the user's distances; Edit alarms is
+      hidden with nothing armed. Item 6: AlarmEditRequestTest (accepted, refused, malformed,
+      database round trip). UX-19: the arm form, edit form and stop editors report circles;
+      FitToFormCircles fits the largest circle once per change with the compact (half height,
+      expandable) form's height reserved; a picked search result zooms to the pin once through
+      Reveal(minZoom). Polish: the splash waits for Reduce motion; same-name rows drop the
+      shared state and country.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-102]
+    investigation: technical-debt
+    notes: >
+      Not seen on a device: QA-PLAN 16.1 to 16.4, 16.11 and 16.12 are the owner's checks. The
+      half-height form and its camera reserve are untested on a phone, in landscape and at 200%
+      font. Item 1 of DIV-025 (editing name, tone and vibration mid-trip) is not built and stays
+      open, due 2027-03-31.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

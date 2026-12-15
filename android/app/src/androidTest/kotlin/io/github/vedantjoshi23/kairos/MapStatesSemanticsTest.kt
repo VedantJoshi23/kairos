@@ -29,6 +29,7 @@ import org.junit.runner.RunWith
 class MapStatesSemanticsTest {
     @get:Rule val rule = createComposeRule()
 
+    @Suppress("LongParameterList")
     private fun chip(state: LocationState, fontScale: Float = 1f, onEnable: () -> Unit = {}, onPrecise: () -> Unit = {}, onUpdate: (() -> Unit)? = {}, onNotNow: () -> Unit = {}) {
         rule.setContent {
             val base = LocalDensity.current
