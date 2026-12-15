@@ -5832,7 +5832,7 @@ source: >
   49519053600, 49521449931, 49523092949, 49524076054, 49525518575, 49526870127, 49527801027
   (API 36 emulator, image google/sdk_gphone64_x86_64 16 BE2A.250530.026.F3, diagnostic test
   classes logging dumpsys notification, audio, vibrator_manager, activity, power, window and
-  trust); and run 49528785222 on m8/d1-fix at the fix (feature:trip:platform green on API 34,
+  trust); and run 49528785222 on m8/d1-fix at the fix, and 49531014079 and 49532258337 on m8/d1-fgs (the foreground-notification experiment, KC-279) (feature:trip:platform green on API 34,
   35 and 36; the one red task in that run is :app AlarmReadinessSemanticsTest, which also fails
   on API 34 and is not in this slice).
 received: 2026-12-15
@@ -5926,6 +5926,29 @@ claims:
       image was observed (systemui flags notification_avalanche_suppression and the polite
       ones true). Treated as real, since the cost of the fix is a cancel call and the failure
       is a silent alarm.
+  - id: KC-279
+    statement: >
+      The trip service's foreground notification does not make Android 16 group the R25 alert or
+      the arrival alarm, so neither loses sound, vibration or full-screen intent. With a
+      foreground-service notification posted (a stub service, same channel, ongoing, silent
+      and CATEGORY_SERVICE as TripService), on the API 36 image and on 34 and 35 as controls
+      (run 49532258337): the R25 alert sounded and vibrated; an arrival alarm raised on the
+      locked screen brought AlarmActivity to RESUMED; neither notification's group key was the
+      system aggregate group. The foreground notification itself stays out of the aggregate
+      group, and Notifications.clearOthers leaves it alone. No code change was needed;
+      BesideForegroundNotificationTest pins both cases.
+    status: fact
+    confidence: 80
+    evidence_ids: [EVD-099]
+    investigation: technical-debt
+    notes: >
+      Confidence 80, not higher: the stub is type shortService because the real location type
+      needs a granted location permission, and the notification has no "End trip" action. The
+      system's grouping rule keys on the foreground-service flag, not the type or the actions,
+      as far as the observed group keys show, but the real service was not run. The hung-but-alive
+      service on a physical Android 16 phone stays in QA-PLAN 15.2. Not tested: two arrival
+      alarms ringing beside the foreground notification (their ring is a MediaPlayer, and the
+      first alarm's full-screen intent has already opened the screen that lists them all).
 ```
 
 ---
