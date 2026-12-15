@@ -41,7 +41,7 @@ import kotlin.test.assertTrue
 class GuidanceLawTest {
     private fun at(km: Double, eastKm: Double = 0.0) = LatLng(19.0 + km / 111.195, 72.87 + eastKm / 105.0)
 
-    private val stopA = StopPlan(StopId("A"), "Grocer A", at(1.0), listOf(AlarmPlan(AlarmId("A0"), 500.0), AlarmPlan(AlarmId("A1"), 150.0)))
+    private val stopA = StopPlan(StopId("A"), "Grocer A", at(1.0), listOf(AlarmPlan(AlarmId("A0"), 500.0), AlarmPlan(AlarmId("A1"), 250.0)))
     private val stopB = StopPlan(StopId("B"), "Grocer B", at(2.0), listOf(AlarmPlan(AlarmId("B0"), 300.0)))
     private val guided = listOf(GuidanceStop(stopA.position, "Grocer A"), GuidanceStop(stopB.position, "Grocer B"))
 

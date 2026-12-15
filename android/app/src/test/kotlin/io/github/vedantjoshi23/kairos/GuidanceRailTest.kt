@@ -11,7 +11,6 @@ import io.github.vedantjoshi23.kairos.feature.routing.api.RouteMode
 import io.github.vedantjoshi23.kairos.feature.routing.domain.GatewayRouting
 import io.github.vedantjoshi23.kairos.feature.routing.domain.GuidanceAnswer
 import io.github.vedantjoshi23.kairos.feature.routing.domain.GuidanceController
-import io.github.vedantjoshi23.kairos.feature.routing.domain.GuidancePort
 import io.github.vedantjoshi23.kairos.feature.routing.domain.GuidanceText
 import io.github.vedantjoshi23.kairos.feature.routing.domain.GuidanceVoice
 import io.github.vedantjoshi23.kairos.feature.routing.platform.GatewayGuidancePort

@@ -234,7 +234,12 @@ private fun StartControls(ui: GuidanceUi) {
     Button(onClick = ui.start, enabled = ui.hasFix, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Icon(KairosIcons.Navigation, null, Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(if (s.canRestart) "Restart guidance" else if (s.phase == GuidancePhase.FAILED) "Try again" else "Start guidance")
+        val label = when {
+            s.canRestart -> "Restart guidance"
+            s.phase == GuidancePhase.FAILED -> "Try again"
+            else -> "Start guidance"
+        }
+        Text(label)
     }
     if (!ui.hasFix) Text("Waiting for your location…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
