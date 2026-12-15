@@ -76,7 +76,6 @@ import io.github.vedantjoshi23.kairos.feature.map.ui.LocateState
 import io.github.vedantjoshi23.kairos.feature.map.ui.MapScreen
 import io.github.vedantjoshi23.kairos.feature.map.ui.MapSkins
 import io.github.vedantjoshi23.kairos.feature.places.api.PlacesApi
-import io.github.vedantjoshi23.kairos.feature.routing.api.GuidanceApi
 import io.github.vedantjoshi23.kairos.feature.routing.api.RoutingApi
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Preflight
@@ -126,7 +125,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var routing: RoutingApi
 
     /** BC7 turn-by-turn guidance (slice N2): display and voice only, never read by the trip (Laws 1 and 2). */
-    @Inject lateinit var guidance: GuidanceApi
+    @Inject lateinit var guidanceApp: GuidanceApp
 
     /** FEAT-LOCATION-CONSENT v1.1.0 §3 (slice R1): no route or order request before the v1.1.0 disclosure. */
     @Inject lateinit var routeGate: RouteDisclosureGate
@@ -347,7 +346,7 @@ class MainActivity : ComponentActivity() {
         val tripActive by TripService.active.collectAsState()
         val trip by TripService.status.collectAsState()
         val simulating by simulator.active.collectAsState()
-        val guide = rememberGuidanceUi(guidance, trip?.takeIf { tripActive }, me?.position, routeConsent)
+        val guide = rememberGuidanceUi(guidanceApp.api, trip?.takeIf { tripActive }, me?.position, routeConsent)
         // FEAT-ERRAND-TRIP §3: the end-of-trip summary, shown until the user closes it (Law 3: it starts nothing).
         val endSummaryFlow = remember { TripSummaries.flow(applicationContext) }
         val endSummary by endSummaryFlow.collectAsState(initial = null)
@@ -457,7 +456,7 @@ class MainActivity : ComponentActivity() {
             try {
                 location.fixes(tripActive = false).collect { fix ->
                     me = fix
-                    guidance.onFix(fix.position, fix.accuracyM)
+                    guidanceApp.feed.offer(fix)
                     if (tripActive && following) camera = guide.follow(fix.position) ?: CameraRequest.Center(fix.position.lat, fix.position.lon, minZoom = 13.0)
                 }
             } catch (e: CancellationException) {
@@ -508,7 +507,7 @@ class MainActivity : ComponentActivity() {
         val locateState = when {
             locating -> LocateState.SEARCHING
             declined -> LocateState.DENIED
-            tripActive && following -> LocateState.FOLLOWING
+            tripActive -> if (following) LocateState.FOLLOWING else LocateState.RECENTRE
             else -> LocateState.IDLE
         }
         val slotKey: Any? = when {

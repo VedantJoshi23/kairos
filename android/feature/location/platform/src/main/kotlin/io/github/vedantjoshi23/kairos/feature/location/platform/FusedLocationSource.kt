@@ -29,7 +29,10 @@ import io.github.vedantjoshi23.kairos.feature.location.api.LocationAccess
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationAccessProvider
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationFixDto
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationSource
+import io.github.vedantjoshi23.kairos.feature.location.api.SamplingHint
+import io.github.vedantjoshi23.kairos.feature.location.api.SamplingHints
 import io.github.vedantjoshi23.kairos.feature.location.data.ConsentStore
+import io.github.vedantjoshi23.kairos.feature.location.domain.CadenceController
 import io.github.vedantjoshi23.kairos.feature.location.domain.CollectionPolicy
 import io.github.vedantjoshi23.kairos.feature.location.domain.SimulatedRoute
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,6 +44,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -120,7 +124,12 @@ class FusedLocationSource @Inject constructor(
     private val access: AndroidLocationAccess,
     private val consent: ConsentApi,
     private val simulator: DevSimulator,
-) : LocationSource {
+) : LocationSource, SamplingHints {
+    private val hint = MutableStateFlow(SamplingHint.NORMAL)
+
+    override fun set(hint: SamplingHint) {
+        this.hint.value = hint
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun fixes(tripActive: Boolean): Flow<LocationFixDto> =
@@ -140,9 +149,8 @@ class FusedLocationSource @Inject constructor(
             return@callbackFlow
         }
         val client = LocationServices.getFusedLocationProviderClient(context)
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, if (tripActive) 15_000L else 5_000L)
-            .setMinUpdateIntervalMillis(5_000L)
-            .build()
+        // The cadence (and the GUIDANCE hint, trip scope only) is applied to this one live request
+        // through the same callback, so no fix is lost when it changes (DOM-LOCATION v1.1.0 §4).
         val callback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
                 result.locations.forEach { loc ->
@@ -157,8 +165,16 @@ class FusedLocationSource @Inject constructor(
                 }
             }
         }
-        client.requestLocationUpdates(request, callback, Looper.getMainLooper())
-        awaitClose { client.removeLocationUpdates(callback) }
+        val cadence = CadenceController(tripActive) { r ->
+            val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, r.intervalMs).setMinUpdateIntervalMillis(r.minIntervalMs).build()
+            client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+        }
+        cadence.start()
+        val hinting = launch { hint.collect { cadence.set(it) } }
+        awaitClose {
+            hinting.cancel()
+            client.removeLocationUpdates(callback)
+        }
     }
 }
 
@@ -166,6 +182,8 @@ class FusedLocationSource @Inject constructor(
 @InstallIn(SingletonComponent::class)
 abstract class LocationModule {
     @Binds abstract fun bindSource(impl: FusedLocationSource): LocationSource
+
+    @Binds abstract fun bindHints(impl: FusedLocationSource): SamplingHints
 
     @Binds abstract fun bindAccess(impl: AndroidLocationAccess): LocationAccessProvider
 

@@ -3,6 +3,7 @@ package io.github.vedantjoshi23.kairos
 import io.github.vedantjoshi23.kairos.core.kernel.AlarmId
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.core.kernel.TripId
+import io.github.vedantjoshi23.kairos.feature.location.api.LocationFixDto
 import io.github.vedantjoshi23.kairos.feature.routing.api.GuidanceStop
 import io.github.vedantjoshi23.kairos.feature.routing.api.RouteMode
 import io.github.vedantjoshi23.kairos.feature.routing.domain.BannerPrompt
@@ -71,12 +72,20 @@ class GuidanceLawTest {
     }
 
     /** Every effect of every fix, in order. */
-    private fun run(guidance: GuidanceController?): List<List<TripEffect>> {
+    private fun run(guidance: GuidanceController?, viaFeed: Boolean = false): List<List<TripEffect>> {
+        val feed = guidance?.let { GuidanceFixFeed(it) }
         val (session, _) = TripSession.start(TripId("trip-1"), TravelMode.WALK, listOf(stopA, stopB), 0L)
         guidance?.startGuidance(at(-0.1), guided, RouteMode.WALK)
         return fixes().mapIndexed { i, fix ->
             guidance?.let {
-                it.onFix(fix.position, fix.accuracyM)
+                if (viaFeed) {
+                    // The relay path (DIV-020): each fix arrives from the trip stream and again from the map; guidance gets it once.
+                    val dto = LocationFixDto(fix.position, fix.accuracyM, fix.elapsedMs, fromNetwork = false)
+                    feed?.offer(dto)
+                    feed?.offer(dto)
+                } else {
+                    it.onFix(fix.position, fix.accuracyM)
+                }
                 if (i % 9 == 0) it.setAlarmRinging(i % 2 == 0)
                 if (i % 11 == 0) it.setVoice(i % 2 == 0)
                 if (i == 40) it.updateStops(guided.drop(1))
@@ -95,6 +104,13 @@ class GuidanceLawTest {
         val off = run(null)
         assertEquals(listOf("A/A0", "A/A1", "B/B0"), fired(off), "the baseline fires every alarm, in order")
         val on = run(controller({ _, _, _ -> GuidanceAnswer.Ok(route()) }, Voice(fails = false)))
+        assertEquals(off, on)
+        assertEquals(fired(off), fired(on))
+    }
+
+    @Test fun fixesRelayedFromTheTripStreamChangeNothingEither() {
+        val off = run(null)
+        val on = run(controller({ _, _, _ -> GuidanceAnswer.Ok(route()) }, Voice(fails = false)), viaFeed = true)
         assertEquals(off, on)
         assertEquals(fired(off), fired(on))
     }

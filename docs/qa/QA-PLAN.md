@@ -215,7 +215,9 @@ Status: pending. Not yet run on a real road; the automated parts are the Law 2 e
 - [ ] 14.5 Let an alarm ring while guidance is speaking: speech stops at once and guidance never talks over the alarm. The alarm rings at the same point as with guidance off.
 - [ ] 14.6 Stop guidance, and end the trip: guidance and speech stop; the trip is unaffected by either.
 - [ ] 14.7 Rail mode: no Start guidance, no network traffic from guidance.
-- [ ] 14.8 TalkBack announces each new manoeuvre; targets are 48 dp; 200% font and landscape keep End trip reachable.
+- [ ] 14.8 TalkBack announces each new manoeuvre; targets are 48 dp; 200% font and landscape keep End trip reachable. During a trip the locate-me button reads "Re-centre on my location" after you pan the map, and tapping it brings the camera back.
+- [ ] 14.9 **Screen off (DIV-020).** Start guidance, then lock the phone and put it in a pocket for a stretch with at least two turns (walking is enough). With the screen off the voice still speaks each manoeuvre once, at about the right place, and nothing else changes. Unlock: the banner shows the current manoeuvre, not a stale one, and the map follows you again. Note how many turns were spoken with the screen off and whether any was late or missing.
+- [ ] 14.10 **Music (DIV-020).** Play music or a podcast, then take a stretch with voice on: the music lowers for each prompt and comes back to full volume after it; nothing pauses. Then let an alarm ring: the alarm is clearly louder than any prompt, no prompt is spoken while it rings, and the music is not left lowered afterwards.
 
 ## Reporting back
 

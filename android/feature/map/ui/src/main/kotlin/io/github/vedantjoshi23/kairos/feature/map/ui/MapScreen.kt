@@ -24,8 +24,8 @@ import io.github.vedantjoshi23.kairos.feature.map.platform.CameraRequest
 import io.github.vedantjoshi23.kairos.feature.map.platform.KairosMap
 import io.github.vedantjoshi23.kairos.feature.map.platform.Overlay
 
-/** The locate-me button's state (UX-BRIEF §3.2). */
-enum class LocateState { IDLE, SEARCHING, FOLLOWING, DENIED }
+/** The locate-me button's state (UX-BRIEF §3.2). RECENTRE: during a trip, after a pan, it brings the camera back and resumes following. */
+enum class LocateState { IDLE, SEARCHING, FOLLOWING, DENIED, RECENTRE }
 
 /** The skin controls on the home map: the catalogue, the chosen skin and 2D/3D. */
 class MapSkins(

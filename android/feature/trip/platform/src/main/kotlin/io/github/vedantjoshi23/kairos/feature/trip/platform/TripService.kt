@@ -16,6 +16,7 @@ import io.github.vedantjoshi23.kairos.core.eventbus.EventBus
 import io.github.vedantjoshi23.kairos.core.kernel.AlarmId
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.core.kernel.TripId
+import io.github.vedantjoshi23.kairos.feature.location.api.LocationFixDto
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationSource
 import io.github.vedantjoshi23.kairos.feature.trip.api.TripLifecycle
 import io.github.vedantjoshi23.kairos.feature.trip.data.AlarmDefaultsStore
@@ -63,8 +64,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -358,6 +362,8 @@ class TripService : LifecycleService() {
                 val fix = Fix(dto.position, dto.accuracyM, dto.elapsedMs, if (dto.fromNetwork) FixSource.NETWORK else FixSource.GPS)
                 applyEffects(session?.onFix(fix).orEmpty())
                 refreshOngoing()
+                // After the alarm path has run: a one-way copy for display-only readers (guidance). Never suspends or waits.
+                _fixes.tryEmit(dto)
             }
         }
         jobs += lifecycleScope.launch(guard) {
@@ -609,6 +615,15 @@ class TripService : LifecycleService() {
 
         private val _status = MutableStateFlow<Status?>(null)
         val status: StateFlow<Status?> = _status
+
+        private val _fixes = MutableSharedFlow<LocationFixDto>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+        /**
+         * The trip-scope fixes this service collects, copied out after the trip engine has handled
+         * each one (it is a one-way, lossy tap: a slow or absent reader never delays an alarm; Laws 1 and 2).
+         * No new location stream is opened for it (Law 3).
+         */
+        val fixes: SharedFlow<LocationFixDto> = _fixes
 
         private val _active = MutableStateFlow(false)
         val active: StateFlow<Boolean> = _active

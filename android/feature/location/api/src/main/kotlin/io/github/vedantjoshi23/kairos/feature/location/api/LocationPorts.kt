@@ -12,6 +12,18 @@ interface LocationSource {
     fun fixes(tripActive: Boolean): Flow<LocationFixDto>
 }
 
+/**
+ * The cadence hint for trip-scope fixes (DOM-LOCATION v1.1.0 §4). GUIDANCE asks high-accuracy
+ * fixes at about 1 s while turn-by-turn guidance runs; it can only make fixes denser than
+ * NORMAL, never sparser, and it is ignored outside trip scope.
+ */
+enum class SamplingHint { NORMAL, GUIDANCE }
+
+/** Sets the hint for the trip-scope fix stream at once (it reverts when set back to NORMAL). */
+interface SamplingHints {
+    fun set(hint: SamplingHint)
+}
+
 interface LocationAccessProvider {
     fun current(): LocationAccess
 }

@@ -172,11 +172,13 @@ private fun FlatToggle(skins: MapSkins, onCameraRequest: (CameraRequest) -> Unit
 /** 3D buildings start at z13 (skin styles); the 3D button opens a little closer so they read as a city (KC-181). */
 private const val ZOOM_3D = 15.5
 
+/** The locate-me button; during a trip it is the "Re-centre" control (FEAT-TURN-BY-TURN §3 Map). */
 @Composable
-private fun LocateFab(state: LocateState, onClick: () -> Unit) {
+fun LocateFab(state: LocateState, onClick: () -> Unit) {
     val description = when (state) {
         LocateState.FOLLOWING -> "Stop following my location"
         LocateState.DENIED -> "Location is off. Show my location"
+        LocateState.RECENTRE -> "Re-centre on my location"
         else -> "Show my location"
     }
     FloatingActionButton(
@@ -193,7 +195,7 @@ private fun LocateFab(state: LocateState, onClick: () -> Unit) {
                 }
                 LocateState.FOLLOWING -> Icon(KairosIcons.MyLocationFilled, null)
                 LocateState.DENIED -> Icon(KairosIcons.LocationDisabled, null)
-                LocateState.IDLE -> Icon(KairosIcons.MyLocation, null)
+                LocateState.IDLE, LocateState.RECENTRE -> Icon(KairosIcons.MyLocation, null)
             }
         }
     }

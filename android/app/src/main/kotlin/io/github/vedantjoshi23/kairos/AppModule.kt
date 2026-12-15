@@ -11,6 +11,7 @@ import io.github.vedantjoshi23.kairos.core.config.ConfigResolver
 import io.github.vedantjoshi23.kairos.core.config.GatewayTransport
 import io.github.vedantjoshi23.kairos.core.config.HttpsGatewayTransport
 import io.github.vedantjoshi23.kairos.core.eventbus.EventBus
+import io.github.vedantjoshi23.kairos.feature.location.api.SamplingHints
 import io.github.vedantjoshi23.kairos.feature.places.api.PlacesApi
 import io.github.vedantjoshi23.kairos.feature.places.domain.PlaceSearch
 import io.github.vedantjoshi23.kairos.feature.places.platform.GatewayPlaces
@@ -54,8 +55,11 @@ object AppModule {
      * disclosure is in force, spoken by the phone's own voice, and silenced by any alarm.
      */
     @Provides @Singleton
-    fun guidance(transport: GatewayTransport, gate: RouteDisclosureGate, @ApplicationContext context: Context): GuidanceApi =
-        buildGuidance(transport, AndroidGuidanceVoice(context), allowed = { gate.allowed })
+    fun guidanceApp(transport: GatewayTransport, gate: RouteDisclosureGate, @ApplicationContext context: Context, hints: SamplingHints): GuidanceApp =
+        buildGuidance(transport, androidGuidanceVoice(context), hints, allowed = { gate.allowed })
+
+    @Provides @Singleton
+    fun guidance(app: GuidanceApp): GuidanceApi = app.api
 
     /** BC6: search through the gateway, falling back to the device (FEAT-PLACE-SEARCH §3; DIV-011). */
     @Provides @Singleton
