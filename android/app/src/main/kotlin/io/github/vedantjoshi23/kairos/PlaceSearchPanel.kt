@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
@@ -213,7 +213,9 @@ private fun ColumnScope.SearchBody(query: String, outcome: SearchOutcome?, walkF
             }
             // Takes the height left above the keyboard and scrolls; the attribution stays in view below it.
             LazyColumn(Modifier.weight(1f, fill = false)) {
-                items(PlaceRows.dedupe(current.results)) { place -> PlaceRow(place, ModeRanker.label(place, current.boost, walkFrom), current.boost) { onPick(place) } }
+                val rows = PlaceRows.dedupe(current.results)
+                val second = PlaceRows.secondaryLines(rows, walkFrom)
+                itemsIndexed(rows) { i, place -> PlaceRow(place, second[i], ModeRanker.label(place, current.boost, walkFrom), current.boost) { onPick(place) } }
             }
             current.attribution?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = quiet, modifier = inset) }
         }

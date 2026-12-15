@@ -254,7 +254,7 @@ internal fun parsePhoton(text: String): List<PlaceDto>? = runCatching {
         val p = o["properties"] as? JsonObject ?: JsonObject(emptyMap())
         val street = listOfNotNull(p.str("street"), p.str("housenumber")).joinToString(" ").ifBlank { null }
         val name = p.str("name") ?: street ?: p.str("city") ?: return@mapNotNull null
-        val detail = listOfNotNull(street, p.str("district"), p.str("city"), p.str("state"), p.str("country"))
+        val detail = listOfNotNull(street, p.str("locality"), p.str("district"), p.str("city"), p.str("state"), p.str("country"))
             .filter { it != name }
             .distinct()
             .joinToString(", ")

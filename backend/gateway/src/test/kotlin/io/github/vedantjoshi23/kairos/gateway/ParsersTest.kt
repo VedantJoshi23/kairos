@@ -19,6 +19,11 @@ class ParsersTest {
         assertEquals(listOf(PlaceDto("Main St 4", "X", 2.5, 1.5)), parsePhoton(text))
     }
 
+    @Test fun theLocalityTellsSameNamedStationsApart() {
+        val text = """{"features":[{"geometry":{"coordinates":[72.84,19.12]},"properties":{"name":"Andheri","locality":"Andheri West","city":"Mumbai","osm_key":"railway","osm_value":"station"}}]}"""
+        assertEquals(listOf(PlaceDto("Andheri", "Andheri West, Mumbai", 19.12, 72.84, "railway", "station")), parsePhoton(text))
+    }
+
     @Test fun nominatimReverse() {
         assertEquals(PlaceDto("Janpath", "Janpath, New Delhi, Delhi, India", 28.6139, 77.209, "highway", "residential"), parseNominatim(NOMINATIM_ONE))
         assertNull(parseNominatim("""{"error":"Unable to geocode"}"""))

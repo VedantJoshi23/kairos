@@ -14,8 +14,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
+import io.github.vedantjoshi23.kairos.core.kernel.Geo
+import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.places.api.Place
 import io.github.vedantjoshi23.kairos.feature.places.api.SearchBoost
+import io.github.vedantjoshi23.kairos.feature.trip.domain.DistanceFormat
 
 /** What a search result is, as an icon (B3, layout rework): from its OSM tag, else a plain pin. */
 enum class PlaceCategory { TRAIN, TRAM, SUBWAY, BUS, PARKING, FUEL, TAXI, BIKE, SHOP, PIN }
@@ -54,6 +57,44 @@ object PlaceRows {
      * (DOM-PLACES Invariant 4 applies to distinct places; DIV-016).
      */
     fun dedupe(places: List<Place>): List<Place> = places.distinctBy { it.name.trim().lowercase() to it.detail?.trim()?.lowercase() }
+
+    /** What a place is, in words, for telling same-named rows apart: null for a plain pin. */
+    fun kindLabel(osmKey: String?, osmValue: String?): String? = when (category(osmKey, osmValue)) {
+        PlaceCategory.TRAIN -> "Railway station"
+        PlaceCategory.TRAM -> "Tram stop"
+        PlaceCategory.SUBWAY -> "Metro entrance"
+        PlaceCategory.BUS -> "Bus stop"
+        PlaceCategory.PARKING -> "Parking"
+        PlaceCategory.FUEL -> "Fuel station"
+        PlaceCategory.TAXI -> "Taxi stand"
+        PlaceCategory.BIKE -> "Bicycles"
+        PlaceCategory.SHOP -> "Shop"
+        PlaceCategory.PIN -> null
+    }
+
+    /**
+     * The second line of each row, in order. A row whose name another row shares says what it is
+     * ("Railway station") ahead of where it is (the gateway's locality, district, city); if that
+     * still reads the same as another row of the same name, its straight-line distance from [from]
+     * is added. Rows with a name of their own keep just the place's detail (UX polish, same-name stations).
+     */
+    fun secondaryLines(places: List<Place>, from: LatLng?): List<String?> {
+        fun key(p: Place) = p.name.trim().lowercase()
+        val same = places.groupingBy { key(it) }.eachCount()
+        val texts = places.map { p ->
+            val detail = p.detail?.trim()?.takeIf { it.isNotEmpty() }
+            if ((same[key(p)] ?: 0) > 1) listOfNotNull(kindLabel(p.osmKey, p.osmValue), detail).joinToString(" · ").ifBlank { null } else detail
+        }
+        val reading = places.indices.groupingBy { key(places[it]) to texts[it] }.eachCount()
+        return places.indices.map { i ->
+            val tied = (reading[key(places[i]) to texts[i]] ?: 0) > 1
+            if (tied && from != null) {
+                listOfNotNull(texts[i], DistanceFormat.remaining(Geo.distanceMeters(from, places[i].position)) + " away").joinToString(" · ")
+            } else {
+                texts[i]
+            }
+        }
+    }
 }
 
 private fun PlaceCategory.icon(): ImageVector = when (this) {
@@ -83,8 +124,8 @@ private fun boostIcon(boost: SearchBoost): ImageVector = when (boost) {
  * what the place is, e.g. "Railway station".
  */
 @Composable
-internal fun PlaceRow(place: Place, boostLabel: String?, boost: SearchBoost, onClick: () -> Unit) {
-    val detail = place.detail
+internal fun PlaceRow(place: Place, secondary: String?, boostLabel: String?, boost: SearchBoost, onClick: () -> Unit) {
+    val detail = secondary
     val category = PlaceRows.category(place.osmKey, place.osmValue)
     val icon = if (boostLabel != null && category == PlaceCategory.PIN) boostIcon(boost) else category.icon()
     ListItem(

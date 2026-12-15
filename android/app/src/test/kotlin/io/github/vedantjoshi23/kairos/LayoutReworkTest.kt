@@ -90,6 +90,20 @@ class LayoutReworkTest {
         assertEquals(listOf(station, road1, otherTown), PlaceRows.dedupe(listOf(station, road1, road2, otherTown)))
     }
 
+    @Test fun sameNamedStationsSayWhatTheyAreAndWhereBeforeFallingBackToDistance() {
+        val west = Place("Andheri", "Andheri West, Mumbai", a, "railway", "station")
+        val east = Place("Andheri", "Andheri East, Mumbai", b, "railway", "station")
+        val plain = Place("Andheri", null, b)
+        val other = Place("Borivali", "Mumbai", b, "railway", "station")
+        val lines = PlaceRows.secondaryLines(listOf(west, east, plain, other), null)
+        assertEquals(listOf("Railway station · Andheri West, Mumbai", "Railway station · Andheri East, Mumbai", null, "Mumbai"), lines)
+        // Rows that still read the same get their straight-line distance; the rest are left alone.
+        val twin = Place("Andheri", "Andheri West, Mumbai", b, "railway", "station")
+        val tied = PlaceRows.secondaryLines(listOf(west, twin, other), a)
+        assertTrue(tied[0]!!.endsWith(" away") && tied[1]!!.endsWith(" away"))
+        assertEquals("Mumbai", tied[2])
+    }
+
     @Test fun aStraightPreviewAddsOnlyItsLabelToThePinCard() {
         val rail = RoutePreview.Straight(listOf(a, b), 2_300.0, "Rail: straight line (no rail routing)")
         assertNull(RouteText.cardHeadline(rail))
