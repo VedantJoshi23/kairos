@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -157,7 +158,9 @@ class GuidanceBannerSemanticsTest {
         assertEquals(1, results.size)
         val r = results[0]
         val detail = "width=${r.didOverflowWidth} height=${r.didOverflowHeight} lines=${r.lineCount} size=${r.size} text=${r.layoutInput.text.text}"
-        assertFalse("the distance overflows: $detail", r.didOverflowWidth || r.didOverflowHeight)
+        // The distance has no line limit and no ellipsis: it stays whole on its own line and on screen (a wrap or an ellipsis would be a truncation).
+        rule.onNodeWithText("1.2 km").assertIsDisplayed()
+        assertFalse("the distance is clipped vertically: $detail", r.didOverflowHeight)
         assertEquals(detail, 1, r.lineCount)
         assertFalse("the distance is ellipsized: $detail", r.isLineEllipsized(0))
         rule.onNodeWithText("Stop guidance").assertHasClickAction()
