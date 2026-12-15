@@ -53,6 +53,7 @@ internal fun openPreflightFix(item: PreflightItem, ctx: Context, requestLocation
         PreflightItem.NOTIFICATIONS -> ctx.startActivity(
             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName),
         )
+        PreflightItem.ALARM_VOLUME -> ctx.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS))
         PreflightItem.ALARM_TONE -> Unit // nothing to open: the bundled tone rings instead (R28)
         else -> requestLocation()
     }

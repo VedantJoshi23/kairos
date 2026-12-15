@@ -143,7 +143,7 @@ internal fun SettingsScreen(deps: SettingsDeps, onBack: () -> Unit, onNavigate: 
             onChange = { on -> scope.launch { deps.settings.setReduceMotion(on) } },
         )
 
-        // 3. Alarms (alarm readiness rows are UX-20, P2). Defaults for new alarms (FEAT-ALARM-CUSTOMISATION §3).
+        // 3. Alarms; the readiness rows are UX-20. Defaults for new alarms (FEAT-ALARM-CUSTOMISATION §3).
         SectionHeader("Alarms")
         SettingRow(
             headline = "Default alarm sound",
@@ -160,6 +160,7 @@ internal fun SettingsScreen(deps: SettingsDeps, onBack: () -> Unit, onNavigate: 
             modifier = Modifier.clickable(onClickLabel = "Change the default vibration") { editVibration = true },
         )
         SettingRow(headline = "Snooze", supporting = "2 minutes", leading = KairosIcons.Snooze)
+        AlarmReadinessRows()
         // FEAT-ERRAND-TRIP §3 "Lock-screen privacy", default on. Dismiss and Snooze work either way.
         SwitchRow(
             headline = "Show stop details on the lock screen",
