@@ -5294,6 +5294,141 @@ claims:
 
 ---
 
+## EVD-093
+
+```yaml
+id: EVD-093
+type: other
+source: >
+  Owner-proxy review (ADR-0001; PRM-REVIEW) of m8/slice-1 at 9d4db3b for the first Play
+  release's compliance documents (docs/release/PRIVACY-POLICY.md, DATA-SAFETY.md,
+  STORE-LISTING.md, PERMISSIONS-DECLARATIONS.md), 2026-12-15. Code read: the merged manifests
+  (app, feature/trip/platform), TripService, Alerts, Watchdog and its boot path, Policies
+  (pre-flight), DisclosureScreen v1.1.0, SettingsScreen, SettingsGraph (Links), SettingsPages
+  (credits), CrashGuard, TripDatabase, BootRecordStore, TripSummaryStore, LockScreenStore,
+  GatewayTransport, HttpsBootstrapFetcher, GatewayPlaces, PlaceSearch, GatewayRoutePort,
+  GatewayGuidancePort, docs/pages/bootstrap.json, and the gateway (Server, Gateway, Providers,
+  Guidance, Cache, Limits, Config, Upstream, Model, logback.xml). Deployment read on the VM:
+  nginx vhost kairos-gateway, /etc/logrotate.d/nginx, the kairos-gateway container's log
+  driver, the instance metadata region (/health answered 0.4.0). Web sources read with a fetch
+  tool (model-extracted digests, so claims from them are capped at 90): Play Console Help
+  13392821 (FGS and full-screen intent), 16965181 (April 2026 policy preview), 9799150
+  (location permissions), 10144311 (User Data), 10787469 (Data safety; change log last dated
+  2023-12-05); Google's Play services data-disclosure page
+  (developers.google.com/android/guides/play-data-disclosure); source.android.com
+  fsi-limits; openfreemap.org/privacy (updated 2026-12-11); routing.openstreetmap.de/about.html;
+  FOSSGIS terms as recorded in EVD-089. Play pages carry no last-updated date.
+received: 2026-12-15
+summary: >
+  The four release documents were drafted from the code, not from the specs, and every claim
+  was checked. Law checks: Law 3 holds (background location removed in the manifest; the FGS
+  is user-started and ends with the trip); Law 5 holds in the gateway (coarsening before cache
+  and provider, location-free logs, nginx access_log off) with one log gap (KC-258); Law 7
+  holds (no paid service; FOSSGIS fair-use watch kept, KC-249); Law 8 holds (no ads, analytics
+  or crash SDK; crash reports stay local); Law 9 is met for the alarm only (offline packs and
+  saved places are not built, so the listing claims neither); Law 14 claimed only for the core
+  alarm flows. STD-COMPLIANCE rule 3 and rule 4 items for accounts, Play Integrity, ACRA
+  uploads, LocationFix and tombstones are not applicable: none is in this build (DIV-012),
+  and the policy states facts only. Draft only: nothing is published and the Pages workflow is
+  unchanged.
+pipeline: vision
+processed: true
+claims:
+  - id: KC-256
+    statement: >
+      Data safety answers for the first release: precise and approximate location collected
+      and shared (FOSSGIS routing, komoot Photon), not ephemeral (answers cached up to 10
+      minutes keyed by rounded points), optional, app functionality only; in-app search
+      history collected and shared with Photon, not ephemeral, optional; nothing else
+      collected (no account, no device IDs, crash reports local-only); all traffic HTTPS; no
+      account creation; deletion: nothing user-linked is held server-side, on-device data is
+      removed by clearing storage or uninstalling.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-093, EVD-083]
+    investigation: hidden-business-rules
+    notes: >
+      Conservative readings, chosen by the proxy under Play's published definitions: the
+      service-provider and anonymous-data sharing exemptions are not claimed, and the search
+      bias (2 decimals, about 1.2 km^2) counts as precise under Play's 3 km^2 line. The owner
+      may revisit "not ephemeral" only by changing the gateway cache first.
+  - id: KC-257
+    statement: >
+      Play's April 2026 policy preview removes geofencing as an approved foreground-service
+      use case, effective 2027-01-27, and lists only user-initiated location sharing and
+      navigation for the location type. Kairos declares its trip FGS as Navigation; the
+      arrival alarm risks being read as geofencing.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-093]
+    investigation: hidden-business-rules
+    notes: >
+      Escalated to the owner (store-policy risk). The Geofence API cannot meet Law 1, so a
+      forced move would be a product decision, not a code change. Re-read 16965181 before
+      submission and again before 2027-01-27.
+  - id: KC-258
+    statement: >
+      Deployed logging: the gateway's own log has method, known path, status and duration
+      only, and nginx keeps no access log for the API vhost; but nginx limit_req rejections
+      are written to /var/log/nginx/error.log with the client IP, time and request line
+      (no coordinates; bodies are never logged), rotated daily and kept 14 rotations; the
+      gateway container's json-file log has no size or age limit (it holds no IP or
+      coordinates). The privacy policy discloses the error-log IP retention.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-093]
+    investigation: technical-architecture
+    notes: >
+      Owner options: keep and disclose (as drafted), or set limit_req_log_level and the
+      vhost error_log so rejections are not logged with IPs, and add max-size to the
+      container's log options. Either is a server change for the owner, not made here.
+  - id: KC-259
+    statement: >
+      Gaps between the code and what a release policy can say: (1) Links.PRIVACY_POLICY in
+      settings/SettingsGraph.kt points to the repository, not a policy; (2) ended trips are
+      deactivated, never deleted, so past stops, notes and checklists stay on the device
+      until storage is cleared, and local erasure (FEAT-LOCAL-ERASURE, Law 6) is not built;
+      (3) the v1.1.0 disclosure names parking and the exploration map, which are not built;
+      (4) the reverse-geocoding cache is 60 minutes, not 10 (unused by the app); (5) Settings
+      › About credits lack Photon and FOSSGIS (they show beside their results).
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-093]
+    investigation: technical-debt
+    notes: >
+      (1) blocks release (Play needs a live policy URL that the app links). (2) is disclosed
+      truthfully in the drafted policy; an in-app "delete trip history" is the owner's call.
+      (3) recommended: a FEAT-LOCATION-CONSENT patch removing the two rows for the release.
+  - id: KC-260
+    statement: >
+      Full-screen intent: Kairos files the Play declaration as an alarm app (its core
+      function is a user-set arrival alarm that must wake a locked phone); if Play does not
+      auto-grant, the code already degrades gracefully (max-priority alarm-channel
+      notification, pre-flight warning, deep link to the setting). Exact alarms are not used
+      (the watchdog is setAndAllowWhileIdle), so no exact-alarm declaration applies.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-093]
+    investigation: hidden-business-rules
+    notes: >
+      Escalated as a store-policy risk; the listing name "Kairos: Arrival Alarm & Maps"
+      supports the claim and is the owner's decision (ADR-0001 rule 4).
+  - id: KC-261
+    statement: >
+      Escalated to the owner, not decided by the proxy: the developer name, address and
+      contact e-mail on the listing and the policy ({{OPERATOR_EMAIL}} filled at release, also
+      required by the FOSSGIS terms on the listing and the app's website, KC-249); the app
+      name and all listing copy; where the policy is hosted; FOSSGIS high-traffic and
+      commercial-use limits as a watch item (KC-199, KC-249); and the two Play risks
+      (KC-257, KC-260).
+    status: fact
+    confidence: 100
+    evidence_ids: [EVD-093, EVD-089]
+    investigation: recommendations
+```
+
+---
+
 ---
 
 ## Investigation Coverage (OV-000 exit criteria)
