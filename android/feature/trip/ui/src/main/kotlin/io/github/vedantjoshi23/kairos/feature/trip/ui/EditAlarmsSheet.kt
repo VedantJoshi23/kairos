@@ -20,6 +20,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -102,6 +103,39 @@ internal object AlarmEditRules {
         }
 }
 
+/** What the open "Edit alarms" sheet holds: each stop's alarms as edited, pre-flight, and the questions asked on Save. */
+@Stable
+internal class EditAlarmsState(val stops: List<EditableStop>, private val contextOf: () -> PlanContext) {
+    var drafts by mutableStateOf(stops.associate { it.id to it.alarms })
+        private set
+    val gate = PreflightGate()
+    var asking by mutableStateOf<List<InsideChange>?>(null)
+    var distanceFor by mutableStateOf<Pair<String, String>?>(null)
+
+    val canSave: Boolean get() = AlarmEditRules.valid(stops, drafts) && AlarmEditRules.dirty(stops, drafts)
+
+    fun alarmsOf(stopId: String): List<EditableAlarm> = drafts[stopId].orEmpty()
+
+    fun change(stopId: String, alarms: List<EditableAlarm>) {
+        drafts = drafts + (stopId to alarms)
+        gate.reset()
+    }
+
+    /** Save: pre-flight first, then the R4 question for any alarm already inside; else [onSave] at once. */
+    fun press(onSave: (List<StopAlarmEdit>) -> Unit) {
+        val smallest = AlarmEditRules.smallest(drafts) ?: return
+        val context = contextOf()
+        if (!gate.pass(Preflight.check(context.preflight(smallest)))) return
+        val inside = AlarmEditRules.inside(stops, drafts, context.distanceToM)
+        if (inside.isEmpty()) onSave(AlarmEditRules.edits(stops, drafts, emptySet())) else asking = inside
+    }
+
+    fun saveAnyway(inside: List<InsideChange>, onSave: (List<StopAlarmEdit>) -> Unit) {
+        asking = null
+        onSave(AlarmEditRules.edits(stops, drafts, inside.map { it.alarmId }.toSet()))
+    }
+}
+
 /**
  * "Edit alarms" for a running trip (UX-15; FEAT-ARRIVAL-ALARM §3): change a distance, remove an
  * alarm, or add one, per stop. The last alarm of a stop can't be removed (end the trip instead),
@@ -118,17 +152,9 @@ fun EditAlarmsSheet(
     onFix: (PreflightItem) -> Unit,
     onBack: () -> Unit,
 ) {
-    var drafts by remember { mutableStateOf(stops.associate { it.id to it.alarms }) }
-    val gate = remember { PreflightGate() }
-    var asking by remember { mutableStateOf<List<InsideChange>?>(null) }
-    var distanceFor by remember { mutableStateOf<Pair<String, String>?>(null) }
     val latest by rememberUpdatedState(context)
-    ReportRadii("edit", stops.map { PreviewRing(it.lat, it.lon, drafts[it.id].orEmpty().map { a -> a.meters }) })
-    val valid = AlarmEditRules.valid(stops, drafts) && AlarmEditRules.dirty(stops, drafts)
-    fun change(stopId: String, alarms: List<EditableAlarm>) {
-        drafts = drafts + (stopId to alarms)
-        gate.reset()
-    }
+    val state = remember { EditAlarmsState(stops) { latest } }
+    ReportRadii("edit", stops.map { PreviewRing(it.lat, it.lon, state.alarmsOf(it.id).map { a -> a.meters }) })
     Column(Modifier.fillMaxWidth().fillMaxHeight()) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
@@ -139,72 +165,69 @@ fun EditAlarmsSheet(
                 Spacer(Modifier.width(8.dp))
                 Text("Edit alarms", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).semantics { heading() })
             }
-            stops.forEachIndexed { i, stop ->
-                val alarms = drafts[stop.id].orEmpty()
-                if (stops.size > 1) SectionHeading(stop.name.ifBlank { PlanRules.defaultName(i + 1) })
-                alarms.forEachIndexed { j, alarm ->
-                    EditAlarmRow(
-                        number = j + 1,
-                        alarm = alarm,
-                        stopName = stop.name.ifBlank { PlanRules.defaultName(i + 1) },
-                        removable = PlanRules.canRemoveAlarm(alarms.size),
-                        onChange = { distanceFor = stop.id to alarm.id },
-                        onRemove = { change(stop.id, alarms.filter { it.id != alarm.id }) },
-                    )
-                }
-                if (!PlanRules.canRemoveAlarm(alarms.size)) CapNote("A stop keeps at least one alarm. To stop alarms for it, end the trip or mark it done.")
-                AddAlarmButton(alarms.size) {
-                    change(stop.id, alarms + EditableAlarm(UUID.randomUUID().toString(), nextAlarmRadius(alarms.map { it.meters }), null))
-                }
-            }
-            if (gate.findings.isNotEmpty()) {
+            stops.forEachIndexed { i, stop -> StopAlarms(state, stop, stop.name.ifBlank { PlanRules.defaultName(i + 1) }, titled = stops.size > 1) }
+            if (state.gate.findings.isNotEmpty()) {
                 SectionHeading("Before you save")
-                val f = gate.findings
+                val f = state.gate.findings
                 val shown = if (f.any { it.item == PreflightItem.LOCATION_PERMISSION }) f.filterNot { it.item == PreflightItem.DISCLOSURE } else f
                 shown.forEach { finding -> FindingItem(finding, onFix = { onFix(finding.item) }) }
             }
         }
-        val label = if (gate.anyway) "Save anyway" else "Save alarms"
-        StickyAction(label = label, description = "$label for this trip", enabled = valid) {
-            val smallest = AlarmEditRules.smallest(drafts) ?: return@StickyAction
-            if (gate.pass(Preflight.check(latest.preflight(smallest)))) {
-                val inside = AlarmEditRules.inside(stops, drafts, latest.distanceToM)
-                if (inside.isEmpty()) onSave(AlarmEditRules.edits(stops, drafts, emptySet())) else asking = inside
-            }
-        }
+        val label = if (state.gate.anyway) "Save anyway" else "Save alarms"
+        StickyAction(label = label, description = "$label for this trip", enabled = state.canSave) { state.press(onSave) }
     }
-    asking?.let { inside ->
-        val first = inside.maxBy { it.meters }
-        AlertDialog(
-            onDismissRequest = { asking = null },
-            title = { Text("You're already within ${DistanceFormat.radius(first.meters)} of ${first.stopName}") },
-            text = {
-                Text(
-                    "Change the distance, or save anyway. It will then ring when you're about " +
-                        "${DistanceFormat.radius(ArrivalPolicy.forRadii(mode, inside.map { it.meters }))} away.",
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    asking = null
-                    onSave(AlarmEditRules.edits(stops, drafts, inside.map { it.alarmId }.toSet()))
-                }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Save anyway") }
-            },
-            dismissButton = { TextButton(onClick = { asking = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Change distance") } },
-        )
-    }
-    distanceFor?.let { (stopId, alarmId) ->
-        val alarms = drafts[stopId].orEmpty()
+    state.asking?.let { inside -> InsideAlarmsDialog(inside, mode, onChange = { state.asking = null }, onSaveAnyway = { state.saveAnyway(inside, onSave) }) }
+    state.distanceFor?.let { (stopId, alarmId) ->
+        val alarms = state.alarmsOf(stopId)
         val index = alarms.indexOfFirst { it.id == alarmId }
         if (index < 0) {
-            distanceFor = null
+            state.distanceFor = null
         } else {
-            DistanceDialog(index = index, initialM = alarms[index].meters, onDismiss = { distanceFor = null }, onConfirm = { m ->
-                change(stopId, alarms.map { if (it.id == alarmId) it.copy(meters = m) else it })
-                distanceFor = null
+            DistanceDialog(index = index, initialM = alarms[index].meters, onDismiss = { state.distanceFor = null }, onConfirm = { m ->
+                state.change(stopId, alarms.map { if (it.id == alarmId) it.copy(meters = m) else it })
+                state.distanceFor = null
             })
         }
     }
+}
+
+/** One stop's alarm rows, the note when it is down to one, and "Add another alarm". */
+@Composable
+private fun StopAlarms(state: EditAlarmsState, stop: EditableStop, name: String, titled: Boolean) {
+    val alarms = state.alarmsOf(stop.id)
+    if (titled) SectionHeading(name)
+    alarms.forEachIndexed { j, alarm ->
+        EditAlarmRow(
+            number = j + 1,
+            alarm = alarm,
+            stopName = name,
+            removable = PlanRules.canRemoveAlarm(alarms.size),
+            onChange = { state.distanceFor = stop.id to alarm.id },
+            onRemove = { state.change(stop.id, alarms.filter { it.id != alarm.id }) },
+        )
+    }
+    if (!PlanRules.canRemoveAlarm(alarms.size)) CapNote("A stop keeps at least one alarm. To stop alarms for it, end the trip or mark it done.")
+    AddAlarmButton(alarms.size) {
+        state.change(stop.id, alarms + EditableAlarm(UUID.randomUUID().toString(), nextAlarmRadius(alarms.map { it.meters }), null))
+    }
+}
+
+/** R4 for Edit alarms: the user is already inside a changed or added distance (FEAT-ARRIVAL-ALARM §3). */
+@Composable
+private fun InsideAlarmsDialog(inside: List<InsideChange>, mode: TravelMode, onChange: () -> Unit, onSaveAnyway: () -> Unit) {
+    val first = inside.maxBy { it.meters }
+    AlertDialog(
+        onDismissRequest = onChange,
+        title = { Text("You're already within ${DistanceFormat.radius(first.meters)} of ${first.stopName}") },
+        text = {
+            Text(
+                "Change the distance, or save anyway. It will then ring when you're about " +
+                    "${DistanceFormat.radius(ArrivalPolicy.forRadii(mode, inside.map { it.meters }))} away.",
+            )
+        },
+        confirmButton = { TextButton(onClick = onSaveAnyway, modifier = Modifier.heightIn(min = 48.dp)) { Text("Save anyway") } },
+        dismissButton = { TextButton(onClick = onChange, modifier = Modifier.heightIn(min = 48.dp)) { Text("Change distance") } },
+    )
 }
 
 @Composable

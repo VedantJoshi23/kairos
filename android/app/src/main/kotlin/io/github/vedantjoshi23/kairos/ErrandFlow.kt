@@ -42,7 +42,6 @@ import io.github.vedantjoshi23.kairos.feature.trip.ui.ItemDraft
 import io.github.vedantjoshi23.kairos.feature.trip.ui.PathView
 import io.github.vedantjoshi23.kairos.feature.trip.ui.PlanContext
 import io.github.vedantjoshi23.kairos.feature.trip.ui.PlanSheet
-import io.github.vedantjoshi23.kairos.feature.trip.ui.PreviewRing
 import io.github.vedantjoshi23.kairos.feature.trip.ui.StopDraft
 import io.github.vedantjoshi23.kairos.feature.trip.ui.StopEditor
 import io.github.vedantjoshi23.kairos.feature.trip.ui.TripStopView
@@ -184,13 +183,10 @@ fun mapOverlays(
     running: TripService.Companion.Status?,
     errand: ErrandUiState,
     pin: PickedPlace?,
-    /** The last fix's accuracy: the halo around "You" (P1-10). */
-    accuracyM: Double? = null,
-    /** The radii of the form now open, drawn as circles (UX-19). */
-    previews: List<PreviewRing> = emptyList(),
+    /** The accuracy halo and the alarm circles ([MapCircles.all]; P1-10, UX-19), drawn under everything else. */
+    circles: List<Overlay> = emptyList(),
 ): List<Overlay> = buildList {
-    addAll(MapCircles.halo(me, accuracyM))
-    addAll(MapCircles.radii(previews, running))
+    addAll(circles)
     me?.let { add(Overlay("me", Overlay.Kind.ME, it.lat, it.lon, "You")) }
     when {
         running == null -> {

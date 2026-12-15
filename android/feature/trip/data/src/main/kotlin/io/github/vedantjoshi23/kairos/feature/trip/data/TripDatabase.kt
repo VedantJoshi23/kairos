@@ -95,6 +95,7 @@ data class AlarmEntity(
 }
 
 @Dao
+@Suppress("TooManyFunctions") // one DAO for one trip database: a split would only move the queries apart
 internal interface TripDao {
     @Upsert suspend fun upsertTrip(trip: TripEntity)
 

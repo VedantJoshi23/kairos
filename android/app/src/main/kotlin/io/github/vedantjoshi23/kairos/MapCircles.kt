@@ -16,6 +16,10 @@ object MapCircles {
     const val FORM_ALPHA = 0.7f
     const val TRIP_ALPHA = 0.4f
 
+    /** The halo and the alarm circles together, in the order they are drawn. */
+    fun all(me: LatLng?, accuracyM: Double?, previews: List<PreviewRing>, running: TripService.Companion.Status?): List<Overlay> =
+        halo(me, accuracyM) + radii(previews, running)
+
     /** The soft circle of the last fix's accuracy around "You"; none without a fix or an accuracy. */
     fun halo(me: LatLng?, accuracyM: Double?): List<Overlay> =
         if (me != null && accuracyM != null && accuracyM > 0.0) {

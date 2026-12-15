@@ -251,10 +251,13 @@ class TripService : LifecycleService() {
 
     /** The alarm list of an "Edit alarms" intent: parallel arrays of id, radius and trigger mode. */
     private fun alarmEdits(intent: Intent): List<AlarmEdit>? {
-        val ids = intent.getStringArrayExtra(EXTRA_ALARM_IDS) ?: return null
-        val radii = intent.getDoubleArrayExtra(EXTRA_RADII) ?: return null
-        if (ids.size != radii.size) return null
-        return ids.indices.map { i -> AlarmEdit(AlarmId(ids[i]), radii[i], triggerModeExtra(intent, i)) }
+        val ids = intent.getStringArrayExtra(EXTRA_ALARM_IDS)
+        val radii = intent.getDoubleArrayExtra(EXTRA_RADII)
+        return if (ids == null || radii == null || ids.size != radii.size) {
+            null
+        } else {
+            ids.indices.map { i -> AlarmEdit(AlarmId(ids[i]), radii[i], triggerModeExtra(intent, i)) }
+        }
     }
 
     private fun stopEdit(s: TripSession, stopId: StopId, intent: Intent, now: Long): List<TripEffect>? {

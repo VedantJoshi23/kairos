@@ -471,8 +471,9 @@ class MainActivity : ComponentActivity() {
             me?.position?.let { route.run(it, to, mode) } ?: withLocation { locateOnce { route.run(it.position, to, mode) } }
         }
 
-        val previews = RadiusPreview.rings.values.flatten()
-        val overlays = mapOverlays(me?.position, trip?.takeIf { tripActive }, errand, destination?.let { PickedPlace(it, destinationLabel) }, me?.accuracyM, previews)
+        val running = trip?.takeIf { tripActive }
+        val circles = MapCircles.all(me?.position, me?.accuracyM, RadiusPreview.rings.values.flatten(), running)
+        val overlays = mapOverlays(me?.position, running, errand, destination?.let { PickedPlace(it, destinationLabel) }, circles)
         // The trip and errand line (slices E5 and R1; ADR-0012): in the plan, and during any trip
         // from You through the stops still to visit. Along the roads in Walk, Cycle and Road once
         // the v1.1.0 disclosure is in force; straight in Rail, offline or on failure. No camera move.
