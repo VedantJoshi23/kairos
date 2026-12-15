@@ -124,7 +124,8 @@ class FusedLocationSource @Inject constructor(
     private val access: AndroidLocationAccess,
     private val consent: ConsentApi,
     private val simulator: DevSimulator,
-) : LocationSource, SamplingHints {
+) : LocationSource,
+    SamplingHints {
     private val hint = MutableStateFlow(SamplingHint.NORMAL)
 
     override fun set(hint: SamplingHint) {

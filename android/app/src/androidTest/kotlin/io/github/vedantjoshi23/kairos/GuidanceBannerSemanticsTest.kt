@@ -135,7 +135,10 @@ class GuidanceBannerSemanticsTest {
     @Test fun restartIsALabelled48dpControlAfterGuidanceStopped() {
         val api = FakeApi(MutableStateFlow(GuidanceState(phase = GuidancePhase.FAILED, notice = "Guidance stopped", canRestart = true)))
         rule.setContent {
-            KairosTheme { GuidanceCardSection(GuidanceUi(api.state.value, hasFix = true, mode = TravelMode.WALK, api = api, start = {}, overlays = emptyList())) }
+            KairosTheme {
+                val s by api.state.collectAsState()
+                GuidanceCardSection(GuidanceUi(s, hasFix = true, mode = TravelMode.WALK, api = api, start = {}, overlays = emptyList()))
+            }
         }
         rule.onNodeWithText("Restart guidance").assertHasClickAction().assertHeightIsAtLeast(48.dp)
     }
