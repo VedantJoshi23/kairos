@@ -631,7 +631,7 @@ class MainActivity : ComponentActivity() {
                                         endTrip()
                                         simulator.stop()
                                     },
-                                    onEditAlarms = { errand.sheet = ErrandSheet.EditAlarms },
+                                    onEditAlarms = if (AlarmEditText.editable(t).isEmpty()) null else ({ errand.sheet = ErrandSheet.EditAlarms }),
                                     developer = if (simulator.available) {
                                         {
                                             DeveloperSimulatorRow(

@@ -90,8 +90,14 @@ internal fun EditAlarmsHost(
     onFix: (PreflightItem) -> Unit,
 ) {
     val ctx = LocalContext.current
+    val editable = AlarmEditText.editable(trip)
+    // Every alarm has rung or been done: nothing is left to edit (DIV-025 item 5).
+    if (editable.isEmpty()) {
+        LaunchedEffect(Unit) { state.sheet = null }
+        return
+    }
     EditAlarmsSheet(
-        stops = AlarmEditText.editable(trip),
+        stops = editable,
         context = context,
         mode = trip.mode,
         onSave = { edits ->

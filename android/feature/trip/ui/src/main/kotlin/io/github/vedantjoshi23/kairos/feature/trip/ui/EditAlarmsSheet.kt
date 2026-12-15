@@ -20,6 +20,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,8 +29,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
@@ -55,6 +58,27 @@ data class EditableAlarm(val id: String, val meters: Double, val originalM: Doub
 /** One live stop and its armed alarms. The position is used for the straight-line check and the map circles only (Law 8). */
 data class EditableStop(val id: String, val name: String, val lat: Double, val lon: Double, val alarms: List<EditableAlarm>) {
     override fun toString(): String = "EditableStop(id=$id, alarms=${alarms.size})"
+}
+
+/**
+ * When the trip changes under an open "Edit alarms" sheet (an alarm rang, a stop was added), the sheet reloads
+ * from the trip and keeps what the user typed for alarms that are still armed (DIV-025 item 5).
+ */
+object EditCarry {
+    /** The armed alarm ids of [stops]: what the sheet's state is keyed on. */
+    fun armedIds(stops: List<EditableStop>): List<String> = stops.flatMap { s -> s.alarms.map { it.id } }
+
+    /**
+     * Each stop's drafts for the reloaded [stops]: a still-armed alarm keeps the distance the user set, an alarm the
+     * user added here and the trip does not hold stays, and an alarm the trip no longer holds is gone.
+     */
+    fun drafts(stops: List<EditableStop>, old: Map<String, List<EditableAlarm>>): Map<String, List<EditableAlarm>> =
+        stops.associate { s ->
+            val before = old[s.id] ?: return@associate s.id to s.alarms
+            val held = s.alarms.map { a -> before.firstOrNull { it.id == a.id }?.let { a.copy(meters = it.meters) } ?: a }
+            val added = before.filter { b -> b.originalM == null && s.alarms.none { it.id == b.id } }
+            s.id to (held + added)
+        }
 }
 
 /** A stop's whole armed-alarm list to send to the trip; the three lists line up. */
@@ -105,8 +129,12 @@ internal object AlarmEditRules {
 
 /** What the open "Edit alarms" sheet holds: each stop's alarms as edited, pre-flight, and the questions asked on Save. */
 @Stable
-internal class EditAlarmsState(val stops: List<EditableStop>, private val contextOf: () -> PlanContext) {
-    var drafts by mutableStateOf(stops.associate { it.id to it.alarms })
+internal class EditAlarmsState(
+    val stops: List<EditableStop>,
+    private val contextOf: () -> PlanContext,
+    carried: Map<String, List<EditableAlarm>>? = null,
+) {
+    var drafts by mutableStateOf(if (carried == null) stops.associate { it.id to it.alarms } else EditCarry.drafts(stops, carried))
         private set
     val gate = PreflightGate()
     var asking by mutableStateOf<List<InsideChange>?>(null)
@@ -153,7 +181,15 @@ fun EditAlarmsSheet(
     onBack: () -> Unit,
 ) {
     val latest by rememberUpdatedState(context)
-    val state = remember { EditAlarmsState(stops) { latest } }
+    // Keyed on the armed ids: a trip that changes underneath reloads the sheet and says so (DIV-025 item 5).
+    val armed = EditCarry.armedIds(stops)
+    var previous by remember { mutableStateOf<EditAlarmsState?>(null) }
+    var changedNotice by remember { mutableStateOf(false) }
+    val state = remember(armed) { EditAlarmsState(stops, { latest }, previous?.drafts) }
+    LaunchedEffect(state) {
+        if (previous != null && previous !== state) changedNotice = true
+        previous = state
+    }
     ReportRadii("edit", stops.map { PreviewRing(it.lat, it.lon, state.alarmsOf(it.id).map { a -> a.meters }) })
     Column(Modifier.fillMaxWidth().fillMaxHeight()) {
         Column(
@@ -164,6 +200,14 @@ fun EditAlarmsSheet(
                 IconButton(onClick = onBack) { Icon(KairosIcons.ArrowBack, contentDescription = "Back without saving") }
                 Spacer(Modifier.width(8.dp))
                 Text("Edit alarms", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).semantics { heading() })
+            }
+            if (changedNotice) {
+                Text(
+                    "This trip changed. Check the alarms and save again.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
             }
             stops.forEachIndexed { i, stop -> StopAlarms(state, stop, stop.name.ifBlank { PlanRules.defaultName(i + 1) }, titled = stops.size > 1) }
             if (state.gate.findings.isNotEmpty()) {
