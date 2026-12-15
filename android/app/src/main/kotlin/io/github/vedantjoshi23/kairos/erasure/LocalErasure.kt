@@ -69,6 +69,8 @@ class LocalErasure(
     /** At start: finishes a pending request. Null when none; Blocked (request kept) while a trip is armed. */
     suspend fun resume(): ErasureOutcome? = lock.withLock { resumeLocked() }
 
+    // Any failure must count as "not confirmed" and never as success; the cause goes to onPartFailed.
+    @Suppress("TooGenericExceptionCaught")
     private suspend fun runLocked(scope: ErasureScope): ErasureOutcome {
         if (targets.tripArmed()) return ErasureOutcome.Blocked
         // A larger request still pending is finished too, not shrunk.
@@ -100,6 +102,7 @@ class LocalErasure(
         return ErasureOutcome.Done
     }
 
+    @Suppress("TooGenericExceptionCaught")
     private suspend fun confirmed(part: ErasurePart): Boolean = try {
         targets.erase(part)
     } catch (e: CancellationException) {

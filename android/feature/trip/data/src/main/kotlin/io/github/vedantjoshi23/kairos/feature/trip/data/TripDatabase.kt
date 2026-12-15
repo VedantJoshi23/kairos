@@ -123,36 +123,6 @@ internal interface TripDao {
 
     @Query("UPDATE trip SET active = 0 WHERE id = :tripId")
     suspend fun deactivate(tripId: String)
-
-    // Local erasure (Law 6): every row that does not belong to the armed trip. Each statement
-    // names the armed trip's rows to keep, so an armed trip is never touched (Law 1).
-    @Query("SELECT COUNT(*) FROM trip WHERE active = 1")
-    suspend fun armedCount(): Int
-
-    @Query(
-        "DELETE FROM checklist_item WHERE stopId NOT IN " +
-            "(SELECT s.id FROM stop s WHERE s.tripId IN (SELECT id FROM trip WHERE active = 1))",
-    )
-    suspend fun deleteEndedItems()
-
-    @Query("DELETE FROM alarm WHERE tripId NOT IN (SELECT id FROM trip WHERE active = 1)")
-    suspend fun deleteEndedAlarms()
-
-    @Query("DELETE FROM stop WHERE tripId NOT IN (SELECT id FROM trip WHERE active = 1)")
-    suspend fun deleteEndedStops()
-
-    @Query("DELETE FROM trip WHERE active = 0")
-    suspend fun deleteEndedTrips()
-
-    /** Rows left that belong to no armed trip; zero confirms the erasure. */
-    @Query(
-        "SELECT (SELECT COUNT(*) FROM trip WHERE active = 0) + " +
-            "(SELECT COUNT(*) FROM stop WHERE tripId NOT IN (SELECT id FROM trip WHERE active = 1)) + " +
-            "(SELECT COUNT(*) FROM alarm WHERE tripId NOT IN (SELECT id FROM trip WHERE active = 1)) + " +
-            "(SELECT COUNT(*) FROM checklist_item WHERE stopId NOT IN " +
-            "(SELECT s.id FROM stop s WHERE s.tripId IN (SELECT id FROM trip WHERE active = 1)))",
-    )
-    suspend fun endedRows(): Int
 }
 
 @Database(
@@ -162,6 +132,8 @@ internal interface TripDao {
 )
 internal abstract class TripDatabase : RoomDatabase() {
     abstract fun dao(): TripDao
+
+    abstract fun erasureDao(): TripErasureDao
 
     companion object {
         @Volatile private var instance: TripDatabase? = null

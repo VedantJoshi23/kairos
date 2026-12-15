@@ -49,7 +49,7 @@ class TripErasureTest {
         TripStore.save(context, trip("old1", active = false))
         TripStore.save(context, trip("old2", active = false))
         assertTrue(TripErasure.deleteEndedTrips(context))
-        assertEquals(0, TripDatabase.get(context).dao().endedRows())
+        assertEquals(0, TripDatabase.get(context).erasureDao().endedRows())
         // A second run is a no-op that still confirms.
         assertTrue(TripErasure.deleteEndedTrips(context))
     }

@@ -2,12 +2,49 @@ package io.github.vedantjoshi23.kairos.feature.trip.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import androidx.room.Dao
+import androidx.room.Query
 import androidx.room.withTransaction
 import io.github.vedantjoshi23.kairos.feature.trip.data.bootrecord.BootRecordStore
 import io.github.vedantjoshi23.kairos.feature.trip.data.bootrecord.TripBootRecordProto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+
+/**
+ * Local erasure queries (Law 6). Every statement names the armed trip's rows to keep, so an armed
+ * trip is never touched (Law 1). Kept apart from [TripDao], which stays within its size limit.
+ */
+@Dao
+internal interface TripErasureDao {
+    @Query("SELECT COUNT(*) FROM trip WHERE active = 1")
+    suspend fun armedCount(): Int
+
+    @Query(
+        "DELETE FROM checklist_item WHERE stopId NOT IN " +
+            "(SELECT s.id FROM stop s WHERE s.tripId IN (SELECT id FROM trip WHERE active = 1))",
+    )
+    suspend fun deleteEndedItems()
+
+    @Query("DELETE FROM alarm WHERE tripId NOT IN (SELECT id FROM trip WHERE active = 1)")
+    suspend fun deleteEndedAlarms()
+
+    @Query("DELETE FROM stop WHERE tripId NOT IN (SELECT id FROM trip WHERE active = 1)")
+    suspend fun deleteEndedStops()
+
+    @Query("DELETE FROM trip WHERE active = 0")
+    suspend fun deleteEndedTrips()
+
+    /** Rows left that belong to no armed trip; zero confirms the erasure. */
+    @Query(
+        "SELECT (SELECT COUNT(*) FROM trip WHERE active = 0) + " +
+            "(SELECT COUNT(*) FROM stop WHERE tripId NOT IN (SELECT id FROM trip WHERE active = 1)) + " +
+            "(SELECT COUNT(*) FROM alarm WHERE tripId NOT IN (SELECT id FROM trip WHERE active = 1)) + " +
+            "(SELECT COUNT(*) FROM checklist_item WHERE stopId NOT IN " +
+            "(SELECT s.id FROM stop s WHERE s.tripId IN (SELECT id FROM trip WHERE active = 1)))",
+    )
+    suspend fun endedRows(): Int
+}
 
 /**
  * Local erasure of BC1's data (Law 6; FEAT-LOCAL-ERASURE). Every operation is idempotent and
@@ -18,12 +55,12 @@ import kotlinx.coroutines.withContext
 object TripErasure {
     /** True while a trip is armed: an active trip row, or an armed boot record (an interrupted trip). */
     suspend fun tripArmed(context: Context): Boolean =
-        TripDatabase.get(context).dao().armedCount() > 0 || BootRecordStore.read(context)?.armed == true
+        TripDatabase.get(context).erasureDao().armedCount() > 0 || BootRecordStore.read(context)?.armed == true
 
     /** Deletes every ended trip with its stops, notes, checklists and alarms, then compacts the file. */
     suspend fun deleteEndedTrips(context: Context): Boolean {
         val db = TripDatabase.get(context)
-        val dao = db.dao()
+        val dao = db.erasureDao()
         db.withTransaction {
             dao.deleteEndedItems()
             dao.deleteEndedAlarms()

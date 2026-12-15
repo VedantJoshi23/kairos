@@ -81,6 +81,7 @@ object AppErasure {
      * Starts an erasure in the app's own scope, so leaving Settings never cancels it half way.
      * Cancelling the wait leaves the erasure running; a request that cannot finish stays pending.
      */
+    @Suppress("TooGenericExceptionCaught") // any failure is reported as an incomplete erasure, never lost
     fun start(context: Context, consent: ConsentApi, scope: ErasureScope): Deferred<ErasureOutcome> =
         appScope.async {
             try {
