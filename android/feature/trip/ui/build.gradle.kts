@@ -6,14 +6,14 @@ plugins {
 
 android {
     namespace = "io.github.vedantjoshi23.kairos.feature.trip.ui"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // The Compose semantics tests (FEAT-COMMUTE-MODE §3) run on the CI emulator.
     testOptions {
-        targetSdk = 35
+        targetSdk = 36
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -45,6 +45,8 @@ val jvmOnly = providers.gradleProperty("jvmOnly").orNull == "true"
 if (!jvmOnly) {
     include(
         ":app",
+        // Startup Macrobenchmark against the minified release build (STD-PERFORMANCE); test-only.
+        ":benchmark",
         ":core:designsystem",
         ":feature:trip:data",
         ":feature:trip:platform",

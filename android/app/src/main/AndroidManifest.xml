@@ -16,6 +16,12 @@
         android:allowBackup="false"
         android:supportsRtl="true"
         android:theme="@style/Theme.Kairos">
+        <!-- Macrobenchmark needs a profileable, non-debuggable build; the value is "true" only for
+             the debug-signed CI test build (app/build.gradle.kts), "false" everywhere else. -->
+        <profileable
+            android:shell="${profileableShell}"
+            tools:targetApi="29" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

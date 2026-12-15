@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "io.github.vedantjoshi23.kairos.core.designsystem"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         minSdk = 26
     }

@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "io.github.vedantjoshi23.kairos.feature.trip.data"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

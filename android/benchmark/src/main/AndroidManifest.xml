@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Lets the benchmark find and launch the app under test (package visibility, Android 11+). -->
+    <queries>
+        <package android:name="io.github.vedantjoshi23.kairos" />
+    </queries>
+</manifest>

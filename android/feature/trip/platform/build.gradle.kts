@@ -8,14 +8,14 @@ plugins {
 
 android {
     namespace = "io.github.vedantjoshi23.kairos.feature.trip.platform"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // The instrumented safety-path tests run against the app's targetSdk (STD-TESTING rule 2).
     testOptions {
-        targetSdk = 35
+        targetSdk = 36
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
