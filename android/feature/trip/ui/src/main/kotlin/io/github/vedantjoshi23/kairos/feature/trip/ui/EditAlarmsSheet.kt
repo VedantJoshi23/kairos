@@ -1,0 +1,233 @@
+package io.github.vedantjoshi23.kairos.feature.trip.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
+import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmTriggerMode
+import io.github.vedantjoshi23.kairos.feature.trip.domain.ArrivalPolicy
+import io.github.vedantjoshi23.kairos.feature.trip.domain.DistanceFormat
+import io.github.vedantjoshi23.kairos.feature.trip.domain.PlanRules
+import io.github.vedantjoshi23.kairos.feature.trip.domain.Preflight
+import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightItem
+import io.github.vedantjoshi23.kairos.feature.trip.domain.RadiusPolicy
+import io.github.vedantjoshi23.kairos.feature.trip.domain.StopRules
+import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
+import java.util.UUID
+
+/**
+ * One armed alarm of a running trip, as "Edit alarms" shows it (UX-15). [originalM] is its
+ * distance when the sheet opened, or null for an alarm added here.
+ */
+data class EditableAlarm(val id: String, val meters: Double, val originalM: Double?) {
+    val changed: Boolean get() = originalM != meters
+}
+
+/** One live stop and its armed alarms. The position is used for the straight-line check and the map circles only (Law 8). */
+data class EditableStop(val id: String, val name: String, val lat: Double, val lon: Double, val alarms: List<EditableAlarm>) {
+    override fun toString(): String = "EditableStop(id=$id, alarms=${alarms.size})"
+}
+
+/** A stop's whole armed-alarm list to send to the trip; the three lists line up. */
+data class StopAlarmEdit(val stopId: String, val alarmIds: List<String>, val radiiM: List<Double>, val triggerModes: List<AlarmTriggerMode>)
+
+/** R4 for one changed or added alarm: the user is already inside its new distance. */
+internal data class InsideChange(val stopId: String, val stopName: String, val alarmId: String, val meters: Double, val distanceM: Double)
+
+/**
+ * The edit state of "Edit alarms" (UX-15; FEAT-ARRIVAL-ALARM §3): every stop keeps 1 to 3 alarms,
+ * so an edit can never leave a stop unarmed, and a change is only sent whole by [edits].
+ */
+internal object AlarmEditRules {
+    fun valid(stops: List<EditableStop>, drafts: Map<String, List<EditableAlarm>>): Boolean =
+        stops.all { s ->
+            val a = drafts[s.id].orEmpty()
+            a.size in 1..StopRules.MAX_ALARMS && a.all { RadiusPolicy.isValid(it.meters) }
+        }
+
+    fun dirty(stops: List<EditableStop>, drafts: Map<String, List<EditableAlarm>>): Boolean =
+        stops.any { s -> drafts[s.id].orEmpty() != s.alarms }
+
+    /** The alarms the user is already inside, among those added or given a new distance (R4). */
+    fun inside(stops: List<EditableStop>, drafts: Map<String, List<EditableAlarm>>, distanceToM: (Double, Double) -> Double?): List<InsideChange> =
+        stops.flatMap { s ->
+            val d = distanceToM(s.lat, s.lon) ?: return@flatMap emptyList()
+            drafts[s.id].orEmpty().filter { it.changed && d <= it.meters }.map { InsideChange(s.id, s.name, it.id, it.meters, d) }
+        }
+
+    /** The smallest distance among the changed alarms, or among all when none changed: what pre-flight checks. */
+    fun smallest(drafts: Map<String, List<EditableAlarm>>): Double? {
+        val all = drafts.values.flatten()
+        return (all.filter { it.changed }.ifEmpty { all }).minOfOrNull { it.meters }
+    }
+
+    /** The edits to send: one per stop that changed, with "Arm anyway" applied to the alarms in [pending]. */
+    fun edits(stops: List<EditableStop>, drafts: Map<String, List<EditableAlarm>>, pending: Set<String>): List<StopAlarmEdit> =
+        stops.filter { s -> drafts[s.id].orEmpty() != s.alarms }.map { s ->
+            val a = drafts[s.id].orEmpty()
+            StopAlarmEdit(
+                s.id,
+                a.map { it.id },
+                a.map { it.meters },
+                a.map { if (it.id in pending) AlarmTriggerMode.PENDING_ARRIVAL else AlarmTriggerMode.RADIUS },
+            )
+        }
+}
+
+/**
+ * "Edit alarms" for a running trip (UX-15; FEAT-ARRIVAL-ALARM §3): change a distance, remove an
+ * alarm, or add one, per stop. The last alarm of a stop can't be removed (end the trip instead),
+ * so the trip is never left unarmed. Save reruns pre-flight (R26) and the R4 question for any
+ * alarm the user is already inside; the other alarms stay armed throughout. The new distances
+ * show on the map while this is open (UX-19). Every control is labelled and at least 48 dp.
+ */
+@Composable
+fun EditAlarmsSheet(
+    stops: List<EditableStop>,
+    context: PlanContext,
+    mode: TravelMode,
+    onSave: (List<StopAlarmEdit>) -> Unit,
+    onFix: (PreflightItem) -> Unit,
+    onBack: () -> Unit,
+) {
+    var drafts by remember { mutableStateOf(stops.associate { it.id to it.alarms }) }
+    val gate = remember { PreflightGate() }
+    var asking by remember { mutableStateOf<List<InsideChange>?>(null) }
+    var distanceFor by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val latest by rememberUpdatedState(context)
+    ReportRadii("edit", stops.map { PreviewRing(it.lat, it.lon, drafts[it.id].orEmpty().map { a -> a.meters }) })
+    val valid = AlarmEditRules.valid(stops, drafts) && AlarmEditRules.dirty(stops, drafts)
+    fun change(stopId: String, alarms: List<EditableAlarm>) {
+        drafts = drafts + (stopId to alarms)
+        gate.reset()
+    }
+    Column(Modifier.fillMaxWidth().fillMaxHeight()) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(KairosIcons.ArrowBack, contentDescription = "Back without saving") }
+                Spacer(Modifier.width(8.dp))
+                Text("Edit alarms", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).semantics { heading() })
+            }
+            stops.forEachIndexed { i, stop ->
+                val alarms = drafts[stop.id].orEmpty()
+                if (stops.size > 1) SectionHeading(stop.name.ifBlank { PlanRules.defaultName(i + 1) })
+                alarms.forEachIndexed { j, alarm ->
+                    EditAlarmRow(
+                        number = j + 1,
+                        alarm = alarm,
+                        stopName = stop.name.ifBlank { PlanRules.defaultName(i + 1) },
+                        removable = PlanRules.canRemoveAlarm(alarms.size),
+                        onChange = { distanceFor = stop.id to alarm.id },
+                        onRemove = { change(stop.id, alarms.filter { it.id != alarm.id }) },
+                    )
+                }
+                if (!PlanRules.canRemoveAlarm(alarms.size)) CapNote("A stop keeps at least one alarm. To stop alarms for it, end the trip or mark it done.")
+                AddAlarmButton(alarms.size) {
+                    change(stop.id, alarms + EditableAlarm(UUID.randomUUID().toString(), nextAlarmRadius(alarms.map { it.meters }), null))
+                }
+            }
+            if (gate.findings.isNotEmpty()) {
+                SectionHeading("Before you save")
+                val f = gate.findings
+                val shown = if (f.any { it.item == PreflightItem.LOCATION_PERMISSION }) f.filterNot { it.item == PreflightItem.DISCLOSURE } else f
+                shown.forEach { finding -> FindingItem(finding, onFix = { onFix(finding.item) }) }
+            }
+        }
+        val label = if (gate.anyway) "Save anyway" else "Save alarms"
+        StickyAction(label = label, description = "$label for this trip", enabled = valid) {
+            val smallest = AlarmEditRules.smallest(drafts) ?: return@StickyAction
+            if (gate.pass(Preflight.check(latest.preflight(smallest)))) {
+                val inside = AlarmEditRules.inside(stops, drafts, latest.distanceToM)
+                if (inside.isEmpty()) onSave(AlarmEditRules.edits(stops, drafts, emptySet())) else asking = inside
+            }
+        }
+    }
+    asking?.let { inside ->
+        val first = inside.maxBy { it.meters }
+        AlertDialog(
+            onDismissRequest = { asking = null },
+            title = { Text("You're already within ${DistanceFormat.radius(first.meters)} of ${first.stopName}") },
+            text = {
+                Text(
+                    "Change the distance, or save anyway. It will then ring when you're about " +
+                        "${DistanceFormat.radius(ArrivalPolicy.forRadii(mode, inside.map { it.meters }))} away.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    asking = null
+                    onSave(AlarmEditRules.edits(stops, drafts, inside.map { it.alarmId }.toSet()))
+                }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Save anyway") }
+            },
+            dismissButton = { TextButton(onClick = { asking = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Change distance") } },
+        )
+    }
+    distanceFor?.let { (stopId, alarmId) ->
+        val alarms = drafts[stopId].orEmpty()
+        val index = alarms.indexOfFirst { it.id == alarmId }
+        if (index < 0) {
+            distanceFor = null
+        } else {
+            DistanceDialog(index = index, initialM = alarms[index].meters, onDismiss = { distanceFor = null }, onConfirm = { m ->
+                change(stopId, alarms.map { if (it.id == alarmId) it.copy(meters = m) else it })
+                distanceFor = null
+            })
+        }
+    }
+}
+
+@Composable
+private fun EditAlarmRow(number: Int, alarm: EditableAlarm, stopName: String, removable: Boolean, onChange: () -> Unit, onRemove: () -> Unit) {
+    val valid = RadiusPolicy.isValid(alarm.meters)
+    val distance = DistanceFormat.radius(alarm.meters)
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Alarm $number", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    if (valid) "Rings within $distance" else "Distance must be between 0.2 and 50 km",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (valid) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                )
+            }
+            OutlinedButton(
+                onClick = onChange,
+                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Change distance for alarm $number at $stopName, now $distance" },
+            ) { Text("Change") }
+            IconButton(onClick = onRemove, enabled = removable, modifier = Modifier.heightIn(min = 48.dp)) {
+                Icon(KairosIcons.Delete, contentDescription = "Remove alarm $number at $stopName")
+            }
+        }
+    }
+}

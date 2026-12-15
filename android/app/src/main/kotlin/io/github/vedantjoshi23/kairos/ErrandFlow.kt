@@ -65,6 +65,9 @@ sealed interface ErrandSheet {
 
     /** A stop added during the trip, after "Add stop here?". */
     data class AddTripStop(val draft: StopDraft) : ErrandSheet
+
+    /** "Edit alarms" on the running trip (UX-15): distances changed, alarms added or removed. */
+    data object EditAlarms : ErrandSheet
 }
 
 /**
@@ -82,6 +85,12 @@ class ErrandUiState {
 
     /** A stop sent to the running trip and not yet seen in its status (Law 1; [StopAddCheck]). */
     var awaitingStop by mutableStateOf<AwaitedStop?>(null)
+
+    /** Alarm edits sent to the running trip and not yet seen in its status (Law 1; [AlarmEditCheck]). */
+    var awaitingAlarms by mutableStateOf<AwaitedAlarms?>(null)
+
+    /** Why the last alarm edit did not reach the trip, shown until the user closes it. */
+    var alarmsFailure by mutableStateOf<String?>(null)
 
     /** Why the last stop sent to the trip did not arrive there, shown until the user closes it. */
     var addFailure by mutableStateOf<String?>(null)
@@ -195,7 +204,7 @@ fun mapOverlays(
 }
 
 /** Sends a stop edit to the running trip; a failure is recorded, never a crash (the trip runs on). */
-private fun sendToTrip(ctx: Context, intent: Intent) {
+internal fun sendToTrip(ctx: Context, intent: Intent) {
     runCatching { ctx.startService(intent) }.onFailure { CrashGuard.record(ctx, "errandEdit", it) }
 }
 
@@ -223,6 +232,7 @@ fun ErrandSheets(
     path: PathView?,
 ) {
     StopAddCheck(state)
+    AlarmEditCheck(state)
     // A place picked during a trip belongs to that trip: it goes when the trip ends.
     if (trip == null && state.tripPlace != null) LaunchedEffect(Unit) { state.tripPlace = null }
     state.addHere?.let { at ->
@@ -238,7 +248,7 @@ fun ErrandSheets(
     val sheet = state.sheet ?: return
     // A trip sheet needs a running trip and a plan sheet needs none: a trip that ends, or one
     // that starts, closes the other kind.
-    val forTrip = sheet is ErrandSheet.TripStops || sheet is ErrandSheet.EditTripStop || sheet is ErrandSheet.AddTripStop
+    val forTrip = sheet is ErrandSheet.TripStops || sheet is ErrandSheet.EditTripStop || sheet is ErrandSheet.AddTripStop || sheet is ErrandSheet.EditAlarms
     if (forTrip != (trip != null)) {
         LaunchedEffect(sheet) { state.sheet = null }
         return
@@ -331,6 +341,7 @@ private fun TripSheets(
             onFix = onFix,
             onCancel = { state.sheet = null },
         )
+        is ErrandSheet.EditAlarms -> EditAlarmsHost(state, trip, context, onFix)
         is ErrandSheet.EditTripStop -> {
             val i = trip.stops.indexOfFirst { it.id == sheet.stopId }
             val s = trip.stops.getOrNull(i)

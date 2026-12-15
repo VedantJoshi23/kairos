@@ -61,6 +61,19 @@ data class AlarmPlan(
     val triggerMode: AlarmTriggerMode = AlarmTriggerMode.RADIUS,
 )
 
+/**
+ * One armed alarm of a stop as the user's edit leaves it (UX-15; [TripSession.editAlarms]): an
+ * existing alarm keeps its [id] and takes the new [radiusM]; an id the stop doesn't hold adds an
+ * alarm with [content]. [triggerMode] is [AlarmTriggerMode.PENDING_ARRIVAL] only when the user chose
+ * "Arm anyway" for an alarm armed inside its radius (R4); it applies to a new alarm or a changed radius.
+ */
+data class AlarmEdit(
+    val id: AlarmId,
+    val radiusM: Double,
+    val triggerMode: AlarmTriggerMode = AlarmTriggerMode.RADIUS,
+    val content: AlarmContent = AlarmContent(),
+)
+
 /** One stop of a plan (FEAT-ERRAND-TRIP §4 `TripPlan`). The text is normalised on arming. */
 data class StopPlan(
     val id: StopId,

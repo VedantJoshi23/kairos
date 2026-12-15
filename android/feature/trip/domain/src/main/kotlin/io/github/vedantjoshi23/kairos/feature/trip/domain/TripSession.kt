@@ -463,6 +463,42 @@ class TripSession private constructor(
     }
 
     /**
+     * "Edit alarms" on a running trip (FEAT-ARRIVAL-ALARM §3; UX-15; `TripApi.editAlarms`): sets the
+     * armed alarms of one stop to exactly [edits]. An edit that names an armed alarm of this stop keeps
+     * it and changes its radius (and, with a new radius, its R4 trigger mode); one that names no
+     * existing alarm adds it; an armed alarm left out is removed. Alarms that are ringing, snoozed or
+     * already dismissed are not editable and stay as they are. The caller has rerun pre-flight and the R4
+     * dialog for what is new or moved.
+     *
+     * It is atomic and never leaves the trip unarmed (Law 1): the stop must keep 1 to
+     * [StopRules.MAX_ALARMS] active alarms, so removing the last one is refused (that is "End trip"), and
+     * any refusal throws before anything changes. Dismissed alarms do not count against the cap.
+     */
+    fun editAlarms(stopId: StopId, edits: List<AlarmEdit>, nowElapsedMs: Long): List<TripEffect> {
+        if (ended) return emptyList()
+        val stop = requireNotNull(liveStop(stopId)) { "no such stop" }
+        require(stop.state != StopState.DONE) { "the stop is done" }
+        require(edits.map { it.id }.toSet().size == edits.size) { "duplicate alarm id" }
+        require(edits.all { RadiusPolicy.isValid(it.radiusM) }) { "radius out of range" }
+        val armed = stop.alarms.filter { it.state == AlarmState.ARMED }.associateBy { it.id }
+        val taken = alarms.map { it.id }.toSet()
+        require(edits.all { it.id in armed || it.id !in taken }) { "only an armed alarm of this stop can be edited" }
+        val activeAfter = stop.alarms.count { it.state.isActive && it.state != AlarmState.ARMED } + edits.size
+        require(activeAfter in 1..StopRules.MAX_ALARMS) { "a stop keeps 1 to ${StopRules.MAX_ALARMS} alarms" }
+        val byAlarm = edits.associateBy { it.id }
+        val kept = stop.alarms.mapNotNull { a ->
+            if (a.state != AlarmState.ARMED) a else byAlarm[a.id]?.let { e -> if (e.radiusM == a.radiusM) a else a.copy(radiusM = e.radiusM, triggerMode = e.triggerMode) }
+        }
+        val added = edits.filter { it.id !in armed }.map { Alarm(it.id, it.radiusM, content = it.content, triggerMode = it.triggerMode) }
+        armed.keys.filter { it !in byAlarm }.forEach { pendingSince.remove(it) }
+        (kept + added).filter { it.triggerMode == AlarmTriggerMode.PENDING_ARRIVAL && armed[it.id]?.triggerMode != AlarmTriggerMode.PENDING_ARRIVAL }
+            .forEach { notePending(it, nowElapsedMs) }
+        byId[stopId] = stop.copy(alarms = kept + added)
+        touch(nowElapsedMs)
+        return emptyList()
+    }
+
+    /**
      * Adds a stop to a running trip (FEAT-ERRAND-TRIP §3). Its alarms are armed at once and
      * evaluated from the next fix. The caller has rerun pre-flight and the R4 dialog.
      */

@@ -100,6 +100,10 @@ internal interface TripDao {
 
     @Upsert suspend fun upsertAlarms(alarms: List<AlarmEntity>)
 
+    /** Alarms are rewritten whole with the trip, so one removed during the trip (Edit alarms) does not linger. */
+    @Query("DELETE FROM alarm WHERE tripId = :tripId")
+    suspend fun deleteAlarmsFor(tripId: String)
+
     @Upsert suspend fun upsertStops(stops: List<StopEntity>)
 
     @Upsert suspend fun upsertItems(items: List<ChecklistItemEntity>)
@@ -259,6 +263,7 @@ object TripStore {
             dao.upsertStops(stored.stops)
             dao.deleteItemsFor(stored.trip.id)
             dao.upsertItems(stored.items)
+            dao.deleteAlarmsFor(stored.trip.id)
             dao.upsertAlarms(stored.alarms)
         }
     }

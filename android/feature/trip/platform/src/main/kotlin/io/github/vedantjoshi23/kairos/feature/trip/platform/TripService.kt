@@ -26,6 +26,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.data.TripSummaryStore
 import io.github.vedantjoshi23.kairos.feature.trip.data.bootrecord.BootRecordStore
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmContent
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
+import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmEdit
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmState
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmTriggerMode
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
@@ -248,6 +249,14 @@ class TripService : LifecycleService() {
         }
     }
 
+    /** The alarm list of an "Edit alarms" intent: parallel arrays of id, radius and trigger mode. */
+    private fun alarmEdits(intent: Intent): List<AlarmEdit>? {
+        val ids = intent.getStringArrayExtra(EXTRA_ALARM_IDS) ?: return null
+        val radii = intent.getDoubleArrayExtra(EXTRA_RADII) ?: return null
+        if (ids.size != radii.size) return null
+        return ids.indices.map { i -> AlarmEdit(AlarmId(ids[i]), radii[i], triggerModeExtra(intent, i)) }
+    }
+
     private fun stopEdit(s: TripSession, stopId: StopId, intent: Intent, now: Long): List<TripEffect>? {
         val details = intent.getBundleExtra(EXTRA_DETAILS)
         val item = intent.getStringExtra(EXTRA_ITEM)
@@ -256,6 +265,7 @@ class TripService : LifecycleService() {
             ACTION_REMOVE_STOP -> s.removeStop(stopId, now)
             ACTION_TICK -> if (item == null) null else s.setItemChecked(stopId, ItemId(item), intent.getBooleanExtra(EXTRA_CHECKED, true), now)
             ACTION_STOP_DONE -> s.markStopDone(stopId, now)
+            ACTION_EDIT_ALARMS -> alarmEdits(intent)?.let { s.editAlarms(stopId, it, now) }
             else -> null
         }
     }
@@ -435,6 +445,7 @@ class TripService : LifecycleService() {
                 note = st.note,
                 items = st.items,
                 armedRadiiM = st.alarms.filter { it.state == AlarmState.ARMED }.map { it.radiusM },
+                armedAlarmIds = st.alarms.filter { it.state == AlarmState.ARMED }.map { it.id.value },
                 alarmCount = st.alarms.size,
                 prompt = s.promptFor(st.id),
                 doneAtElapsedMs = st.doneAtElapsedMs,
@@ -538,6 +549,8 @@ class TripService : LifecycleService() {
         const val ACTION_REORDER = "kairos.trip.REORDER"
         const val ACTION_TICK = "kairos.trip.TICK"
         const val ACTION_STOP_DONE = "kairos.trip.STOP_DONE"
+        const val ACTION_EDIT_ALARMS = "kairos.trip.EDIT_ALARMS"
+        const val EXTRA_ALARM_IDS = "alarmIds"
 
         /** Sent to the app's map activity, not to the service: show the "End this trip?" dialog. */
         const val ACTION_CONFIRM_END = "kairos.trip.CONFIRM_END"
@@ -609,6 +622,8 @@ class TripService : LifecycleService() {
             val prompt: StopPrompt,
             /** When "Done here" was applied (monotonic); the most recent one starts a mid-trip Suggest order with no fix (DIV-010 ruling). */
             val doneAtElapsedMs: Long? = null,
+            /** The ids of the armed alarms, in the order of [armedRadiiM] (Edit alarms). */
+            val armedAlarmIds: List<String> = emptyList(),
         ) {
             override fun toString(): String = "StopStatus(id=$id, state=$state, items=${items.size})"
         }

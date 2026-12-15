@@ -153,6 +153,7 @@ internal fun RunningTripSlot(
     errand: (@Composable () -> Unit)?,
     onEnd: () -> Unit,
     developer: (@Composable () -> Unit)?,
+    onEditAlarms: (() -> Unit)? = null,
 ) {
     val distanceM = me?.let { Geo.distanceMeters(it, LatLng(t.lat, t.lon)) }
     val alarms = CardAlarms.of(t)
@@ -167,6 +168,7 @@ internal fun RunningTripSlot(
             onEnd = onEnd,
             developer = developer,
             onCollapse = onCollapse,
+            onEditAlarms = onEditAlarms,
         )
     }
 }

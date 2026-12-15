@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -163,6 +164,8 @@ fun TripCard(
     errand: (@Composable () -> Unit)? = null,
     /** Collapses the card back to the trip widget (layout rework); null where it can't collapse. */
     onCollapse: (() -> Unit)? = null,
+    /** "Edit alarms" on the expanded trip (UX-15); null where the trip can't be edited. */
+    onEditAlarms: (() -> Unit)? = null,
 ) {
     var confirmEnd by remember { mutableStateOf(false) }
     ChromeSurface(shape = cardShape, border = Brand.Amber, borderWidth = 1.5.dp, modifier = Modifier.fillMaxWidth()) {
@@ -184,6 +187,13 @@ fun TripCard(
             }
             modeSection?.invoke()
             Spacer(Modifier.height(4.dp))
+            if (onEditAlarms != null) {
+                FilledTonalButton(onClick = onEditAlarms, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(KairosIcons.Edit, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Edit alarms")
+                }
+            }
             OutlinedButton(
                 onClick = { confirmEnd = true },
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
