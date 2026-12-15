@@ -45,10 +45,11 @@ class BesideForegroundNotificationTest {
         sound = AlarmSound(context)
         adapter = PhoneAlertAdapter(context, sound)
         var posted = false
-        for (attempt in 1..3) {
+        var attempts = 0
+        while (!posted && attempts < 3) {
+            attempts++
             context.startForegroundService(Intent(context, FgsStub::class.java))
             posted = eventually(15_000) { SafetyDevice.activeNotification(FGS_ID) != null }
-            if (posted) break
         }
         assertTrue("The foreground notification was not posted", posted)
     }
