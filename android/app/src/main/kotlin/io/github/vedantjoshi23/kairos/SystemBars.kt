@@ -28,3 +28,11 @@ internal fun SystemBarsOffTheMap(nav: NavHostController, window: Window, mapRout
         }
     }
 }
+
+/** Status-bar icons follow the skin under them (UX-BRIEF §1.3 rule 4). */
+internal fun applyBarAppearance(window: Window, lightMap: Boolean) {
+    WindowCompat.getInsetsController(window, window.decorView).apply {
+        isAppearanceLightStatusBars = lightMap
+        isAppearanceLightNavigationBars = lightMap
+    }
+}

@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -48,8 +47,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -81,6 +78,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Preflight
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightFinding
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightInput
+import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightItem
 import io.github.vedantjoshi23.kairos.feature.trip.domain.RadiusPolicy
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmActivity
@@ -96,6 +94,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.ui.CommuteModeChooser
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ErrandTripSummary
 import io.github.vedantjoshi23.kairos.feature.trip.ui.PlanContext
 import io.github.vedantjoshi23.kairos.feature.trip.ui.PlanSlotCard
+import io.github.vedantjoshi23.kairos.feature.trip.ui.RadiusPreview
 import io.github.vedantjoshi23.kairos.feature.trip.ui.TravelModeButton
 import io.github.vedantjoshi23.kairos.feature.trip.ui.TripModeSection
 import io.github.vedantjoshi23.kairos.feature.trip.ui.TripSummaryCard
@@ -152,19 +151,11 @@ class MainActivity : ComponentActivity() {
     /** The splash stays until the first style is produced, capped at 1 s (UX-BRIEF §2.3; STD-PERFORMANCE). */
     @Volatile private var styleReady = false
 
+    /** The in-app Reduce motion, for the splash's exit (UX-13); false until the setting has been read. */
+    @Volatile private var reduceMotionNow = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        val splash = installSplashScreen()
-        val started = SystemClock.elapsedRealtime()
-        splash.setKeepOnScreenCondition { !styleReady && SystemClock.elapsedRealtime() - started < 1_000 }
-        splash.setOnExitAnimationListener { provider ->
-            if (systemAnimationsOff(this)) {
-                provider.remove()
-            } else {
-                // The icon view is null when the app starts without a launcher icon (shortcuts, adb, some
-                // launchers), so only the splash view itself is animated (EVD-057).
-                provider.view.animate().alpha(0f).scaleX(1.04f).scaleY(1.04f).setDuration(200).withEndAction { provider.remove() }.start()
-            }
-        }
+        installAppSplash(this, styleReady = { styleReady }, reduceMotion = { reduceMotionNow })
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         confirmEndFromNotification = savedInstanceState == null && asksToConfirmEnd(intent)
@@ -181,6 +172,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         crashSheet.load(this, savedInstanceState)
+        lifecycleScope.launch { settings.reduceMotion.collect { reduceMotionNow = it } }
         val catalog = runCatching { SkinAssets.catalog(this) }.onFailure { CrashGuard.record(this, "skinCatalog", it) }.getOrDefault(emptyList())
         val defaultFlat = DeviceClass.prefers2D(this)
         setContent {
@@ -294,14 +286,6 @@ class MainActivity : ComponentActivity() {
             .onFailure { CrashGuard.record(this, "endTrip", it) }
     }
 
-    /** Status-bar icons follow the skin under them (UX-BRIEF §1.3 rule 4). */
-    private fun systemBarsFor(lightMap: Boolean) {
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = lightMap
-            isAppearanceLightNavigationBars = lightMap
-        }
-    }
-
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun AppRoot(
@@ -398,7 +382,7 @@ class MainActivity : ComponentActivity() {
 
         val lightMap = if (searchOpen) themeBarsLight() else skin?.isLight ?: true
         // Re-asserted on every composition: sheets and dialogs can reset the bar appearance (EVD-057).
-        SideEffect { systemBarsFor(lightMap) }
+        SideEffect { applyBarAppearance(window, lightMap) }
 
         val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
             val granted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
@@ -487,7 +471,8 @@ class MainActivity : ComponentActivity() {
             me?.position?.let { route.run(it, to, mode) } ?: withLocation { locateOnce { route.run(it.position, to, mode) } }
         }
 
-        val overlays = mapOverlays(me?.position, trip?.takeIf { tripActive }, errand, destination?.let { PickedPlace(it, destinationLabel) })
+        val previews = RadiusPreview.rings.values.flatten()
+        val overlays = mapOverlays(me?.position, trip?.takeIf { tripActive }, errand, destination?.let { PickedPlace(it, destinationLabel) }, me?.accuracyM, previews)
         // The trip and errand line (slices E5 and R1; ADR-0012): in the plan, and during any trip
         // from You through the stops still to visit. Along the roads in Walk, Cycle and Road once
         // the v1.1.0 disclosure is in force; straight in Rail, offline or on failure. No camera move.
@@ -504,9 +489,10 @@ class MainActivity : ComponentActivity() {
         RouteConsentPrompt(routeConsent, wantsRoadRoute(pathStops, pathMode, me != null), otherDisclosureOpen = showDisclosure) { disclosed = true }
         // The previewed route, drawn while its pin is open (no trip running); it replaces the errand line.
         val routeLine = if (destination != null && !tripActive) RouteText.line(routeState) else emptyList()
+        val locState = rememberLocationState(access, declined || disclosed, locating, me, tripActive || simulating)
         val locateState = when {
             locating -> LocateState.SEARCHING
-            declined -> LocateState.DENIED
+            locState == LocationState.NO_PERMISSION -> LocateState.DENIED
             tripActive -> if (following) LocateState.FOLLOWING else LocateState.RECENTRE
             else -> LocateState.IDLE
         }
@@ -601,13 +587,19 @@ class MainActivity : ComponentActivity() {
                         )
                     },
                     banner = guide.banner,
+                    statusPill = { OfflineIndicator() },
                     onCameraIdle = { lat, lon -> viewportCentre = LatLng(lat, lon) },
                     onOpenSettings = onOpenSettings,
                     onShowCredits = { showCredits = true },
                     slotKey = slotKey,
                     aboveSlot = {
                         SnackbarHost(snackbar)
-                        if (declined && !tripActive) LocationOffChip { withLocation { locateOnce() } }
+                        LocationStateChip(
+                            locState,
+                            onEnable = { withLocation { locateOnce() } },
+                            onMakePrecise = { openPreflightFix(PreflightItem.PRECISION, ctx) { withLocation {} } },
+                            onUpdate = if (tripActive) null else ({ withLocation { locateOnce() } }),
+                        )
                     },
                     bottomSlot = {
                         when (slotKey) {
@@ -709,6 +701,7 @@ class MainActivity : ComponentActivity() {
                         preflight = { smallest -> preflightInput(ctx, smallest, disclosed) },
                         tones = alarmTones,
                         alarmDefaults = alarmDefaults,
+                        previewAt = dest,
                     ),
                     initialMode = commuteMode,
                     onModeChange = chooseMode,

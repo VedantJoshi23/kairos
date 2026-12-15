@@ -42,6 +42,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.ui.ItemDraft
 import io.github.vedantjoshi23.kairos.feature.trip.ui.PathView
 import io.github.vedantjoshi23.kairos.feature.trip.ui.PlanContext
 import io.github.vedantjoshi23.kairos.feature.trip.ui.PlanSheet
+import io.github.vedantjoshi23.kairos.feature.trip.ui.PreviewRing
 import io.github.vedantjoshi23.kairos.feature.trip.ui.StopDraft
 import io.github.vedantjoshi23.kairos.feature.trip.ui.StopEditor
 import io.github.vedantjoshi23.kairos.feature.trip.ui.TripStopView
@@ -169,7 +170,18 @@ fun tripOverlays(t: TripService.Companion.Status): List<Overlay> = t.stops.mapIn
  * Everything drawn on the map: "You", then the running trip's stops (or its one destination) and
  * a place picked during it (slice S1), or, with no trip, the plan's numbered stops and the pin.
  */
-fun mapOverlays(me: LatLng?, running: TripService.Companion.Status?, errand: ErrandUiState, pin: PickedPlace?): List<Overlay> = buildList {
+fun mapOverlays(
+    me: LatLng?,
+    running: TripService.Companion.Status?,
+    errand: ErrandUiState,
+    pin: PickedPlace?,
+    /** The last fix's accuracy: the halo around "You" (P1-10). */
+    accuracyM: Double? = null,
+    /** The radii of the form now open, drawn as circles (UX-19). */
+    previews: List<PreviewRing> = emptyList(),
+): List<Overlay> = buildList {
+    addAll(MapCircles.halo(me, accuracyM))
+    addAll(MapCircles.radii(previews, running))
     me?.let { add(Overlay("me", Overlay.Kind.ME, it.lat, it.lon, "You")) }
     when {
         running == null -> {
