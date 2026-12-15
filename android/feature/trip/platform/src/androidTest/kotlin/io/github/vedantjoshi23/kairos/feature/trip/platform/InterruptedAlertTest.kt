@@ -86,7 +86,7 @@ class InterruptedAlertTest {
     }
 
     /**
-     * KC-275, KC-282: on Android 16 a second posted notification from the app gets both of them
+     * KC-275, KC-289: on Android 16 a second posted notification from the app gets both of them
      * grouped by the system, which then plays no sound and vibration for the new one. The R25
      * alert clears the others (the stale prompt here) before it posts. This pins the mechanism,
      * which is deterministic: the prompt is gone and the alert is not in the system's aggregate

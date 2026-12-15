@@ -23,7 +23,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * KC-281: the trip service's own foreground notification is on screen for every normal arrival
+ * KC-288: the trip service's own foreground notification is on screen for every normal arrival
  * and for the hung-service watchdog case. Android 16 groups an app's second notification and
  * silences it (KC-275); this pins that the foreground notification does not do that to the R25
  * alert (sound and vibration) or to the arrival alarm's full-screen intent over the keyguard.

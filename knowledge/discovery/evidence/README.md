@@ -5926,7 +5926,7 @@ claims:
       image was observed (systemui flags notification_avalanche_suppression and the polite
       ones true). Treated as real, since the cost of the fix is a cancel call and the failure
       is a silent alarm.
-  - id: KC-281
+  - id: KC-288
     statement: >
       The trip service's foreground notification does not make Android 16 group the R25 alert or
       the arrival alarm, so neither loses sound, vibration or full-screen intent. With a
@@ -5949,7 +5949,7 @@ claims:
       service on a physical Android 16 phone stays in QA-PLAN 15.2. Not tested: two arrival
       alarms ringing beside the foreground notification (their ring is a MediaPlayer, and the
       first alarm's full-screen intent has already opened the screen that lists them all).
-  - id: KC-282
+  - id: KC-289
     statement: >
       The first fix of KC-275 was racy and is corrected. Cancelling the other notifications and
       posting the R25 alert straight after left it silent in 3 of 15 tries on the API 36 image

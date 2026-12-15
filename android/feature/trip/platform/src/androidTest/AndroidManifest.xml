@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <application>
-        <!-- Test only (KC-281): a stand-in for TripService's foreground notification. -->
+        <!-- Test only (KC-288): a stand-in for TripService's foreground notification. -->
         <service
             android:name="io.github.vedantjoshi23.kairos.feature.trip.platform.FgsStub"
             android:exported="false"
