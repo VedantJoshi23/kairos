@@ -6,7 +6,7 @@ status: Draft
 owner: Vedant Joshi
 reviewers: []
 created: 2026-11-02
-updated: 2026-12-14
+updated: 2026-12-15
 milestone: M8
 category: Decision
 priority: High
@@ -73,14 +73,16 @@ rule 1).
 | ID | Spec § | Spec says | Code does | Found in | Status | Due | Resolved |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | DIV-010 | `FEAT-ERRAND-TRIP` §3 "Order and line", §7; `FEAT-ROUTE-PREVIEW` v1.2.0 §3; `ADR-0012` point 3 | The order on Rail is always the straight-line nearest neighbour (v0.2.0), and the only order label given is "Straight-line order (offline)". A mid-trip "Suggest order" is offered again (§7), with no rule for stops already done | Was: every mode labelled the order "Straight-line order (offline)", and the mid-trip handling of done stops was unstated. Now, per the owner-proxy ruling 2026-12-11: three order labels by cause (`StraightLineCause`: Rail "Straight-line order"; no network "(offline)"; gateway 429, 5xx, NoTrips or timeout "(road route unavailable)", wired for R1); done stops stay first, in place, dimmed with a check mark and read "Stop N, name, done"; only pending and arrived stops are ordered, from the fix, else the most recently done stop, else the first stop left. FEAT-ERRAND-TRIP v0.2.1 records it. See Notes | `m8/slice-1` (E5) | code-fixed | 2027-01-15 | 2026-12-11 |
-| DIV-011 | `FEAT-PLACE-SEARCH` §3 (offline results; place card; v1.1.0 offline boost), §6 | Offline or throttled, results come from the pack index and the Codex; the place card offers 'Wake me', 'Mark as…' and 'Route'; `places.db` stores osmKey and osmValue so offline search ranks by mode | Slice 3: online search through the gateway with the coarsened viewport bias; offline or throttled it falls back through `OfflinePlaces`, which finds nothing yet because the pack index (FEAT-OFFLINE-PACKS) and the Codex (FEAT-CODEX-PARKING) are not built, and shows a notice pointing to the long-press pin. The picked place opens the pin card with 'Wake me' and 'Preview route'; 'Mark as…' waits for the Codex. M2: the mode ranker runs on offline results too, but `places.db` and its osmKey and osmValue columns wait for the pack index. See Notes | `m8/slice-1` | open | 2027-03-31 |  |
+| DIV-011 | `FEAT-PLACE-SEARCH` §3 (offline results; place card; v1.1.0 offline boost), §6; `FEAT-ERRAND-TRIP` §3 "Adding stops" (Codex entry; from DIV-018) | Offline or throttled, results come from the pack index and the Codex; the place card offers 'Wake me', 'Mark as…' and 'Route'; `places.db` stores osmKey and osmValue so offline search ranks by mode | Slice 3: online search through the gateway with the coarsened viewport bias; offline or throttled it falls back through `OfflinePlaces`, which finds nothing yet because the pack index (FEAT-OFFLINE-PACKS) and the Codex (FEAT-CODEX-PARKING) are not built, and shows a notice pointing to the long-press pin. The picked place opens the pin card with 'Wake me' and 'Preview route'; 'Mark as…' waits for the Codex. M2: the mode ranker runs on offline results too, but `places.db` and its osmKey and osmValue columns wait for the pack index. 'Add as stop' from a Codex entry also waits for the Codex (moved here from DIV-018, 2026-12-15). See Notes | `m8/slice-1` | open | 2027-03-31 |  |
 | DIV-012 | `FEAT-PROVIDER-GATEWAY` §3, §4; `STD-API` rules 5, 6 | `/v1/crash` (ACRA ingest), Play Integrity on gateway sessions (flagged), an OpenAPI spec generated from code with a CI diff | Slice 3 ships `/health`, `/metrics`, `/v1/search`, `/v1/reverse` and `/v1/route` with caps, coarsened caches, pacing and log tests. Not yet: `/v1/crash`, Play Integrity sessions (rate-limit-only, which the spec allows on quota exhaustion), and the generated OpenAPI with its CI diff; each endpoint's limit is documented in `backend/gateway` `ClientLimits` and the Notes. See Notes | `m8/slice-1` | open | 2027-03-31 |  |
 | DIV-013 | `STD-TESTING` rule 5; `ERRAND-SLICE-PLAN` R1 done-when | Backend route tests for BC10 run against Testcontainers | Slices 3 and R1 test every gateway route end to end through the Ktor module (`testApplication`) with the providers mocked by Ktor's `MockEngine`, not in containers: no OSRM, Photon or Nominatim container with map data exists for CI, and the public providers must not be hit from tests (R10). CI then builds the Docker image and checks `/health` and the query-string refusal on it. See Notes | `m8/slice-1` (R1) | open | 2027-03-31 |  |
 | DIV-014 | `FEAT-ROUTE-PREVIEW` v1.1.0 §7 | OSRM `NoTrips`: the straight-line order, and the affected leg says 'No road route' | `/v1/route/multi` answers `NoTrips` or `NoRoute` with 503 (`ADR-0012` point 1) and does not say which leg failed, so the app shows the straight-line order and line labelled "(road route unavailable)" (DIV-010 ruling) with no per-leg 'No road route'. See Notes | `m8/slice-1` (R1) | open | 2027-03-31 |  |
 | DIV-015 | `FEAT-COMMUTE-MODE` §3 "Home map placement" (Frozen v0.1.0); UX-BRIEF §3.2 | Before search ships the mode button sits in the top row after the skin pill; once search ships it is the leading icon button inside the search field | Owner request 2026-12-14 (layout rework): the top bar is a persistent search bar (its placeholder still follows the mode), a 48 dp map style button (swipe and TalkBack actions kept) and Settings; the mode button itself (48 dp, anchored menu, "Travel mode: <mode>. Double-tap to change.") moves to the right rail above 2D/3D and locate-me, out of the top row. Single source of truth unchanged (`commuteMode`); first-planning chooser, arm-form preselect and hints unchanged. Resolved by owner-proxy ruling 2026-12-14: FEAT-COMMUTE-MODE v0.1.1 §3 places the mode button at the top of the right rail (KC-246). See Notes | `m8/slice-1` (layout rework) | spec-updated | 2027-01-15 | 2026-12-14 |
 | DIV-016 | `FEAT-PLACE-SEARCH` §3 (Frozen v1.2.0): never a filter; each boosted row carries a small mode icon | Every unboosted result stays in the list (DOM-PLACES Invariant 4); boosted rows carry the mode icon | B3 (lead's walkthrough 2026-12-14): every row now has a category icon on the left (train, tram, subway, bus, parking, fuel, taxi, bike, shop; a plain pin otherwise); boosted rows tint it and keep the TalkBack label ("Railway station"). Rows with the same name and detail (case and outer spaces ignored) show once, in their best-ranked position; the ranker itself is unchanged. Resolved by owner-proxy ruling 2026-12-14: FEAT-PLACE-SEARCH v1.2.1 §3 adds the category icons, the display-only collapse and the M3 extras rule (KC-247). See Notes | `m8/slice-1` (layout rework) | spec-updated | 2027-01-15 | 2026-12-14 |
 | DIV-017 | `FEAT-COMMUTE-MODE` §3 "Home map placement" (Frozen v0.1.0): once search ships, the mode is the leading icon button inside the search field | The mode is the leading icon button inside the search field | M3: the full-screen search panel (owner request, second round; DIV-015) keeps its back arrow "Close search" as the leading icon, so the mode is a 48 dp icon button at the trailing end of the field, before ✕ "Clear search", with the same TalkBack words and menu as the rail button; the rail button stays (DIV-015). A change there re-ranks in place (§7). Resolved by owner-proxy ruling 2026-12-14: FEAT-COMMUTE-MODE v0.1.1 §3 puts the mode inside the field at the trailing end (KC-246). See Notes | `m8/slice-1` (M3) | spec-updated | 2027-01-15 | 2026-12-14 |
-| DIV-018 | `FEAT-ERRAND-TRIP` §3 "Adding stops" (a place card or Codex entry offers 'Add as stop'), §2 "via app/"; `FEAT-PLACE-SEARCH` §3 (the place card offers 'Wake me', 'Mark as…' and 'Route') | A Codex entry offers 'Add as stop'; the place card offers 'Route' | S1: the place card offers 'Add as stop' while planning and during a trip (the 'Wake me' handoff adds a stop when a trip exists, §2). Not built: 'Add as stop' from a Codex entry, because the Codex (FEAT-CODEX-PARKING) does not exist (DIV-011). During a trip the place card offers 'Add as stop N' and Close, with no 'Route': the single-leg preview is drawn only with no trip running, and once added the stop joins the trip's own line. See Notes | `m8/slice-1` (S1) | open | 2027-03-31 |  |
+| DIV-018 | `FEAT-ERRAND-TRIP` §3 "Adding stops" (a place card or Codex entry offers 'Add as stop'), §2 "via app/"; `FEAT-PLACE-SEARCH` §3 (the place card offers 'Wake me', 'Mark as…' and 'Route') | A Codex entry offers 'Add as stop'; the place card offers 'Route' | S1: the place card offers 'Add as stop' while planning and during a trip (the 'Wake me' handoff adds a stop when a trip exists, §2). Not built: 'Add as stop' from a Codex entry, because the Codex (FEAT-CODEX-PARKING) does not exist (DIV-011). During a trip the place card offers 'Add as stop N' and Close, with no 'Route': the single-leg preview is drawn only with no trip running, and once added the stop joins the trip's own line. Resolved by owner-proxy ruling 2026-12-15: FEAT-PLACE-SEARCH v1.2.2 §3 drops 'Route' from the mid-trip card; the Codex half moved to DIV-011 (KC-254). See Notes | `m8/slice-1` (S1) | spec-updated | 2027-03-31 | 2026-12-15 |
+| DIV-019 | `ADR-0013` point 4 and Options; `FEAT-TURN-BY-TURN` §2, §3, §4, §7 (v0.2.0); `DOM-ROUTING` §2, §4 (v1.2.0) | Guidance wraps MapLibre `navigation-core` 5.x (its route progress, off-route, leg arrival, dead reckoning) behind `RoutingApi.startGuidance` and friends | N2: an in-house engine in `feature/routing/domain` behind a sibling `GuidanceApi` (navigation-core 5.0.1 needs Kotlin 2.4, KC-252); the banner sits in the map's top column with "Next stop"; banner, follow and TTS wiring in `app/`. Resolved by owner-proxy ruling 2026-12-15: ADR-0013 v0.2.0, FEAT-TURN-BY-TURN v0.3.0 and DOM-ROUTING v1.3.0 ratify the engine; the fix-source part (item 3) is not ratified and moves to DIV-020 (KC-253). See Notes | `m8/slice-1` (N2) | spec-updated | 2027-01-31 | 2026-12-15 |
+| DIV-020 | `FEAT-TURN-BY-TURN` v0.3.0 §2, §3 (Starting and stopping; Map), §9; `DOM-LOCATION` v1.1.0 §4 (GUIDANCE hint); `ADR-0013` point 8 | Guidance consumes trip-scope fixes with the GUIDANCE cadence hint for the trip's lifetime; stopping it restores adaptive sampling (test); BC1 gets a superset of NORMAL fixes (test); voice takes transient ducking audio focus | N2 hands guidance only the in-use fixes collected in `MainActivity`'s composition (5 s), so with the screen off or the app in the background guidance gets no fixes and goes silent; the GUIDANCE hint is not built; `AndroidGuidanceVoice` sets navigation-guidance audio attributes but requests no audio focus; the banner has no Compose semantics test. Found in the owner-proxy review of DIV-019. See Notes | `m8/slice-1` (N2) | open | 2027-01-31 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -431,6 +433,15 @@ is the trip's own, which redraws through the new stop once it is added. The owne
 rule for a spec patch (no 'Route' during a trip) or a code fix (a preview that replaces the
 trip line while the card is open).
 
+Resolution (owner proxy, ADR-0001, 2026-12-15; EVD-091, KC-254): **spec patch.** During a
+trip the card's job is to add the place to the running trip; the stop editor and the trip's own
+road line show the route once it is added, and a mistaken stop is removed from the trip card. A
+preview that swaps out the trip line (or guidance's) would put a second road line on a map whose
+line the user follows mid-trip, and would spend a gateway request under the guidance caps for a
+view the trip line gives anyway. Written as FEAT-PLACE-SEARCH v1.2.2 §3, Frozen. The Codex half
+is not a spec error: FEAT-ERRAND-TRIP §3 stays, and the gap moves to DIV-011 (same cause, the
+Codex is not built, same Due). Status: spec-updated.
+
 #### DIV-019
 
 Found in N2 (guidance in the app). ADR-0013 and FEAT-TURN-BY-TURN name MapLibre
@@ -454,4 +465,57 @@ contract of N1 and none touching a Law:
    (`GuidanceUi.kt`, `GuidanceWiring.kt`), as app wiring does for the other contexts.
 
 Resolution: close or amend when the toolchain can read navigation-core (then reconsider 1).
+
+Resolution (owner proxy, ADR-0001, 2026-12-15; EVD-091, KC-253): **APPROVE items 1, 2, 4
+and 5; item 3 not ratified** (moved to DIV-020). Option (a), ratify the in-house engine, over
+(b) a whole-toolchain upgrade now and (c) pinning an older navigation-core. (c) checked on
+Maven Central and GitHub: 5.0.0 (2026-08-26) and 5.0.1 (2026-10-19) depend on kotlin-stdlib
+2.4.10 and 2.4.21, pre11 to pre14 on 2.2.20 to 2.3.21; only 5.0.0-pre0 to pre10 (January to
+August 2025, stdlib 2.1.0) are readable by Kotlin 2.0.21, and those are superseded
+pre-releases with no fixes; 4.0.0 (Kotlin 2.0.0) is served only by JitPack, uses the older Java
+model and declares Play Services location in its build. None is fit for a Play release. (b)
+moves every module (Kotlin 2.4 with KSP2, Hilt, Room, Compose, AGP, and detekt 2 for the custom
+LocationInterpolation rule) and the safety path for one feature: right as its own toolchain
+slice, wrong as a prerequisite for guidance. The engine (about 600 lines of pure Kotlin) is
+sound: snapping with a backtrack window, off-route at max(50 m, accuracy) confirmed on two
+fixes and never on a fix worse than 100 m, arrival at 30 m, prompts said once and dropped (not
+delayed) while muted or ringing, reroutes gated at 30 s and 30 an hour with Retry-After, every
+failure caught as "Guidance stopped". 61 JVM tests cover the engine, controller, support code
+and gateway port; GuidanceLawTest runs one trip with guidance off, on, and failing five ways (four ports, a throwing voice) and
+asserts identical effects and AlarmFired; GuidanceRailTest asserts no network on Rail. Law 2
+holds by structure too: `TripSession` takes no input from BC7. Reversible: navigation-core
+stays allowlisted and would replace the engine behind `GuidanceApi` only. Items 2, 4 and 5
+follow the existing patterns (sibling narrow API; app wiring; banner in the top column, 48 dp
+labelled controls, polite live region). Item 3 is not accepted: fixes from the activity's
+composition stop when the screen is off, which leaves a walking user with guidance silent in a
+pocket, and FEAT-TURN-BY-TURN §3's cadence tests are unmet. Written as ADR-0013 v0.2.0,
+FEAT-TURN-BY-TURN v0.3.0 and DOM-ROUTING v1.3.0, Frozen. Status: spec-updated.
+
+#### DIV-020
+
+Found in the owner-proxy review of DIV-019 (2026-12-15, KC-253). Code work for an implementer;
+no spec change:
+
+1. **Trip-scope fixes to guidance.** Feed `GuidanceApi.onFix` from the trip-scope stream the trip
+   service already collects (`locationSource.fixes(tripActive = true)` in `TripService`), relayed
+   by `app/` in a process-scope coroutine that lives while `TripService.active` is true and
+   guidance is running, not from `MainActivity`'s `LaunchedEffect`. Guidance stays one-way (no
+   path from BC7 into the trip) and BC7 still reads no location (Laws 2, 3, 13). The in-use
+   relay may stay for the foreground; drop duplicate fixes by timestamp.
+2. **GUIDANCE cadence hint** (DOM-LOCATION v1.1.0 §4): `fixes(trip scope)` accepts NORMAL or
+   GUIDANCE; GUIDANCE asks high accuracy at about 1 s, only inside trip scope, only ever denser
+   than the adaptive sampling, every fix still reaches BC1, and it reverts within 1 s of
+   stopGuidance or TripEnded. Tests: BC1 receives a superset of the NORMAL fixes with GUIDANCE
+   on; stopping guidance restores the adaptive sampling.
+3. **Audio focus** (ADR-0013 point 8): each prompt requests
+   `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` with the navigation-guidance attributes and abandons it
+   when the utterance ends; a ringing alert still silences voice at once and its own focus wins
+   (Law 1). Test with a fake focus port.
+4. **Banner semantics test** (Law 14; STD-ACCESSIBILITY): a Compose test asserts one polite
+   announcement per maneuver (not per distance tick), 48 dp targets with labels for Mute,
+   Next stop, Stop guidance and Restart, the locate-me button's "Re-centre" label during a trip,
+   and at 200% font the distance is never truncated.
+
+Closes code-fixed when 1–4 are in CI and the real-road run (QA-PLAN section 14) includes a
+screen-off stretch with voice prompts.
 

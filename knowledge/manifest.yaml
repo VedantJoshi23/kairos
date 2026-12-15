@@ -248,7 +248,7 @@ documents:
     title: "Domain: Routing"
     path: knowledge/domains/DOM-ROUTING.md
     status: Frozen
-    version: 1.2.0
+    version: 1.3.0
     milestone: M5
   - id: DOM-OFFLINE
     title: "Domain: Offline Maps"
@@ -326,7 +326,7 @@ documents:
     title: "Kairos — Feature: Place Search (Online + Offline)"
     path: knowledge/features/FEAT-PLACE-SEARCH.md
     status: Frozen
-    version: 1.2.1
+    version: 1.2.2
     milestone: M6
   - id: FEAT-ROUTE-PREVIEW
     title: "Kairos — Feature: Route Preview"
@@ -374,7 +374,7 @@ documents:
     title: "Turn-by-Turn Navigation Enters Scope, on a Free Stack"
     path: knowledge/decisions/ADR-0013-turn-by-turn-navigation.md
     status: Frozen
-    version: 0.1.0
+    version: 0.2.0
     milestone: M8
   - id: FEAT-ERRAND-TRIP
     title: "Kairos — Feature: Errand Trip (Multi-Stop, Per-Stop Alarms and Checklists)"
@@ -392,7 +392,7 @@ documents:
     title: "Kairos — Feature: Turn-by-Turn Guidance"
     path: knowledge/features/FEAT-TURN-BY-TURN.md
     status: Frozen
-    version: 0.2.0
+    version: 0.3.0
     milestone: M6
   - id: ADR-0014
     title: "Commute Mode Drives Search Ranking and Routing Profiles"

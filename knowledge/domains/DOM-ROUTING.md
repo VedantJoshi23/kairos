@@ -1,13 +1,13 @@
 ---
 id: DOM-ROUTING
 title: "Domain: Routing"
-version: 1.2.0
+version: 1.3.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-12-10
+updated: 2026-12-15
 milestone: M5
 category: Domains
 priority: Low
@@ -51,7 +51,7 @@ An online route preview (line, distance, ETA) for walk, cycle and drive. *(v1.1.
 
 - The route-preview client
 - *(v1.1.0)* The multi-stop route client and the **stop-order suggestion**, including the on-device nearest-neighbour fallback (ADR-0012)
-- *(v1.1.0)* **Turn-by-turn guidance**: the navigation-core SDK wrapper, the LocationEngine adapter over BC2's `api/`, the maneuver banner and voice, and reroute throttling (ADR-0013)
+- *(v1.1.0)* **Turn-by-turn guidance**: *(v1.3.0)* the in-house guidance engine (route following, off-route, leg arrival) behind `GuidanceApi`, the gateway guidance port, the banner and voice content, and reroute throttling (ADR-0013 v0.2.0). Fixes reach it from `app/`, which relays BC2's trip-scope stream; it reads no location itself
 
 ### Explicitly Does NOT Own
 
@@ -101,7 +101,7 @@ v1.0.0: N/A, derived from DOM-GATEWAY's routing endpoint. The preview shows 'una
 
 - `RoutingApi.preview(from, to, mode)`
 - *(v1.2.0)* `RouteMode` = WALK | CYCLE | DRIVE | **RAIL**. For RAIL, every call answers on the device (a straight line, straight-line nearest-neighbour order, guidance unavailable) and **sends no request** (ADR-0014)
-- *(v1.1.0)* `RoutingApi.suggestOrder(origin, stops, mode, fixedLast?)`, `multiRoute(origin, orderedStops, mode)`, `startGuidance`, `updateStops`, `stopGuidance`, `guidance`, `setVoice`
+- *(v1.1.0)* `RoutingApi.suggestOrder(origin, stops, mode, fixedLast?)`, `multiRoute(origin, orderedStops, mode)`, and *(v1.3.0)* `GuidanceApi`, a sibling interface: `startGuidance`, `onFix`, `updateStops`, `changeMode`, `nextStop`, `stopGuidance`, `setVoice`, `setAlarmRinging`, `guidance` (FEAT-TURN-BY-TURN v0.3.0)
 
 ## 5. Events
 
@@ -177,3 +177,5 @@ the boundary block matches the prose. Divergences: none. Result: passes.
   to Full, and a dependency on DOM-LOCATION's `api/` is declared. Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).
 
 *Revision 1.2.0 (2026-12-10): adds RAIL as a mode with no network routing (EVD-062; ADR-0014). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).*
+
+*Revision 1.3.0 (2026-12-15): guidance is an in-house engine behind a sibling `GuidanceApi` instead of a navigation-core wrapper on `RoutingApi` (ADR-0013 v0.2.0; DIV-019). Invariants, dependencies and events are unchanged. Approved by the owner proxy and Frozen (KC-253, EVD-091).*

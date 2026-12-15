@@ -1,13 +1,13 @@
 ---
 id: FEAT-TURN-BY-TURN
 title: "Kairos — Feature: Turn-by-Turn Guidance"
-version: 0.2.0
+version: 0.3.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-15
 milestone: M6
 category: Features
 priority: High
@@ -49,7 +49,10 @@ complexity: High
 
 ## Feature: Turn-by-Turn Guidance
 
-> **v0.2.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
+> **v0.3.0 is Frozen** (2026-12-15, EVD-091), after owner-proxy approval
+> (KC-253): the engine is in-house behind `GuidanceApi` (ADR-0013 v0.2.0;
+> DIV-019); the open code gaps are DIV-020.
+> **v0.2.0 was Frozen** (2026-12-10, EVD-062, ADR-0014,
 > FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
 
 Authored under Oriveda `OV-007` (Frozen) through `PRM-FEATURE` (Draft).
@@ -69,7 +72,8 @@ this document.
 **Tier:** **High.**
 - It adds a consumer of trip-scope location (Law 3).
 - It sends trip-time positions to the gateway (Law 5).
-- It adds a third-party SDK (Law 8).
+- It adds a third-party SDK (Law 8). *(v0.3.0: not while the engine is
+  in-house; the condition applies when the SDK is adopted.)*
 - It sits beside the alarm (Laws 1 and 2).
 
 **Slice:** **N1–N2** in `ERRAND-SLICE-PLAN.md`, after the gateway (slice
@@ -96,15 +100,18 @@ that initiates it. `app/` handoffs go through the composition root and
 add no module dependency.
 - DOM-ROUTING → DOM-LOCATION (newly declared, `api/` only, ARCH-SYSTEM
   v1.3.0): `LocationApi.fixes(trip scope)` with the `GUIDANCE` cadence
-  hint (DOM-LOCATION v1.1.0 §4). The BC7 LocationEngine
-  adapter wraps it for the SDK. BC2's scope gate delivers nothing outside
-  a trip.
+  hint (DOM-LOCATION v1.1.0 §4). *(v0.3.0)* `app/` hands each trip-scope
+  fix to `GuidanceApi.onFix`, in the process, so guidance follows the trip
+  with the screen off; BC7 itself reads no location. While the app is in
+  use the in-use fixes may also be handed to it. BC2's scope gate delivers
+  nothing outside a trip.
 - → DOM-GATEWAY over HTTP only: `POST /v1/route/guidance`.
 - **via app/**: "Start guidance" on the active trip card passes the
   ordered remaining stops (coordinates plus labels for display) to
-  `RoutingApi.startGuidance`. TripEnded and stop edits are relayed by
-  `app/` (`updateStops`, `stopGuidance`). DOM-TRIP never depends on
-  DOM-ROUTING.
+  `GuidanceApi.startGuidance` *(v0.3.0; was `RoutingApi`)*. TripEnded,
+  stop edits, mode changes and ringing alerts are relayed one way by
+  `app/` (`updateStops`, `changeMode`, `stopGuidance`, `setAlarmRinging`).
+  DOM-TRIP never depends on DOM-ROUTING.
 - **via app/**: the route line, the progress and the camera follow mode
   go to DOM-MAP (overlay plus `MapApi.followWithBearing`, DOM-MAP v1.1.0).
 - **Is "trip active" a signal?** `app/` offers "Start guidance" only
@@ -136,7 +143,8 @@ add no module dependency.
 - [ ] The current leg runs from the user's position to the first stop in
   order that is not done or removed. With voice on, it speaks maneuvers in
   English (KC-076) through on-device `TextToSpeech`.
-- [ ] **Maneuver banner** (top of the map):
+- [ ] **Maneuver banner** (top of the map, in the map's top column under
+  the top bar; *(v0.3.0)*):
   - the maneuver icon (≥48 dp);
   - the distance to the maneuver (headline);
   - the street or instruction text;
@@ -144,7 +152,8 @@ add no module dependency.
   It is a TalkBack **polite live region** that announces each new
   maneuver once. At 200% font it wraps to at most 2 lines per field and
   never truncates the distance.
-- [ ] **Leg arrival** (the SDK's arrival for the leg): "Arriving at
+- [ ] **Leg arrival** *(v0.3.0)* (the engine's arrival: within 30 m of
+  the leg's end along the route; ADR-0013 v0.2.0 point 4): "Arriving at
   Grocer A" is spoken and shown, and guidance advances to the next leg
   when that stop is done or removed, or on "Next stop". It **never
   dismisses, fires or replaces an alarm** (Law 2). An alarm that rings is
@@ -169,8 +178,9 @@ add no module dependency.
   may only make an alarm earlier (Law 2) and needs its own review.
 
 **Off-route and reroute (fair use; ADR-0013 point 6)**
-- [ ] A reroute is requested only on the SDK's confirmed off-route
-  signal, at most **once every 30 s**, and at most **30 per hour** per
+- [ ] A reroute is requested only on a confirmed off-route signal
+  *(v0.3.0: more than max(50 m, the fix's accuracy) from the route on two
+  fixes in a row; a fix worse than 100 m never counts)*, at most **once every 30 s**, and at most **30 per hour** per
   client. `Retry-After` is honoured.
 - [ ] While waiting, throttled or failing: "Reroute paused. Follow the
   line or head to Grocer A (1.2 km straight-line)". The last route stays
@@ -189,7 +199,9 @@ add no module dependency.
 **Map**
 - [ ] The camera follows with bearing and tilt, through DOM-MAP. Under
   reduced motion it jumps, with no fly-to (STD-ACCESSIBILITY rule 4).
-  Panning pauses following, and "Re-centre" resumes it.
+  Panning pauses following, and "Re-centre" resumes it *(v0.3.0: the
+  map's locate-me button is the Re-centre control during a trip; its
+  TalkBack label says so)*.
 - [ ] The skin, the boundary guard and attribution stay DOM-MAP's. No
   second map view is created (ADR-0013: no `navigation-ui-android`).
 
@@ -200,8 +212,11 @@ add no module dependency.
 
 ### 4. API Surface
 
-- `RoutingApi.startGuidance(stops, mode)`, `updateStops(stops)`,
-  `stopGuidance()`, `guidance: StateFlow<GuidanceState>`, `setVoice(on)`
+- *(v0.3.0)* `GuidanceApi` (`feature/routing/api`), a sibling of
+  `RoutingApi`: `startGuidance(origin, stops, mode)`, `onFix(position,
+  accuracy)`, `updateStops(stops)`, `changeMode(mode)`, `nextStop()`,
+  `stopGuidance()`, `setVoice(on)`, `setAlarmRinging(ringing)`,
+  `guidance: StateFlow<GuidanceState>`. Labels never leave the device.
 - Gateway: `POST /v1/route/guidance` (DOM-GATEWAY v1.1.0)
 
 ### 5. Events
@@ -226,8 +241,9 @@ add no module dependency.
 
 - An alarm rings mid-maneuver: the voice is muted and the alarm plays
   (Law 1).
-- A tunnel: the SDK's own dead reckoning may move the banner. The trip's
-  R3 logic stays BC1's and is unaffected.
+- A tunnel: *(v0.3.0)* the engine has no dead reckoning, so the banner
+  holds its last frame until fixes return; fixes worse than 100 m never
+  trigger a reroute. The trip's R3 logic stays BC1's and is unaffected.
 - The user reaches stop C before B (errand): C's alarm rings. Guidance
   keeps the order until the user marks C done or taps "Next stop".
 - TTS voice data missing: guidance shows "Voice unavailable" and stays
@@ -239,13 +255,15 @@ add no module dependency.
 - A native crash or OOM in the guidance SDK kills the app process
   including TripService; this is detectable and handled by the R25 path
   (watchdog, within the S3 bound), a known limit as in Law 1, never
-  silent.
+  silent. *(v0.3.0: the in-house engine has no native code; an exception
+  in it is caught as "Guidance stopped". An OOM still takes the R25
+  path.)*
 
 ### 8. Non-Functional Considerations
 
 | Standard | Relevant? | Notes |
 | --- | --- | --- |
-| STD-CODE | Yes | Rules 1, 2 and 5. The SDK is on the explicitly allowed list (v1.1.0), with no GMS location module. |
+| STD-CODE | Yes | Rules 1, 2 and 5. The SDK is on the explicitly allowed list (v1.1.0), with no GMS location module; *(v0.3.0)* it is not used while the engine is in-house (ADR-0013 v0.2.0). |
 | STD-API | Yes | Rules 4 and 5. |
 | STD-SECURITY | Yes | Rule 7 (no coordinates in logs). |
 | STD-ACCESSIBILITY | Yes | Rules 1, 2, 4 and 5. |
@@ -262,7 +280,13 @@ add no module dependency.
 - [ ] Criteria pass, including a real-road device run with a forced
   reroute and an offline segment.
 - [ ] KC-197 is re-verified (version, MIT licence, no telemetry), and
-  KC-198 is verified or OSRM-only is confirmed.
+  KC-198 is verified or OSRM-only is confirmed. *(Both done: KC-251,
+  KC-249.)*
+- [ ] *(v0.3.0)* DIV-020 is code-fixed: trip-scope fixes with the
+  GUIDANCE hint reach guidance with the screen off, voice takes transient
+  ducking audio focus (ADR-0013 point 8), and the banner has a Compose
+  semantics test (live region once per maneuver, 48 dp labelled
+  controls, 200% font without a truncated distance).
 - [ ] ADR-0013, DOM-ROUTING v1.1.0, DOM-MAP v1.1.0, DOM-GATEWAY v1.1.0,
   ARCH-SYSTEM v1.3.0, STD-CODE v1.1.0 and FEAT-LOCATION-CONSENT v1.1.0 are
   Frozen.
@@ -272,3 +296,5 @@ add no module dependency.
   self-hosted provider stays the owner's decision (Law 7).
 
 *Revision 0.2.0 (2026-12-10): profile per mode; none on Rail; Switch to walking (EVD-062; ADR-0014). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).*
+
+*Revision 0.3.0 (2026-12-15): the guidance engine is in-house behind `GuidanceApi` (ADR-0013 v0.2.0; DIV-019; KC-252). Off-route, leg arrival and the tunnel case are defined by the engine, not the SDK; the API is `GuidanceApi`, a sibling of `RoutingApi`; the banner sits in the map's top column with "Next stop"; locate-me is the Re-centre control; `app/` relays trip-scope fixes. Laws, the Law 2 equivalence test, caps, Rail and offline rules are unchanged. Approved by the owner proxy and Frozen (KC-253, EVD-091).*

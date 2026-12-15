@@ -1,13 +1,13 @@
 ---
 id: FEAT-PLACE-SEARCH
 title: "Kairos — Feature: Place Search (Online + Offline)"
-version: 1.2.1
+version: 1.2.2
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-12-14
+updated: 2026-12-15
 milestone: M6
 category: Features
 priority: Medium
@@ -37,7 +37,10 @@ complexity: Medium
 
 ## Feature: Place Search (Online + Offline)
 
-> **v1.2.1 is Frozen** (2026-12-14, EVD-087), after owner-proxy approval
+> **v1.2.2 is Frozen** (2026-12-15, EVD-091), after owner-proxy approval
+> (KC-254): during a trip the place card offers 'Add as stop N', not
+> 'Route' (DIV-018).
+> **v1.2.1 was Frozen** (2026-12-14, EVD-087), after owner-proxy approval
 > (KC-247): result rows carry a category icon, identical rows show once
 > (DIV-016), and boost-query extras that repeat a listed row are dropped.
 > **v1.2.0 was Frozen** (2026-12-14, EVD-080, EVD-083), after owner-proxy
@@ -84,6 +87,12 @@ add no module dependency.
 - [ ] Results use skin typography and show provider attribution (R11).
 - [ ] Offline or throttled: results come from the pack index and the Codex.
 - [ ] The place card offers 'Wake me', 'Mark as…' and 'Route' (handoffs via app/).
+  *(v1.2.2)* That is the card with no trip running. **During a trip** the
+  card offers 'Add as stop N' (FEAT-ERRAND-TRIP §3 "Adding stops"; off at
+  10 stops) and Close, and no 'Route': the map keeps one road line, the
+  trip's own (or guidance's), which redraws through the stop once it is
+  added; a stop added by mistake is removed from the trip card. 'Mark as…'
+  waits for the Codex (DIV-011).
 - [ ] *(v1.1.0)* **Mode boost** (ADR-0014). `app/` passes the commute mode as `SearchBoost`. The ranker sorts the merged results into tiers by OSM key and value:
 
   | Boost | Tier A | Tier B |
@@ -206,3 +215,5 @@ Result: passes (KC-166).
 *Revision 1.2.0 (2026-12-14): tier-table correction from live Photon and pack evidence (EVD-080, KC-238). Rail tier B drops public_transport=station and public_transport=platform and adds railway=train_station_entrance, railway=platform, railway=stop and building=train_station; Road tier B drops public_transport=station; tier A, Cycle and Walk are unchanged. Adds the offline mapping note and the unboosted-station edge case (Ahmedabad BRTS). Approved by the owner proxy with edits P1 (building=train_station in Rail tier B), P2 (offline mapping note) and P3 (BRTS edge case), and Frozen (KC-241, EVD-083).*
 
 *Revision 1.2.1 (2026-12-14, patch): ratifies the result rows built at the owner's request (B3, EVD-084, EVD-085) and the M3 extras rule (EVD-086). Every row carries a category icon, boosted rows tint it and keep the TalkBack label; rows with the same name and detail show once, display only, after ranking (DIV-016); a boost-query extra that repeats a listed row (same place, or outside tier A the same name within 500 m) is dropped. Adds the identical-places edge case and the offline condition for DIV-011. Tiers, the ranker's order, the cap and DOM-PLACES Invariant 4 are unchanged. Approved by the owner proxy and Frozen (KC-247, EVD-087).*
+
+*Revision 1.2.2 (2026-12-15, patch): during a trip the place card offers 'Add as stop N' and Close instead of 'Route', so the map never shows a second road line beside the trip's own (DIV-018). The card with no trip running is unchanged. Approved by the owner proxy and Frozen (KC-254, EVD-091).*

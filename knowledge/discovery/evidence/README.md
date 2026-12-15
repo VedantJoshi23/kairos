@@ -5178,6 +5178,82 @@ claims:
 
 ---
 
+## EVD-091
+
+```yaml
+id: EVD-091
+type: conversation
+source: Owner-proxy review (ADR-0001; PRM-REVIEW) of DIV-018 and DIV-019 on m8/slice-1 at 6e75cda, 2026-12-15; the N2 code and tests (GuidanceApi, GuidanceEngine, GuidanceSession, GuidanceController, RerouteGate, GatewayGuidancePort, GuidanceWiring, GuidanceUi, GuidanceLawTest, GuidanceRailTest); Maven Central maven-metadata.xml and the navigation-core-android POMs for every 5.0.x release, the GitHub releases list of maplibre/maplibre-navigation-android, and its 4.0.0 gradle/dependencies.gradle, read 2026-12-15
+received: 2026-12-15
+summary: >
+  Option check for DIV-019. Maven Central holds navigation-core 5.0.0-pre0 to
+  pre14, 5.0.0 and 5.0.1 only. Their POMs depend on kotlin-stdlib 2.1.0
+  (pre0 2025-01-29 to pre10 2025-08-22), 2.2.20 (pre11), 2.2.21 (pre12,
+  pre13), 2.3.21 (pre14, 2026-06-19), 2.4.10 (5.0.0, 2026-08-26) and 2.4.21
+  (5.0.1, 2026-10-19). Kotlin 2.0.21 reads metadata one version ahead, so
+  only pre0 to pre10 could compile, and those are superseded pre-releases
+  with no fixes. 4.0.0 (2024-11-09, Kotlin 2.0.0, MapLibre 11.6.1) is on
+  JitPack only, uses the older Java and AutoValue model, and its build
+  declares play-services-location. Code review of N2: the engine is pure
+  Kotlin in feature/routing/domain with no platform or location code;
+  off-route is more than max(50 m, accuracy) on two fixes in a row, never on
+  a fix worse than 100 m; arrival is 30 m from the leg's end; prompts are
+  marked said when due, so a muted or alarm-silenced prompt is dropped, not
+  delayed; the RerouteGate enforces 30 s, 30 an hour and Retry-After; every
+  exception becomes "Guidance stopped" with Restart. 61 JVM tests in
+  feature/routing plus GuidanceLawTest (identical effects and AlarmFired with
+  guidance off, on, and failing five ways) and GuidanceRailTest (no network on
+  Rail). Gaps found: guidance gets fixes only from MainActivity's in-use
+  collector (5 s, foreground only), so it is silent with the screen off; the
+  GUIDANCE cadence hint is not built; TTS requests no audio focus (ADR-0013
+  point 8); the banner has no Compose semantics test. DIV-018: the mid-trip
+  place card offers 'Add as stop N' and Close; the Codex does not exist.
+pipeline: vision
+processed: true
+claims:
+  - id: KC-253
+    statement: >
+      Owner proxy ruled on DIV-019 on 2026-12-15: option (a), the in-house
+      guidance engine behind a sibling GuidanceApi, is ratified as ADR-0013
+      v0.2.0, FEAT-TURN-BY-TURN v0.3.0 and DOM-ROUTING v1.3.0, all Frozen.
+      Option (c) is rejected (no production navigation-core release compiles
+      with Kotlin 2.0.21); option (b), a whole-toolchain upgrade, is deferred
+      to its own slice, after which navigation-core is compared with the
+      engine on real-road runs before any swap. navigation-core stays on the
+      STD-CODE allowlist. The fix-source departure (in-use fixes from the
+      activity) is not ratified: DIV-020 (open, due 2027-01-31) requires
+      trip-scope fixes relayed by app/ with the GUIDANCE hint, transient
+      ducking audio focus, and a banner semantics test. DIV-019 is
+      spec-updated.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-091, EVD-090, EVD-089]
+    investigation: technical-architecture
+    notes: >
+      No escalation needed: no spend, no Law change, no identity or store
+      risk, and the choice is reversible behind GuidanceApi. For the owner's
+      information: ADR-0013 v0.1.0 had rejected a custom engine as repeating
+      KC-035's fragility; v0.2.0 accepts a small, tested one for want of a
+      compatible SDK. The real-road run (QA-PLAN section 14) is the test of
+      that bet.
+  - id: KC-254
+    statement: >
+      Owner proxy ruled on DIV-018 on 2026-12-15: spec patch. FEAT-PLACE-SEARCH
+      v1.2.2 (Frozen) says that during a trip the place card offers 'Add as
+      stop N' and Close, not 'Route'; the trip's own road line (or
+      guidance's) shows the route once the stop is added. 'Add as stop' from
+      a Codex entry is unchanged in FEAT-ERRAND-TRIP §3 and its gap moves to
+      DIV-011 (the Codex is not built). DIV-018 is spec-updated.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-091, EVD-088]
+    investigation: recommendations
+    notes: >
+      Reason: one road line on the map during a trip, and no gateway request
+      for a preview the trip line already gives.
+
+---
+
 ---
 
 ## Investigation Coverage (OV-000 exit criteria)
