@@ -5708,6 +5708,68 @@ claims:
 
 ---
 
+## EVD-097
+
+```yaml
+id: EVD-097
+type: documentation
+source: >
+  Android developer documentation, "Auto Backup for Apps"
+  (https://developer.android.com/identity/data/autobackup), read 2026-12-15, sections "Enable and
+  disable backup" and "Control backup on Android 12 or higher"; and CI run 49520081366 on
+  m8/slice-1 at 8421f8c (commit e07ba79 failed to compile; 8421f8c fixed it).
+received: 2026-12-15
+summary: >
+  DIV-024 implementation evidence: the device-to-device transfer behaviour confirmed against the
+  current Android documentation, and the CI result of items 1 to 6.
+pipeline: vision
+processed: true
+claims:
+  - id: KC-271
+    statement: >
+      For apps targeting Android 12 (API 31) or later, android:allowBackup="false" disables
+      cloud backup but, on devices from some manufacturers, does not disable device-to-device
+      transfer. Data-extraction rules control both: a section with no rules (a missing
+      <device-transfer>) leaves that mode fully enabled except no-backup and cache directories,
+      and each of <cloud-backup> and <device-transfer> takes its own include and exclude rules.
+      Kairos therefore declares android:dataExtractionRules with both sections excluding all nine
+      domains (root, file, database, sharedpref, external, device_root, device_file,
+      device_database, device_sharedpref), plus android:fullBackupContent="false" for API 30 and
+      below, and keeps allowBackup="false". A CI check reads the merged release manifest and the
+      rules file (tools/check_backup_manifest.py). The cross-platform-transfer section (Android 16
+      QPR2, iOS only) is not declared and the check forbids it; with no such section the transfer
+      has no rules to carry data.
+    status: fact
+    confidence: 92
+    evidence_ids: [EVD-097, EVD-096]
+    investigation: technical-debt
+    notes: >
+      Confirms the KC-269 finding. Not observed on a device: RELEASE-CHECKLIST section 6 keeps
+      the device check. The documentation says no rules for cross-platform means that mode is
+      not configured; the check makes sure no section can appear unreviewed.
+  - id: KC-272
+    statement: >
+      DIV-024 items 1 to 6 are in CI and green on the gating jobs (run 49520081366): Android
+      build (JVM tests including ErasureResumeTest), Lint and boundaries (ktlint, detekt, lint),
+      the release build with the new merged-manifest backup check, and the API 34 emulator leg,
+      which runs AppErasureTest (every part erased, Blocked with seeds intact for an active trip
+      and for an armed boot record, a pending request finished by resumeWhenUnlocked) and
+      TripErasureTest's marker test (an erased note's bytes are in neither trip.db nor
+      trip.db-wal). The API 35 and 36 legs fail only in the DIV-023 tests plus the known
+      location:data "0 tests" process-crash flake; they are informational.
+    status: fact
+    confidence: 88
+    evidence_ids: [EVD-097]
+    investigation: technical-debt
+    notes: >
+      Per-test pass lines are not printed for a green leg, so the passes rest on the API 34 job
+      and its connectedDebugAndroidTest succeeding. The 35 and 36 failures were matched by name
+      against DIV-023's list, not against a device. MAP_CACHE is not seeded (the tile cache needs
+      the map engine); it stays a device check.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |
