@@ -5130,6 +5130,54 @@ claims:
       milestones off and reads the instructions itself. Open: DIV-013
       (mocked providers). Not yet driven by the app (N2).
 
+## EVD-090
+
+```yaml
+id: EVD-090
+type: repository
+source: maplibre-navigation-android tag 5.0.1 (navigation-core and its POM and module metadata, re-read 2026-12-15); slice N2 and the remaining part of T0 on m8/slice-1, commits b4044b1 and the ktlint and test fixes after it (CI run 49473931324, APK in the run artifacts)
+received: 2026-12-15
+summary: >
+  KC-197 re-checked: navigation-core 5.0.1 (2026-10-19) is MIT, carries no
+  telemetry or analytics code and no Google Play Services dependency; its only
+  network string is a default api.mapbox.com constant that Kairos never
+  reaches (the app calls only its own gateway). Permissions it declares are
+  coarse and fine location and network state. The artifact cannot be built
+  with the project's Kotlin 2.0.21 (metadata 2.4.0), so N2 uses an in-house
+  engine (DIV-019). The CI allowlist now admits the org.maplibre.navigation
+  group's navigation-core only; navigation-location-gms-android and
+  navigation-ui-android stay forbidden, with a ten-case self-test.
+pipeline: [ingest, extract, verify]
+processed: 2026-12-15
+claims:
+  - id: KC-251
+    statement: >
+      MapLibre navigation-core 5.0.1 is MIT licensed, has no telemetry and no
+      Google Play Services location dependency (KC-197 holds).
+    status: verified
+    confidence: high
+    evidence_ids: [EVD-090]
+    investigation: INV-ROUTING
+    notes: >
+      CI dependency check is green with navigation-core allowed and the gms
+      and ui artifacts forbidden (tools/check_dependency_denylist.py, run 49473931324).
+  - id: KC-252
+    statement: >
+      navigation-core 5.0.1 ships Kotlin metadata 2.4.0 and cannot be compiled
+      against Kotlin 2.0.21, so guidance in the app uses an in-house engine
+      behind GuidanceApi until the toolchain moves.
+    status: verified
+    confidence: high
+    evidence_ids: [EVD-090]
+    investigation: INV-ROUTING
+    notes: >
+      DIV-019. Engine, controller and gateway port are covered by JVM tests;
+      the Law 2 equivalence test (app) shows guidance on or off gives identical
+      effects and AlarmFired events; the Rail test shows zero network calls.
+      The real-road run is pending the owner (QA-PLAN section 14).
+
+---
+
 ---
 
 ## Investigation Coverage (OV-000 exit criteria)

@@ -430,3 +430,28 @@ preview (FEAT-ROUTE-PREVIEW) is drawn only with no trip running; during a trip t
 is the trip's own, which redraws through the new stop once it is added. The owner proxy may
 rule for a spec patch (no 'Route' during a trip) or a code fix (a preview that replaces the
 trip line while the card is open).
+
+#### DIV-019
+
+Found in N2 (guidance in the app). ADR-0013 and FEAT-TURN-BY-TURN name MapLibre
+`navigation-core` 5.0.1 as the guidance engine. Five departures, all behind the gateway
+contract of N1 and none touching a Law:
+
+1. The SDK is not used. navigation-core 5.0.1 is a Kotlin Multiplatform artifact whose
+   metadata is 2.4.0; the project builds with Kotlin 2.0.21 and cannot read it (KC-252).
+   Guidance is an in-house engine in `feature/routing/domain` (polyline6 decoding, snapping
+   to the route, step and leg tracking, off-route at 50 m, banner and voice prompts keyed by
+   the distance along the step) that reads the same DirectionsRoute the gateway returns.
+   `navigation-core` is still on the CI allowlist (T0), so adopting it later, once the
+   toolchain moves, replaces the engine only.
+2. Guidance is a sibling `GuidanceApi` in `feature/routing/api`, not new methods on
+   `RoutingApi`, so the trip and map contexts see one narrow state flow.
+3. Guidance reuses the in-use fix collector in `MainActivity` (one location stream, only
+   while the app is in use); there is no separate guidance cadence hint (Law 3).
+4. The manoeuvre banner sits in the map's top column (below the stacked pill) and a "Next
+   stop" control skips to the following leg.
+5. The banner, the follow-mode wiring and the text-to-speech adapter live in `app/`
+   (`GuidanceUi.kt`, `GuidanceWiring.kt`), as app wiring does for the other contexts.
+
+Resolution: close or amend when the toolchain can read navigation-core (then reconsider 1).
+

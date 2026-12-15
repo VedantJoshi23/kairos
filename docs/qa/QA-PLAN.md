@@ -204,6 +204,19 @@ Use real settings: PIN lock on, battery as normal.
 - [ ] 13.1 Settings › Crash reports: "No crash reports" (or copy any you find).
 - [ ] 13.2 No trip left running (no "Trip to…" or "Errand…" notification).
 
+## 14. Turn-by-turn guidance (N2, needs you, pending)
+
+Status: pending. Not yet run on a real road; the automated parts are the Law 2 equivalence test and the Rail test.
+
+- [ ] 14.1 Start a trip with a road stop on Foot, Bike or Car; tap Start guidance (accept the route disclosure if asked). The banner shows the next manoeuvre and distance, the map follows you, and the attribution and "Fix the map" link show.
+- [ ] 14.2 Voice speaks each manoeuvre once; the mute control silences it and tapping again resumes it. With no voice data the app says so and the banner still works.
+- [ ] 14.3 Leave the route on purpose: guidance reroutes, no more than once per 30 s; if "Reroute paused" shows, it recovers by itself.
+- [ ] 14.4 Go offline (airplane mode) mid-route: the last route stays and the banner keeps working; back online it carries on.
+- [ ] 14.5 Let an alarm ring while guidance is speaking: speech stops at once and guidance never talks over the alarm. The alarm rings at the same point as with guidance off.
+- [ ] 14.6 Stop guidance, and end the trip: guidance and speech stop; the trip is unaffected by either.
+- [ ] 14.7 Rail mode: no Start guidance, no network traffic from guidance.
+- [ ] 14.8 TalkBack announces each new manoeuvre; targets are 48 dp; 200% font and landscape keep End trip reachable.
+
 ## Reporting back
 
 Send:
