@@ -4,13 +4,29 @@ name: pages
 # only, never a style or a secret. Only docs/pages/bootstrap.json is published, at
 # https://vedantjoshi23.github.io/kairos/bootstrap.json. The github-pages environment deploys
 # from main; on other branches the file is only checked.
+#
+# The privacy policy page (docs/pages/privacy/index.html, generated from
+# docs/release/PRIVACY-POLICY.md by tools/build_privacy_page.py) is prepared but NOT published.
+# Publishing is a release step with a switch that is off by default: set the Actions variable
+# PUBLISH_PRIVACY_PAGE to "true" (Settings > Secrets and variables > Actions > Variables), or
+# run this workflow by hand with "publish_privacy" ticked. When it is on, the placeholders are
+# filled from the Actions variables KAIROS_OPERATOR_EMAIL, KAIROS_DEVELOPER_NAME and
+# KAIROS_EFFECTIVE_DATE (never committed), and the job FAILS if any {{...}} placeholder is left
+# in the page. docs/release/RELEASE-CHECKLIST.md, Part C, has the steps.
 on:
   push:
     branches: [main, "m8/**"]
     paths:
       - docs/pages/**
+      - docs/release/PRIVACY-POLICY.md
+      - tools/build_privacy_page.py
       - .github/workflows/pages.yml
   workflow_dispatch:
+    inputs:
+      publish_privacy:
+        description: "Also publish the privacy policy page (release step; needs the KAIROS_* variables)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,11 +58,35 @@ jobs:
           assert len(open("docs/pages/bootstrap.json", "rb").read()) < 16 * 1024
           print("bootstrap.json ok")
           PY
+      # Always: the committed page is exactly what the policy generates (no drift), and has no
+      # script or external resource. It is checked, not published, unless the switch is on.
+      - name: Check the privacy page matches the policy
+        run: |
+          python3 tools/build_privacy_page.py --check
+          if grep -Eiq "<script|<iframe|src=\"http" docs/pages/privacy/index.html; then
+            echo "privacy page must have no script or external resource" >&2; exit 1
+          fi
       - name: Stage only the bootstrap file
         run: |
           mkdir -p "$RUNNER_TEMP/site"
           cp docs/pages/bootstrap.json "$RUNNER_TEMP/site/bootstrap.json"
           touch "$RUNNER_TEMP/site/.nojekyll"
+      # The release switch. Off by default: nothing else is published. On: fill the placeholders
+      # from the Actions variables, FAIL if any {{...}} is left, and stage the page at /privacy/.
+      - name: Privacy page (release switch, off by default)
+        env:
+          PUBLISH: ${{ inputs.publish_privacy == true || vars.PUBLISH_PRIVACY_PAGE == 'true' }}
+          KAIROS_OPERATOR_EMAIL: ${{ vars.KAIROS_OPERATOR_EMAIL }}
+          KAIROS_DEVELOPER_NAME: ${{ vars.KAIROS_DEVELOPER_NAME }}
+          KAIROS_EFFECTIVE_DATE: ${{ vars.KAIROS_EFFECTIVE_DATE }}
+        run: |
+          if [ "$PUBLISH" = "true" ]; then
+            python3 tools/build_privacy_page.py --release "$RUNNER_TEMP/site/privacy"
+            test -f "$RUNNER_TEMP/site/privacy/index.html"
+            ! grep -q "{{" "$RUNNER_TEMP/site/privacy/index.html"
+          else
+            echo "Privacy page not published (switch off): only bootstrap.json is staged."
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ runner.temp }}/site

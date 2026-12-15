@@ -77,6 +77,8 @@ private class Credit(val text: String, val url: String?)
 private val Credits = listOf(
     Credit("Map data © OpenStreetMap contributors, ODbL", "https://www.openstreetmap.org/copyright"),
     Credit("Tiles by OpenFreeMap", "https://openfreemap.org"),
+    Credit("Place search by Photon (komoot), using OpenStreetMap data", "https://photon.komoot.io"),
+    Credit("Routes and guidance by the OSRM and Valhalla routing servers run by FOSSGIS e.V.", "https://routing.openstreetmap.de/about.html"),
     Credit("Schema by OpenMapTiles", "https://openmaptiles.org"),
     Credit("Terrain: Terrain Tiles (Mapzen / AWS Open Data) and their providers", "https://registry.opendata.aws/terrain-tiles/"),
     Credit("Concept inspired by MapShifter", null),

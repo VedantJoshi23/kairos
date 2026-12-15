@@ -3,6 +3,8 @@ DRAFT. Answers for Play Console › App content › Data safety, for the first r
 m8/slice-1 (2026-12-15). Prepared by the owner proxy (ADR-0001); the owner enters them in Play
 Console. Definitions quoted from Play's Data safety help (answer 10787469, read 2026-12-15,
 change log last dated 2023-12-05). Evidence: EVD-093.
+Updated 2026-12-15 for the owner's decisions: in-app local erasure is built (the deletion answer
+is now "Yes"), and the server keeps no IP address in any log.
 Rule used throughout: where a reading of Play's definitions is uncertain, declare more, not
 less. Over-declaring costs a line on the listing; under-declaring is a policy violation.
 -->
@@ -28,12 +30,11 @@ less. Over-declaring costs a line on the listing; under-declaring is a policy vi
 | Does your app collect or share any of the required user data types? | **Yes** | Location and search text are sent to the gateway (`GatewayPlaces.kt`, `GatewayRoutePort.kt`, `GatewayGuidancePort.kt`) |
 | Is all of the user data collected by your app encrypted in transit? | **Yes** | `GatewayTransport.kt` refuses any non-HTTPS URL and any query string; `HttpsBootstrapFetcher.kt` is HTTPS only; `BootstrapConfig` accepts only `https` tile and DEM URLs; nginx serves the gateway on 443 only (port 80 redirects); the gateway calls every provider over HTTPS (`Config.kt`) |
 | Which account creation methods does your app support? | **My app does not allow users to create an account** | No sign-in is built; FEAT-ACCOUNT-SYNC is not in this release (DIV-012) |
-| Do you provide a way for users to request that their data is deleted? | **No** with the note below, unless the form offers an "automatically deleted" option, which then fits | The gateway holds nothing linked to a user: answers caches expire in 10 min (60 min for reverse lookups, not used by the app) and rate-limit counters hold a salted hash of the IP for 1 min or 1 h (`Cache.kt`, `Providers.kt`, `Guidance.kt`, `Limits.kt`). There is nothing to look up and delete for a person. On-device data is deleted by clearing storage or uninstalling. The privacy policy (§8) says this. |
+| Do you provide a way for users to request that their data is deleted? | **Yes**: in the app. Settings › Privacy › "Delete trip history" and "Erase all data" (each with a confirmation). Enter the privacy policy URL as the page that describes it (policy §2 and §8). The form also asks for a web link for deletion requests: Kairos has no accounts, so use the same policy page, which says the server holds nothing linked to a person | In-app erasure is built (FEAT-LOCAL-ERASURE; `LocalErasure`, EVD-094, KC-263): it removes trips, stops, notes, checklists and alarms, the trip summary, the device-protected restart record, settings, location consent, the crash report, the saved map tiles and temporary files, confirming each part, resuming after a crash, and refusing while a trip is running (Law 1). The gateway holds nothing linked to a user: answers caches expire in 10 min (60 min for reverse lookups, not used by the app) and rate-limit counters hold a salted hash of the IP for 1 min or 1 h, in memory (`Cache.kt`, `Providers.kt`, `Guidance.kt`, `Limits.kt`); its logs hold no IP address (below). There is nothing to look up and delete for a person. |
 
-Note for the owner: if Play's reviewers treat "No" as a gap, the honest alternative is "Yes"
-with the contact e-mail as the request channel, answering that the server holds no data linked
-to the requester. Do not answer "Yes" pointing at an in-app deletion feature: local erasure
-(FEAT-LOCAL-ERASURE) is not built.
+Note for the owner: Play's deletion questions are written for apps with accounts. Kairos has
+none, so the in-app erasure is the honest "Yes". If the console insists on an account-deletion
+web URL, say that the app has no accounts and point at the policy page.
 
 ## Section 2: Data types
 
@@ -80,6 +81,11 @@ in which case what is sent is approximate. Declaring both is the conservative re
   Tiles); no telemetry in MapLibre. Tile requests reveal the viewed area to OpenFreeMap and AWS.
   That is not the user's location as such, and is covered in any case by the location
   declarations above and named in the privacy policy (§4.3).
+- **Server logs (owner decision 2026-12-15; KC-262):** the nginx site keeps no access log and no
+  error log, and the gateway container's log is capped at 3 files of 10 MB (about 30 MB at most,
+  no IP address, no positions, no search text). Nothing in a log is user data, so no log needs a
+  retention answer beyond the cap, and the IP is still used only as a salted in-memory hash for
+  rate limits.
 - **Google Play services location 21.3.0**: delivers fixes from the system's fused provider. No
   Play disclosure page for this library was found on 2026-12-15 (Google's page covers only the
   base, basement, oss-licenses and tasks SDKs, which "don't collect any end-user data"). Owner
@@ -93,7 +99,7 @@ in which case what is sent is approximate. Declaring both is the conservative re
 | Item | Answer |
 | --- | --- |
 | Data is encrypted in transit | Yes |
-| You can request that data be deleted | See Section 1 (No, or the automatic-deletion option) |
+| You can request that data be deleted | Yes (Section 1: in-app erasure) |
 | Committed to follow the Play Families Policy | No (not a children's app; target audience 18+, R23) |
 | Independently validated against a global security standard | No |
 

@@ -16,6 +16,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.vedantjoshi23.kairos.feature.location.api.ConsentApi
 import io.github.vedantjoshi23.kairos.feature.location.api.ConsentKind
 import io.github.vedantjoshi23.kairos.feature.location.api.DisclosureVersion
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -44,6 +46,12 @@ interface ConsentDao {
 
     @Query("UPDATE consent_record SET withdrawnAtMs = :at WHERE kind = :kind AND withdrawnAtMs IS NULL")
     suspend fun withdraw(kind: String, at: Long)
+
+    @Query("DELETE FROM consent_record")
+    suspend fun deleteAll()
+
+    @Query("SELECT COUNT(*) FROM consent_record")
+    suspend fun count(): Int
 }
 
 @Database(entities = [ConsentRecordEntity::class], version = 2, exportSchema = false)
@@ -77,6 +85,19 @@ class ConsentStore @Inject constructor(@ApplicationContext context: Context) : C
 
     override suspend fun withdraw(kind: ConsentKind) {
         db.consent().withdraw(kind.name, System.currentTimeMillis())
+    }
+
+    override suspend fun eraseAll(): Boolean {
+        db.consent().deleteAll()
+        // Folds the log into the file and rewrites it so deleted rows do not linger; best effort.
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val sqlite = db.openHelper.writableDatabase
+                sqlite.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+                sqlite.execSQL("VACUUM")
+            }
+        }
+        return db.consent().count() == 0
     }
 
     override suspend fun isInForce(kind: ConsentKind): Boolean =

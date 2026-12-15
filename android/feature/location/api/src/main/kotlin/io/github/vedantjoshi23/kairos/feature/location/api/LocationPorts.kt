@@ -42,6 +42,13 @@ interface ConsentApi {
      * is in force (FEAT-LOCATION-CONSENT v1.1.0 §3). [record] always stores the current wording.
      */
     suspend fun inForceVersion(kind: ConsentKind): Int? = null
+
+    /**
+     * Local erasure (Law 6): deletes every consent record of every kind from the device, so the
+     * disclosure is shown again. True only when the store is confirmed empty. Not a withdrawal:
+     * withdrawal keeps the record (Law 12); this is the user erasing their own data.
+     */
+    suspend fun eraseAll(): Boolean
 }
 
 /**

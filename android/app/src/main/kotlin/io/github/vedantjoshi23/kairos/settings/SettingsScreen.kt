@@ -197,6 +197,8 @@ internal fun SettingsScreen(deps: SettingsDeps, onBack: () -> Unit, onNavigate: 
                 if (!openUrl(context, Links.PRIVACY_POLICY)) scope.launch { snackbar.showSnackbar("No app can open this link") }
             },
         )
+        // Law 6: delete trip history, or erase everything Kairos keeps on this phone (FEAT-LOCAL-ERASURE).
+        ErasureSettings(deps.consent, tripActive)
 
         // 5. About
         SectionHeader("About")

@@ -83,6 +83,8 @@ rule 1).
 | DIV-018 | `FEAT-ERRAND-TRIP` §3 "Adding stops" (a place card or Codex entry offers 'Add as stop'), §2 "via app/"; `FEAT-PLACE-SEARCH` §3 (the place card offers 'Wake me', 'Mark as…' and 'Route') | A Codex entry offers 'Add as stop'; the place card offers 'Route' | S1: the place card offers 'Add as stop' while planning and during a trip (the 'Wake me' handoff adds a stop when a trip exists, §2). Not built: 'Add as stop' from a Codex entry, because the Codex (FEAT-CODEX-PARKING) does not exist (DIV-011). During a trip the place card offers 'Add as stop N' and Close, with no 'Route': the single-leg preview is drawn only with no trip running, and once added the stop joins the trip's own line. Resolved by owner-proxy ruling 2026-12-15: FEAT-PLACE-SEARCH v1.2.2 §3 drops 'Route' from the mid-trip card; the Codex half moved to DIV-011 (KC-254). See Notes | `m8/slice-1` (S1) | spec-updated | 2027-03-31 | 2026-12-15 |
 | DIV-019 | `ADR-0013` point 4 and Options; `FEAT-TURN-BY-TURN` §2, §3, §4, §7 (v0.2.0); `DOM-ROUTING` §2, §4 (v1.2.0) | Guidance wraps MapLibre `navigation-core` 5.x (its route progress, off-route, leg arrival, dead reckoning) behind `RoutingApi.startGuidance` and friends | N2: an in-house engine in `feature/routing/domain` behind a sibling `GuidanceApi` (navigation-core 5.0.1 needs Kotlin 2.4, KC-252); the banner sits in the map's top column with "Next stop"; banner, follow and TTS wiring in `app/`. Resolved by owner-proxy ruling 2026-12-15: ADR-0013 v0.2.0, FEAT-TURN-BY-TURN v0.3.0 and DOM-ROUTING v1.3.0 ratify the engine; the fix-source part (item 3) is not ratified and moves to DIV-020 (KC-253). See Notes | `m8/slice-1` (N2) | spec-updated | 2027-01-31 | 2026-12-15 |
 | DIV-020 | `FEAT-TURN-BY-TURN` v0.3.0 §2, §3 (Starting and stopping; Map), §9; `DOM-LOCATION` v1.1.0 §4 (GUIDANCE hint); `ADR-0013` point 8 | Guidance consumes trip-scope fixes with the GUIDANCE cadence hint for the trip's lifetime; stopping it restores adaptive sampling (test); BC1 gets a superset of NORMAL fixes (test); voice takes transient ducking audio focus | Was: N2 handed guidance only the in-use fixes collected in `MainActivity`'s composition (5 s), so with the screen off or the app in the background guidance got no fixes and went silent; the GUIDANCE hint was not built; the voice set navigation-guidance audio attributes but requested no audio focus; the banner had no Compose semantics test. Now (run 49482379577, EVD-092): items 1 to 4 are built and green in CI; the device check is pending, so the row stays open. See Notes | `m8/slice-1` (N2) | open | 2027-01-31 |  |
+| DIV-021 | `FEAT-LOCATION-CONSENT` v1.1.0 §3 (acceptance criterion: the disclosure "names alarms, locate-me, parking and the exploration map") | The prominent disclosure names parking and the exploration map | The disclosure names alarms, locate-me and road routes and guidance only. Parking (FEAT-CODEX-PARKING) and the exploration map (FEAT-EXPLORE-REVEAL) are not built, and a disclosure that names a collection the app does not make is inaccurate (EVD-093, KC-259 item 3). `DisclosureVersion.CURRENT` stays 2: the change narrows the wording and adds no purpose, so no one is re-asked. Proposed patch (owner proxy to ratify): FEAT-LOCATION-CONSENT v1.1.1 says the disclosure names the features that are built, and a feature that collects location for a new purpose adds its line with a new `DisclosureVersion` before its first use. See Notes | `m8/slice-1` (release prep part C) | open | 2027-01-31 |  |
+| DIV-022 | `FEAT-LOCAL-ERASURE` v1.0.1 §2, §3, §6, §7 (command persisted in `exploration.db`; owned by DOM-EXPLORATION; calls `LocationApi.eraseFixes()` and `TripApi.clearSafetyLog()`; publishes ExplorationCleared; silent on a running trip); `STD-DATABASE` rule 7 | EraseLocalHistory is a persisted, idempotent command in `exploration.db`, retried on start; "complete" only after every part confirms | Exploration, the LocationFix log and the safety debug log are not built, so there is no `exploration.db`. Built for what exists (Law 6, before the first release): the request is a small file in no-backup storage (the scope name only), the orchestrator `LocalErasure` lives in `app/` and reaches BC1, BC2 and BC3 through their platform APIs (no new module edge), and the parts are trip history (trip.db), the trip summary, the device-protected TripBootRecord, DataStores, ConsentRecord, the crash report and caches. Two actions in Settings › Privacy (Delete trip history, Erase all data); both are refused while a trip is running or armed (spec silent; Law 1). Persist-first, per-part confirmation, resume on start, no-op re-run and "complete only when confirmed" are as specified. See Notes | `m8/slice-1` (release prep part C) | open | 2027-01-31 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -558,3 +560,51 @@ Finding: at 200% font the first version of the width check (`didOverflowWidth`) 
 emulator although the text sat whole on one line, so it asserts the distance is displayed, on
 one line and not clipped vertically, instead of that flag.
 
+#### DIV-021
+
+Found by the owner-proxy compliance review (EVD-093, KC-259 item 3) and fixed in release
+preparation part C (2026-12-15). `DisclosureScreen` no longer shows the "Parking" and
+"Exploration map" lines. Consent versioning follows FEAT-LOCATION-CONSENT v1.1.0 §3: a version
+is bumped when the disclosure gains a purpose that needs a fresh agreement; removing two lines
+for features that do not exist narrows the text and collects nothing new, so `CURRENT` stays 2
+and no recorded consent is invalidated. When FEAT-CODEX-PARKING or FEAT-EXPLORE-REVEAL is built
+its line returns with `DisclosureVersion` 3 and is shown before the first parking or reveal use.
+Request to the owner proxy: ratify the patch (FEAT-LOCATION-CONSENT v1.1.1: the disclosure names
+the built features; the acceptance criterion is reworded), then close this row as `spec-updated`.
+
+#### DIV-022
+
+Built in release preparation part C (2026-12-15), at the owner's instruction that Law 6 local
+erasure ships before release. Mapping from the spec to what exists:
+
+1. **The persisted command.** Spec: a row in `exploration.db`. Built: `erasure_pending` in
+   `noBackupFilesDir`, written whole (temp file, rename) before any deletion and removed after the
+   last confirmation; it holds `TRIP_HISTORY` or `ALL_DATA` and no user data. No erasure part
+   deletes it, so it survives a crash. A larger pending request is not shrunk by a smaller one.
+2. **Retry on start.** `KairosApplication` calls `AppErasure.resumeWhenUnlocked`: at once when the
+   user is unlocked, otherwise on `ACTION_USER_UNLOCKED` (credential-encrypted storage is
+   unreadable before). It finishes a pending request; a re-run is a no-op.
+3. **Parts and confirmations** (each true only when the part is confirmed empty): ended trips with
+   their stops, notes, checklists and alarms in `trip.db` (rows deleted in one transaction naming
+   the armed trip's rows to keep, then a WAL checkpoint and VACUUM, best effort), the trip summary
+   store, the device-protected `trip_boot.pb` (cleared only if not armed), the DataStores
+   (`settings`, `alarm_defaults`, `trip_settings`), every ConsentRecord (`ConsentApi.eraseAll`),
+   `last_crash.txt`, MapLibre's ambient tile cache, and the app and bootstrap caches. The raw
+   location log, the journal, explored cells and the safety debug log do not exist yet, so those
+   parts are absent; slice 2 and slice 4 add them to `ErasurePart`.
+4. **A running trip.** The spec is silent. Both actions are refused while `TripService.active`, an
+   active trip row or an armed boot record exists (an interrupted trip waiting to resume counts):
+   the rows are disabled with "End your trip first", and `LocalErasure` returns `Blocked` before it
+   writes a request or deletes anything, so an armed trip is never half-deleted (Law 1). This is
+   the same rule as consent withdrawal (DIV-005). A pending request waits at start while a trip is
+   armed.
+5. **No ExplorationCleared event** (nothing consumes it yet).
+
+Proposed spec patch for the owner proxy (FEAT-LOCAL-ERASURE v1.1.0): add the running-trip rule
+to §7; state that until slices 2 and 4 the orchestrator is in `app/` with the request stored in
+no-backup storage, and that it moves into DOM-EXPLORATION's `exploration.db` command when that
+database exists; list the parts above; keep the two Settings actions. Close as `spec-updated` when
+ratified. Tests: `LocalErasureTest` (JVM: persist-first, confirmation, crash-resume, no-op re-run,
+blocked while armed, partial failure), `ErasureSemanticsTest` (Compose: labels, 48 dp, confirm,
+disabled while a trip runs, 200% font), `TripErasureTest` (emulator: an armed trip and its boot
+record survive a history delete).

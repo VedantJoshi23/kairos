@@ -11,7 +11,7 @@ code; claims the code does not meet were left out (see "Not claimed"). Evidence:
 
 | Field | Draft | Limit / note |
 | --- | --- | --- |
-| App name | **Kairos: Arrival Alarm & Maps** (owner alternative: **Kairos**) | ≤ 30 characters; this is 28. Putting "Arrival Alarm" in the name supports the full-screen-intent "alarm core function" claim (PERMISSIONS-DECLARATIONS F2). Owner decides (public identity, ADR-0001 rule 4). |
+| App name | **Kairos: Arrival Alarm & Maps** (**decided by the owner, 2026-12-15**) | ≤ 30 characters; this is 28. Putting "Arrival Alarm" in the name supports the full-screen-intent "alarm core function" claim (PERMISSIONS-DECLARATIONS F2). This is the store listing name only: the launcher label stays "Kairos". |
 | Short description | **Wakes you before your stop. Arrival alarms, errand trips, map styles. No ads.** | ≤ 80 characters; this is 77 |
 | Category | **Maps & Navigation** | Alternative: Travel & Local. Maps & Navigation matches the FGS "Navigation" use case. |
 | Tags | Navigation; Travel; Maps; Commute; Transit (pick up to 5 from Play's list on the day; Play's tag list changes) | |
@@ -52,7 +52,7 @@ A MAP THAT LOOKS LIKE A GAME
 PRIVATE BY DESIGN
 • No account, no sign-in.
 • No ads, no analytics, no tracking.
-• Your trips, stops, notes and alarms stay on your phone.
+• Your trips, stops, notes and alarms stay on your phone, and you can delete them in Settings.
 • Location is used only while you use the app or during a trip you start. Kairos never asks for "Allow all the time" location.
 • When you search or ask for a route, the request goes through Kairos's server to an OpenStreetMap service and is not stored with anything that identifies you.
 
@@ -142,7 +142,7 @@ name on a plain background, no map crop with borders.
 
 ## Escalated to the owner
 
-- The app name on the listing ("Kairos: Arrival Alarm & Maps" or "Kairos") and all copy above.
+- All listing copy above. (The app name, "Kairos: Arrival Alarm & Maps", is decided; 2026-12-15.)
 - The developer name, address and contact e-mail shown publicly on the listing (Play shows the
   developer's name and, for some account types, the address).
 - The website URL.

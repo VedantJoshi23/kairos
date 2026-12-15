@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStoreFile
 import io.github.vedantjoshi23.kairos.core.config.BootstrapClient
 import io.github.vedantjoshi23.kairos.core.config.BootstrapConfig
@@ -12,6 +13,7 @@ import io.github.vedantjoshi23.kairos.core.config.ConfigResolver
 import io.github.vedantjoshi23.kairos.core.config.DataStoreLastKnownGood
 import io.github.vedantjoshi23.kairos.core.config.HttpsBootstrapFetcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -59,8 +61,18 @@ object Bootstrap {
         file: String = LAST_KNOWN_GOOD_FILE,
         fetchTimeoutMs: Long = BootstrapClient.FETCH_TIMEOUT_MS,
     ): BootstrapClient {
+        return BootstrapClient(resolver, fetcher, DataStoreLastKnownGood(store(context, file)), Dispatchers.IO, fetchTimeoutMs)
+    }
+
+    private fun store(context: Context, file: String): DataStore<Preferences> {
         val app = context.applicationContext
-        val store = stores.computeIfAbsent(file) { name -> PreferenceDataStoreFactory.create { app.preferencesDataStoreFile(name) } }
-        return BootstrapClient(resolver, fetcher, DataStoreLastKnownGood(store), Dispatchers.IO, fetchTimeoutMs)
+        return stores.computeIfAbsent(file) { name -> PreferenceDataStoreFactory.create { app.preferencesDataStoreFile(name) } }
+    }
+
+    /** Local erasure (Law 6): forgets the last-known-good endpoints; the next start fetches them again. */
+    suspend fun clearCache(context: Context): Boolean {
+        val store = store(context, LAST_KNOWN_GOOD_FILE)
+        store.edit { it.clear() }
+        return store.data.first().asMap().isEmpty()
     }
 }

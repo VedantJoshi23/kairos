@@ -9,6 +9,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.ToneRef
 import io.github.vedantjoshi23.kairos.feature.trip.domain.VibrationPatternId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.alarmDefaults by preferencesDataStore(name = "alarm_defaults")
@@ -32,5 +33,12 @@ object AlarmDefaultsStore {
             if (tone == null) p.remove(toneKey) else p[toneKey] = tone.encoded
             p[vibrationKey] = defaults.vibration.name
         }
+    }
+
+    /** Local erasure (Law 6): back to "no defaults". True when the store is confirmed empty. */
+    suspend fun reset(context: Context): Boolean {
+        val store = context.applicationContext.alarmDefaults
+        store.edit { it.clear() }
+        return store.data.first().asMap().isEmpty()
     }
 }

@@ -162,7 +162,7 @@ jobs:
       - name: Image smoke test
         run: |
           docker build -t kairos-gateway:ci "$RUNNER_TEMP/kairos-gateway"
-          docker run -d --name kairos-gateway --network host kairos-gateway:ci
+          docker run -d --name kairos-gateway --network host --log-opt max-size=10m --log-opt max-file=3 kairos-gateway:ci
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8787/health && break; sleep 1; done
           curl -fsS http://127.0.0.1:8787/health | grep -q '"status":"ok"'
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST 'http://127.0.0.1:8787/v1/search?lat=1' -H 'Content-Type: application/json' -d '{"q":"cafe"}')" = 400

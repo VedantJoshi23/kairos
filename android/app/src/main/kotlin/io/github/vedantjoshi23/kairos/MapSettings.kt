@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.vedantjoshi23.kairos.core.designsystem.ThemeMode
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.settings by preferencesDataStore(name = "settings")
@@ -44,5 +45,11 @@ class MapSettings(private val context: Context) {
     }
     suspend fun setPinHintDone() {
         context.settings.edit { it[pinHintDoneKey] = true }
+    }
+
+    /** Local erasure (Law 6): every setting back to its default. True when the store is confirmed empty. */
+    suspend fun reset(): Boolean {
+        context.settings.edit { it.clear() }
+        return context.settings.data.first().asMap().isEmpty()
     }
 }

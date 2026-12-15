@@ -5378,6 +5378,7 @@ claims:
     confidence: 95
     evidence_ids: [EVD-093]
     investigation: technical-architecture
+    superseded_by: KC-262
     notes: >
       Owner options: keep and disclose (as drafted), or set limit_req_log_level and the
       vhost error_log so rejections are not logged with IPs, and add max-size to the
@@ -5425,6 +5426,85 @@ claims:
     confidence: 100
     evidence_ids: [EVD-093, EVD-089]
     investigation: recommendations
+```
+
+## EVD-094
+
+```yaml
+id: EVD-094
+type: other
+source: >
+  Release preparation part C on m8/slice-1 (PRM-FEATURE), 2026-12-15, at the owner's decisions
+  of the same day (listing name; server logs; local erasure before release; privacy page
+  prepared, not published). Read: the owner's decisions as relayed by the lead, who changed the
+  server (the Kairos nginx site no longer writes an error log; the gateway container runs with
+  `--log-opt max-size=10m --log-opt max-file=3`); FEAT-LOCAL-ERASURE v1.0.1, CONST-CORE Law 6,
+  ADR-0006, STD-DATABASE rule 7, STD-TESTING rule 4; the code of the trip, location, map and app
+  modules named in DIV-021 and DIV-022. The server change itself was not re-read here: it is the
+  lead's statement (the proxy checked the deployment in EVD-093 before the change).
+received: 2026-12-15
+summary: >
+  The four release documents were updated to the owner's decisions, local erasure was built
+  (DIV-022), the disclosure no longer names parking and the exploration map (DIV-021), About
+  credits Photon and FOSSGIS, the in-app privacy link points at the future Pages URL, and the
+  policy page is generated and held back behind a release switch. CI run: RUN_ID_PLACEHOLDER.
+pipeline: vision
+processed: true
+claims:
+  - id: KC-262
+    statement: >
+      Server logging after the owner's change of 2026-12-15: the Kairos nginx site writes no
+      access log and no error log, so no client IP is recorded on rate-limit rejections or TLS
+      errors; the gateway container's json-file log is capped at 3 files of 10 MB (about 30 MB)
+      and holds no IP, position or search text. The privacy policy and the Data safety answers say
+      so, and every documented `docker run` for the gateway carries the two log options (the only
+      one in the repository is the CI image smoke test).
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-094, EVD-093]
+    investigation: technical-architecture
+    notes: >
+      Supersedes KC-258 (which found the error-log IP retention and the unbounded container log).
+      Confidence 90: the change is the lead's statement; the proxy has not re-read the VM. Law 5
+      holds on every log the deployment keeps.
+  - id: KC-263
+    statement: >
+      Local erasure (Law 6; FEAT-LOCAL-ERASURE) is built as DIV-022 records: Settings › Privacy has
+      "Delete trip history" and "Erase all data", each behind a confirmation, with TalkBack
+      labels, 48 dp targets and a scrollable dialog for 200% font. The request is persisted
+      before any deletion, each part (trip.db history, trip summary, device-protected
+      TripBootRecord, the DataStores, ConsentRecord, the crash report, the map tile cache, app
+      caches) confirms itself, a crash resumes on the next start after unlock, a re-run is a
+      no-op, and "complete" is shown only when every part confirmed. Both actions are refused
+      while a trip is running, armed, or waiting to resume, before anything is written (Law 1).
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-094]
+    investigation: technical-debt
+    notes: >
+      Tested by LocalErasureTest (JVM), ErasureSemanticsTest (Compose) and TripErasureTest
+      (emulator); the CI run is in the summary. Not yet run on a real device. Free pages of
+      trip.db are compacted best effort (WAL checkpoint, VACUUM). MapLibre's cache clearing is
+      asynchronous and a map open at the time can refill it. Android's location permission is not
+      revoked (the app cannot), and the policy says so.
+  - id: KC-264
+    statement: >
+      F3, F4 and KC-259 items 1, 3 and 5 are closed in code: the disclosure no longer names
+      parking or the exploration map (DIV-021, DisclosureVersion stays 2); Links.PRIVACY_POLICY is
+      https://vedantjoshi23.github.io/kairos/privacy/, a 404 until the page is published at
+      release; Settings › About credits Photon (komoot) and the FOSSGIS OSRM and Valhalla
+      servers. The policy page docs/pages/privacy/index.html is generated from the policy and
+      checked for drift in CI, and is not published: the Pages workflow stages only bootstrap.json
+      unless the release switch (PUBLISH_PRIVACY_PAGE or the manual input) is on, in which case
+      the placeholders come from Actions variables and the job fails if any {{...}} is left.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-094, EVD-093]
+    investigation: technical-debt
+    notes: >
+      The store name "Kairos: Arrival Alarm & Maps" is decided (listing only; the launcher label
+      stays Kairos). The owner still has to set the three KAIROS_* variables and the switch at
+      release, choose the URL's final home if it moves, and enter the policy URL in Play Console.
 ```
 
 ---

@@ -86,8 +86,12 @@ object SettingsRoutes {
 }
 
 internal object Links {
-    /** No GitHub Pages privacy policy exists in the repo yet; the public repo stands in until it does. */
-    const val PRIVACY_POLICY = "https://github.com/VedantJoshi23/kairos"
+    /**
+     * The policy page on the project's GitHub Pages site (docs/pages/privacy). It is published at
+     * release (docs/release/RELEASE-CHECKLIST.md, "Part C"); until then this link is a 404, which
+     * is acceptable for test builds only.
+     */
+    const val PRIVACY_POLICY = "https://vedantjoshi23.github.io/kairos/privacy/"
     const val SOURCE = "https://github.com/VedantJoshi23/kairos"
 }
 

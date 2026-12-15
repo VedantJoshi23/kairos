@@ -75,3 +75,21 @@ CI proves the structure (semantics, 48 dp targets, 200% font scale and reduced m
 ## 5. Upkeep (TD14)
 
 Play raises the target API every year (the next deadline is expected around 2027-08-31 for API 37). TD14 repaid for the 2026 cycle (EVD-093); re-run the target-SDK review on each deadline: bump compileSdk and targetSdk, read the new behaviour changes against the foreground service, full-screen intent, alarm, edge-to-edge and back handling, and run the emulator matrix on the new API.
+
+## 6. Part C: privacy page, in-app erasure and the compliance fixes (EVD-094)
+
+State: the policy page is prepared and **not published**; in-app local erasure is built; the
+store name is decided ("Kairos: Arrival Alarm & Maps", listing only; the launcher label stays
+"Kairos").
+
+Only the owner can do, at release:
+- [ ] Set the GitHub Actions **variables** (Settings > Secrets and variables > Actions > Variables) `KAIROS_DEVELOPER_NAME`, `KAIROS_OPERATOR_EMAIL` and `KAIROS_EFFECTIVE_DATE`. They fill the `{{...}}` placeholders at publish time; nothing personal is committed.
+- [ ] Publish the page: set the variable `PUBLISH_PRIVACY_PAGE` to `true` and push to `main`, or run the **pages** workflow by hand with "publish_privacy" ticked. The job runs `tools/build_privacy_page.py --release` and **fails** if any `{{...}}` remains, so an incomplete page cannot go live. Then open `https://vedantjoshi23.github.io/kairos/privacy/` and check it.
+- [ ] Put that URL in Play Console (privacy policy and, if asked, the data-deletion web link; Kairos has no accounts, the policy page explains the in-app deletion).
+- [ ] The in-app "Privacy policy" link (`Links.PRIVACY_POLICY` in `settings/SettingsGraph.kt`) already points at that URL. It is a **404 until the page is published**, which is acceptable for test builds only: do not ship a release build before the page is live.
+- [ ] Ratify DIV-021 (disclosure wording) and DIV-022 (local erasure as built) through the owner proxy (ADR-0001).
+- [ ] Gateway: confirm the lead's server change is live (the nginx site has no error log; the container runs with `--log-opt max-size=10m --log-opt max-file=3`), since the policy now states it.
+
+The lead does:
+- [ ] Walk QA-PLAN on a real device for erasure: (1) with an ended trip saved, Settings › Privacy › Delete trip history, confirm, check it is gone; (2) start a trip, check both rows are disabled with "End your trip first"; (3) end the trip, Erase all data, confirm, check the app starts fresh and shows the location notice; (4) TalkBack reads both rows and the dialogs; (5) at 200% font both dialogs keep their buttons.
+- [ ] Before the policy changes again, regenerate the page: `python3 tools/build_privacy_page.py` (CI fails on drift).

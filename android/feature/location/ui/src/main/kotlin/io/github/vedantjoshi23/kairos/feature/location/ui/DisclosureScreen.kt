@@ -43,7 +43,9 @@ import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
  * proxy. The v1.1.0 wording (DisclosureVersion.ROUTES; slice R1) adds errand routes and
  * order and turn-by-turn guidance, which send positions through Kairos's server to the routing
  * provider transiently, as FEAT-LOCATION-CONSENT v1.1.0 §3 requires; the owner proxy approved it
- * with wording edits (KC-242).
+ * with wording edits (KC-242). The Parking and Exploration map lines are not shown: neither feature
+ * is built, and a disclosure must not name a collection the app does not make (DIV-021). Whichever
+ * of them is built later gets its line back with a new [DisclosureVersion] before its first use.
  */
 @Composable
 fun DisclosureScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
@@ -69,8 +71,6 @@ fun DisclosureScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     FeatureRow(KairosIcons.Alarm, "Arrival alarms", ", to wake you when you're near your destination.")
                     FeatureRow(KairosIcons.MyLocation, "Locate me", ", to show where you are on the map.")
-                    FeatureRow(KairosIcons.LocalParking, "Parking", ", to remember where you parked, when you use it.")
-                    FeatureRow(KairosIcons.Explore, "Exploration map", ", to reveal places you visit, if you turn it on.")
                     FeatureRow(
                         KairosIcons.Navigation,
                         "Road routes and turn-by-turn guidance",

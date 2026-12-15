@@ -1,10 +1,13 @@
 <!--
 DRAFT for the first Play release. Not published. Prepared by the owner proxy (ADR-0001) on
-2026-12-15 against m8/slice-1 (gateway 0.4.0 as deployed). Every statement below was checked
-against the code; the code references and open findings are in the "Notes for the owner"
-section at the end, which is removed before publishing. Placeholders:
-{{OPERATOR_EMAIL}} (added at release time, owner decision), {{DEVELOPER_NAME}} and
-{{EFFECTIVE_DATE}} (owner to fill: public identity, ADR-0001 rule 4).
+2026-12-15 against m8/slice-1 (gateway 0.4.0 as deployed); updated the same day for the owner's
+decisions (no server error log, capped gateway log, in-app erasure). Every statement below was
+checked against the code; the code references and open findings are in the "Notes for the
+owner" section at the end, which is removed before publishing (the page generator drops it).
+Placeholders: {{OPERATOR_EMAIL}} (added at release time, owner decision), {{DEVELOPER_NAME}}
+and {{EFFECTIVE_DATE}} (owner to fill: public identity, ADR-0001 rule 4). The HTML page is
+generated from this file (tools/build_privacy_page.py) into docs/pages/privacy/index.html and is
+not published until the release switch in .github/workflows/pages.yml is turned on.
 Per STD-COMPLIANCE rule 4 this policy states facts only and makes no claim of legal compliance.
 -->
 
@@ -55,9 +58,23 @@ Kairos turns off Android's cloud backup for its data, so this data is not copied
 Google account backup.
 
 **How long it is kept:** until you delete it or remove the app. A finished trip's stops and
-alarms stay in the app's storage. You can remove everything at any time by clearing the app's
-storage (Android Settings › Apps › Kairos › Storage › Clear storage) or by uninstalling Kairos.
-A crash report can be deleted in Settings › Diagnostics › Crash reports.
+alarms stay on your phone until you delete them. You can delete them yourself, inside Kairos,
+at any time (Settings › Privacy):
+
+- **Delete trip history** removes your past trips, with their stops, notes, checklists and
+  alarms, and the last trip summary.
+- **Erase all data** removes everything in the table above: your trips and their history, the
+  small trip record used to resume after a restart, your settings, your location consent (the
+  location notice is shown again), the crash report, the map tiles the app saved and its
+  temporary files.
+
+Both ask you to confirm first. Neither is available while a trip is running or waiting to resume
+after a restart: end the trip first, so that an alarm you set is never lost. If something cannot
+be removed at once, Kairos says so and tries again the next time it starts. Erasing does not
+change Android's own location permission; you can turn that off in your phone's settings. You can
+also clear the app's storage (Android Settings › Apps › Kairos › Storage › Clear storage) or
+uninstall Kairos. A crash report can also be deleted alone in Settings › Diagnostics › Crash
+reports.
 
 A crash report leaves your phone only if you choose to share it yourself, through Android's
 share menu, with an app and a recipient you pick.
@@ -119,10 +136,11 @@ search and routing services do not see your IP address. They receive only the re
   one minute (and one hour for guidance). It keeps only a scrambled one-way hash of the sender's
   IP address, in memory, with a random key that changes whenever the server restarts.
 - *Server logs:* the gateway's log lines record the request type, the result code and how long
-  it took. They contain no positions, no search text and no IP address. The web server in front
-  of the gateway keeps no access log. If a sender is sending too many requests and is refused,
-  the web server's error log records that sender's IP address, the time and the request type
-  (no positions or search text); that log is deleted after about 15 days.
+  it took. They contain no positions, no search text and no IP address. The log is capped at
+  three files of 10 MB each (about 30 MB at most), and the oldest lines are overwritten. The web
+  server in front of the gateway keeps no access log and no error log, so a sender who is refused
+  for sending too many requests, or whose connection fails, is not recorded. No IP address is
+  written to any log.
 
 ### 4.2 The search and routing services
 
@@ -168,14 +186,16 @@ not knowingly collect data from children.
 
 Data stored by Kairos stays in the app's private storage, which other apps cannot read, and is
 excluded from cloud backup. Every network connection the app makes uses HTTPS; the app refuses
-plain HTTP. Kairos's server keeps no positions in its logs and no user-linked records.
+plain HTTP. Kairos's server keeps no positions and no IP addresses in its logs, and no
+user-linked records.
 
 ## 8. Your choices and rights
 
 - **Location:** decline, deny the permission, or withdraw consent in Settings › Privacy.
-- **Delete your data:** clear the app's storage or uninstall the app. Kairos's server holds no
-  data linked to you; its short-lived caches and rate-limit counters expire by themselves within
-  the times given above.
+- **Delete your data:** in Kairos, Settings › Privacy › Delete trip history or Erase all data
+  (section 2), or clear the app's storage, or uninstall the app. Kairos's server holds no data
+  linked to you; its short-lived caches and rate-limit counters expire by themselves within the
+  times given above, and its logs hold no IP address.
 - **Questions or requests:** e-mail {{OPERATOR_EMAIL}}.
 
 ## 9. Changes to this policy
@@ -194,6 +214,10 @@ Code references for each claim (m8/slice-1, 2026-12-15):
   ended trips are deactivated, never deleted), `bootrecord/BootRecordStore.kt` (labels only, no
   coordinates), DataStores in `MapSettings.kt`, `AlarmDefaultsStore.kt`, `CommuteModeStore.kt`,
   `ConsentStore.kt`, `CrashGuard.kt` (`last_crash.txt`, shared only via the share sheet).
+  In-app deletion (FEAT-LOCAL-ERASURE): `app/.../erasure/LocalErasure.kt` (persisted request,
+  per-part confirmation, resume on start, refused while a trip is armed), the parts in
+  `AndroidErasure.kt`, `feature/trip/data/TripErasure.kt`, `ConsentStore.eraseAll`,
+  `feature/map/platform/MapCaches.kt`, and the rows in `settings/ErasureSettings.kt`.
   `android:allowBackup="false"` in `app/src/main/AndroidManifest.xml`. No LocationFix log exists.
 - Location: manifest removes `ACCESS_BACKGROUND_LOCATION`; `TripService` is
   `foregroundServiceType="location"`, started from the user's Start action;
@@ -206,12 +230,13 @@ Code references for each claim (m8/slice-1, 2026-12-15):
   caches 10 min; reverse 60 min), `Guidance.kt` (10 min), `Limits.kt` (`ClientKeys`: salted
   SHA-256, per-process salt), `Server.kt` (`AccessLog`: method, known path, status, duration),
   `logback.xml`, `Config.kt` (providers, User-Agent). Deployment checked on the VM: nginx vhost
-  `access_log off`; `limit_req` rejections are logged to `/var/log/nginx/error.log` with the
-  client IP (logrotate daily, 14 rotations); the container's json-file log has no size limit
-  but holds no IP or coordinates; host is OCI `ap-mumbai-1`.
+  `access_log off`; since the owner's decision of 2026-12-15 the Kairos nginx site writes no
+  error log either (KC-262, superseding KC-258's finding), and the gateway container runs with
+  `--log-opt max-size=10m --log-opt max-file=3` (json-file, 30 MB at most, no IP or
+  coordinates); host is OCI `ap-mumbai-1`.
 - Third parties: `docs/pages/bootstrap.json`, `Bootstrap.kt` (bootstrap URL).
 
-Open findings that block publishing this text as-is are listed in EVD-093 (KC-256 to KC-261)
-and in the proxy's report: the in-app "Privacy policy" link points to the repository, not to
-this policy; the policy must be hosted at a public URL and that URL put in Play Console and in
-`settings/SettingsGraph.kt` `Links.PRIVACY_POLICY`.
+Open findings are listed in EVD-093 (KC-256 to KC-261) and EVD-094. The in-app "Privacy policy"
+link now points to `https://vedantjoshi23.github.io/kairos/privacy/` (`Links.PRIVACY_POLICY`;
+it is a 404 until the page is published at release: docs/release/RELEASE-CHECKLIST.md, Part C);
+that URL goes into Play Console too.

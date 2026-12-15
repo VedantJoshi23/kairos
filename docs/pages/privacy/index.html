@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kairos privacy policy</title>
+<style>
+:root{color-scheme:light dark}
+body{font:1rem/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:46rem;margin:0 auto;padding:1.5rem 1rem 4rem}
+h1{font-size:1.9rem;line-height:1.25}h2{font-size:1.35rem;margin-top:2.2rem}h3{font-size:1.1rem;margin-top:1.6rem}
+a{color:#0b57d0}@media (prefers-color-scheme:dark){a{color:#a8c7fa}}
+table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.95rem}
+th,td{border:1px solid #8884;padding:.5rem .6rem;text-align:left;vertical-align:top}
+th{background:#8882}code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;overflow-wrap:anywhere}
+td{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>Kairos privacy policy</h1>
+<p><strong>App:</strong> Kairos (Android), package <code>io.github.vedantjoshi23.kairos</code><br>
+<strong>Developer:</strong> {{DEVELOPER_NAME}}<br>
+<strong>Contact:</strong> {{OPERATOR_EMAIL}}<br>
+<strong>Effective date:</strong> {{EFFECTIVE_DATE}}</p>
+<p>Kairos is a free map app with arrival alarms: you pick a destination (or several errand stops), start a trip, and Kairos wakes you when you get close. It has no accounts, no ads, no analytics and no tracking. This policy explains what data the app uses, where it goes, and for how long it is kept.</p>
+<h2>1. The short version</h2>
+<ul><li>Your trips, stops, notes, checklists and alarms are stored <strong>only on your phone</strong>.</li><li>Kairos uses your location <strong>only while you are using the app, or while a trip you started is running</strong>. It never asks for "background location" (the "Allow all the time" permission).</li><li>When you <strong>search for a place</strong>, or ask for a <strong>road route, an errand order or turn-by-turn guidance</strong>, your search text and the positions needed for that request are sent through Kairos's server to an OpenStreetMap search or routing service, only to answer that request. Kairos's server does not store them with anything that identifies you.</li><li>The <strong>map itself</strong> is downloaded from OpenFreeMap, and the terrain shading from a public elevation-tile service. Your phone contacts those services directly.</li><li>There is <strong>no account, no advertising, no analytics SDK, and no sale of data</strong>.</li></ul>
+<h2>2. Data that stays on your phone</h2>
+<p>Kairos keeps the following in the app's private storage on your device. It is never sent to Kairos's server or anyone else:</p>
+<table><thead><tr><th>Data</th><th>Why</th></tr></thead><tbody><tr><td>Your trips: destination or stops (name and position), stop notes and checklist items, the order of stops, and each stop's state</td><td>To run the trip and its alarms</td></tr><tr><td>Your alarms: distance, name, description, tone and vibration</td><td>To ring the alarm you set</td></tr><tr><td>A small trip record that lets an armed trip resume after a restart (stop names and alarm states, no positions)</td><td>So an alarm is not lost if your phone restarts</td></tr><tr><td>Your settings (map style, travel mode, alarm defaults, lock-screen privacy)</td><td>To remember your choices</td></tr><tr><td>Your location consent: whether you agreed to the location notice, when, and whether you withdrew it</td><td>To respect your choice</td></tr><tr><td>The last crash report, if the app crashed (a technical stack trace and the app version, no location)</td><td>So you can see it, and share it if you choose</td></tr><tr><td>Map tiles the map has already shown (a cache kept by the map library)</td><td>So the map loads faster</td></tr></tbody></table>
+<p>Your current location is used in memory while the app or a trip needs it. Kairos does not keep a log of where you have been.</p>
+<p>Kairos turns off Android's cloud backup for its data, so this data is not copied to your Google account backup.</p>
+<p><strong>How long it is kept:</strong> until you delete it or remove the app. A finished trip's stops and alarms stay on your phone until you delete them. You can delete them yourself, inside Kairos, at any time (Settings › Privacy):</p>
+<ul><li><strong>Delete trip history</strong> removes your past trips, with their stops, notes, checklists and alarms, and the last trip summary.</li><li><strong>Erase all data</strong> removes everything in the table above: your trips and their history, the small trip record used to resume after a restart, your settings, your location consent (the location notice is shown again), the crash report, the map tiles the app saved and its temporary files.</li></ul>
+<p>Both ask you to confirm first. Neither is available while a trip is running or waiting to resume after a restart: end the trip first, so that an alarm you set is never lost. If something cannot be removed at once, Kairos says so and tries again the next time it starts. Erasing does not change Android's own location permission; you can turn that off in your phone's settings. You can also clear the app's storage (Android Settings › Apps › Kairos › Storage › Clear storage) or uninstall Kairos. A crash report can also be deleted alone in Settings › Diagnostics › Crash reports.</p>
+<p>A crash report leaves your phone only if you choose to share it yourself, through Android's share menu, with an app and a recipient you pick.</p>
+<h2>3. Location</h2>
+<p><strong>What and when.</strong> Kairos asks for location permission (precise, or approximate if you prefer) only after showing a notice that explains which features use location. It uses your location:</p>
+<ul><li>while the app is open on screen, to show where you are, and to bias place search to your area;</li><li>during a trip you start, to measure the straight-line distance to your stops and wake you when you are near. During a trip Kairos keeps working when the screen is off or you switch apps, shown by an ongoing "trip" notification. Location use stops when the trip ends;</li><li>during a trip with turn-by-turn guidance on, to follow your progress along the route.</li></ul>
+<p>Kairos never requests background location ("Allow all the time"), and never collects location when no trip is running and the app is not in use.</p>
+<p><strong>Your choice.</strong> You can say "Not now" to the notice, deny the permission, or withdraw your consent later in Settings › Privacy › Location consent (after ending any running trip). Without location you can still browse the map, change map styles and search for places.</p>
+<p>The arrival alarm itself is worked out on your phone. Your position during a trip is not sent anywhere for the alarm to work.</p>
+<h2>4. Data that leaves your phone, and who receives it</h2>
+<p>All of these connections use encrypted HTTPS.</p>
+<h3>4.1 Kairos's server (the "gateway")</h3>
+<p>Kairos runs one small server, at <code>whisperingorion.duckdns.org</code>, hosted on a rented cloud server (Oracle Cloud Infrastructure, Mumbai region, India). The app sends it requests only when you use these features:</p>
+<table><thead><tr><th>Feature</th><th>What the app sends</th><th>Where the server forwards it</th></tr></thead><tbody><tr><td>Place search</td><td>The text you typed; if your location is known, your area rounded to about 1 km; your language; the travel mode as a category (for example "rail")</td><td>Photon, a search service run by komoot (photon.komoot.io)</td></tr><tr><td>Road route preview</td><td>The start and end points</td><td>The OpenStreetMap routing service run by FOSSGIS e.V. (OSRM, routing.openstreetmap.de)</td></tr><tr><td>Errand order and road line</td><td>Your current position (if known) and your stops' positions, and the travel mode</td><td>FOSSGIS's OSRM routing service</td></tr><tr><td>Turn-by-turn guidance (walking, cycling or driving)</td><td>Your current position, your remaining stops' positions, and the travel mode</td><td>FOSSGIS's Valhalla routing service (valhalla1.openstreetmap.de), or its OSRM service as a fallback</td></tr></tbody></table>
+<p>The app never sends stop names, notes, checklists, alarm details, a trip ID, an account or a device identifier. Requests carry positions in the request body, never in the web address.</p>
+<p><strong>What the server does with them.</strong> Before anything is cached or forwarded, the server rounds positions: route and guidance points to 4 decimal places (about 11 m), the search area to 2 decimal places (about 1 km). It forwards the rounded request from its own address, so the search and routing services do not see your IP address. They receive only the request itself.</p>
+<p><strong>What the server keeps.</strong></p>
+<ul><li><em>Answers cache:</em> to avoid repeating identical requests to the free services, the server keeps recent answers in memory, keyed by the rounded positions or the search text, for up to 10 minutes (search, routes, errand orders, guidance) or 60 minutes (looking up an address for a point, a function the current app does not use). The cache is not linked to you or your device and is lost when the server restarts.</li><li><em>Rate limits:</em> to share the free services fairly, the server counts requests per sender for one minute (and one hour for guidance). It keeps only a scrambled one-way hash of the sender's IP address, in memory, with a random key that changes whenever the server restarts.</li><li><em>Server logs:</em> the gateway's log lines record the request type, the result code and how long it took. They contain no positions, no search text and no IP address. The log is capped at three files of 10 MB each (about 30 MB at most), and the oldest lines are overwritten. The web server in front of the gateway keeps no access log and no error log, so a sender who is refused for sending too many requests, or whose connection fails, is not recorded. No IP address is written to any log.</li></ul>
+<h3>4.2 The search and routing services</h3>
+<p>Photon (komoot) and FOSSGIS's routing servers are independent, free OpenStreetMap services, each with its own terms and privacy practices. They receive only the rounded request from Kairos's server, as described above, and may keep it in their own server logs. See <a href="https://www.komoot.com/privacy">komoot's privacy policy</a> and <a href="https://routing.openstreetmap.de/about.html">FOSSGIS's routing server information</a>.</p>
+<h3>4.3 Map, terrain and configuration downloads (direct from your phone)</h3>
+<p>Like any web request, these reveal your IP address and the request to the service you contact:</p>
+<table><thead><tr><th>Service</th><th>What your phone requests</th><th>Notes</th></tr></thead><tbody><tr><td>OpenFreeMap (tiles.openfreemap.org)</td><td>The map tiles for the area shown on screen</td><td>Its <a href="https://openfreemap.org/privacy/">privacy policy</a> says its access logs do not contain IP addresses and are deleted after 7 days</td></tr><tr><td>Terrain Tiles on Amazon Web Services (elevation-tiles-prod.s3.amazonaws.com)</td><td>Elevation tiles for the area shown, for the hillshade in some map styles</td><td>A public open-data bucket (<a href="https://registry.opendata.aws/terrain-tiles/">AWS Open Data</a>)</td></tr><tr><td>GitHub Pages (vedantjoshi23.github.io)</td><td>A small configuration file that tells the app which server and map addresses to use</td><td>No personal data is sent; GitHub sees the request as for any web page</td></tr></tbody></table>
+<p>Because the map shows the area you are looking at, these services can infer which area is on screen from the tiles requested.</p>
+<h3>4.4 Your phone's own services</h3>
+<p>Kairos gets location fixes through Google Play services' location provider on your phone, and speaks guidance with your phone's text-to-speech engine. Those are parts of your phone's system, governed by your phone's settings and Google's terms, not by Kairos.</p>
+<h2>5. What Kairos does not do</h2>
+<ul><li>No accounts or sign-in. There is nothing to register.</li><li>No advertising, no advertising SDKs, no analytics or tracking SDKs, no crash-reporting service.</li><li>No selling, renting or trading of any data.</li><li>No use of your data to build profiles.</li></ul>
+<h2>6. Children</h2>
+<p>Kairos is not directed at children. Its Play target audience is adults (18 and over). It does not knowingly collect data from children.</p>
+<h2>7. Security</h2>
+<p>Data stored by Kairos stays in the app's private storage, which other apps cannot read, and is excluded from cloud backup. Every network connection the app makes uses HTTPS; the app refuses plain HTTP. Kairos's server keeps no positions and no IP addresses in its logs, and no user-linked records.</p>
+<h2>8. Your choices and rights</h2>
+<ul><li><strong>Location:</strong> decline, deny the permission, or withdraw consent in Settings › Privacy.</li><li><strong>Delete your data:</strong> in Kairos, Settings › Privacy › Delete trip history or Erase all data (section 2), or clear the app's storage, or uninstall the app. Kairos's server holds no data linked to you; its short-lived caches and rate-limit counters expire by themselves within the times given above, and its logs hold no IP address.</li><li><strong>Questions or requests:</strong> e-mail {{OPERATOR_EMAIL}}.</li></ul>
+<h2>9. Changes to this policy</h2>
+<p>If what Kairos does with data changes, this page is updated before the app version that makes the change is released, and the effective date above changes. A change that uses location for a new purpose is also shown in the app before it applies.</p>
+</main>
+</body>
+</html>
