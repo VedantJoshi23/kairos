@@ -148,3 +148,7 @@ private const val SHEET_TOP_GAP_DP = 24f
 
 /** A picked search result is brought to at least this zoom, once (KC-286). */
 internal const val PICKED_PLACE_ZOOM = 14.0
+
+/** The sheets that hold a form with alarm circles (UX-19); the lists do not. */
+internal fun ErrandSheet.showsCircles(): Boolean =
+    this is ErrandSheet.EditPlanStop || this is ErrandSheet.EditTripStop || this is ErrandSheet.AddTripStop || this is ErrandSheet.EditAlarms

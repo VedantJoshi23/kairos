@@ -272,10 +272,6 @@ fun ErrandSheets(
     }
 }
 
-/** The sheets that hold a form with alarm circles (UX-19); the lists do not. */
-private fun ErrandSheet.showsCircles(): Boolean =
-    this is ErrandSheet.EditPlanStop || this is ErrandSheet.EditTripStop || this is ErrandSheet.AddTripStop || this is ErrandSheet.EditAlarms
-
 /** What the sheets need for "Suggest order" and the path panel. */
 private class PathInput(val routing: RoutingApi, val me: LatLng?, val path: PathView?)
 

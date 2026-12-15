@@ -49,7 +49,8 @@ object AlarmEditRequest {
         val stops = intent.getStringArrayExtra(EXTRA_ALARM_STOPS)
         val ids = intent.getStringArrayExtra(EXTRA_ALARM_IDS)
         val radii = intent.getDoubleArrayExtra(EXTRA_RADII)
-        if (stops == null || ids == null || radii == null || !sameSize(stops.size, ids.size, radii.size)) return null
+        if (stops == null || ids == null || radii == null) return null
+        if (!sameSize(stops.size, ids.size, radii.size)) return null
         val edits = ids.indices.map { i -> stops[i] to AlarmEdit(AlarmId(ids[i]), radii[i], TripService.triggerModeExtra(intent, i)) }
         return edits.groupBy({ it.first }, { it.second }).map { (stop, list) -> StopId(stop) to list }
     }
