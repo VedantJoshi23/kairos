@@ -131,6 +131,34 @@ class LocalErasureTest {
         assertNull(pending.scope)
     }
 
+    @Test fun withNoPendingRequestResumeErasesNothingOnAnyStartOrTripEnd() {
+        // Item 7 (Law 6): resume() is called at every app start and every trip end. With no request pending it
+        // must touch no part, armed or not, however often it is called, and must not create a request.
+        for (armed in listOf(false, true)) {
+            val pending = Memory()
+            val device = Device(armed = armed)
+            val erasure = LocalErasure(device, pending)
+            repeat(3) { assertNull(blocking { erasure.resume() }) }
+            assertTrue(device.erased.isEmpty(), "armed=$armed: nothing may be erased")
+            assertNull(pending.scope)
+        }
+    }
+
+    @Test fun anUnreadableOrAbsentRequestFileNeverCountsAsARequest() {
+        val dir = kotlin.io.path.createTempDirectory("erasure").toFile()
+        try {
+            val file = File(dir, "erasure_pending")
+            val device = Device()
+            val erasure = LocalErasure(device, FilePendingErasure(file))
+            assertNull(blocking { erasure.resume() }) // no file
+            file.writeText("garbage")
+            assertNull(blocking { erasure.resume() }) // unreadable
+            assertTrue(device.erased.isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun aPendingRequestWaitsWhileATripIsArmed() {
         val pending = Memory(ErasureScope.ALL_DATA)
         val device = Device(armed = true)
