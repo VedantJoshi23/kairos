@@ -60,9 +60,8 @@ object Bootstrap {
         fetcher: BootstrapFetcher = HttpsBootstrapFetcher(URL),
         file: String = LAST_KNOWN_GOOD_FILE,
         fetchTimeoutMs: Long = BootstrapClient.FETCH_TIMEOUT_MS,
-    ): BootstrapClient {
-        return BootstrapClient(resolver, fetcher, DataStoreLastKnownGood(store(context, file)), Dispatchers.IO, fetchTimeoutMs)
-    }
+    ): BootstrapClient =
+        BootstrapClient(resolver, fetcher, DataStoreLastKnownGood(store(context, file)), Dispatchers.IO, fetchTimeoutMs)
 
     private fun store(context: Context, file: String): DataStore<Preferences> {
         val app = context.applicationContext
