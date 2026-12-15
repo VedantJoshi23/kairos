@@ -87,6 +87,9 @@ rule 1).
 | DIV-022 | `FEAT-LOCAL-ERASURE` v1.0.1 §2, §3, §6, §7 (command persisted in `exploration.db`; owned by DOM-EXPLORATION; calls `LocationApi.eraseFixes()` and `TripApi.clearSafetyLog()`; publishes ExplorationCleared; silent on a running trip); `STD-DATABASE` rule 7 | EraseLocalHistory is a persisted, idempotent command in `exploration.db`, retried on start; "complete" only after every part confirms | Exploration, the LocationFix log and the safety debug log are not built, so there is no `exploration.db`. Built for what exists (Law 6, before the first release): the request is a small file in no-backup storage (the scope name only), the orchestrator `LocalErasure` lives in `app/` and reaches BC1, BC2 and BC3 through their platform APIs (no new module edge), and the parts are trip history (trip.db), the trip summary, the device-protected TripBootRecord, DataStores, ConsentRecord, the crash report and caches. Two actions in Settings › Privacy (Delete trip history, Erase all data); both are refused while a trip is running or armed (spec silent; Law 1). Persist-first, per-part confirmation, resume on start, no-op re-run and "complete only when confirmed" are as specified. Resolved by owner-proxy ruling 2026-12-15: FEAT-LOCAL-ERASURE v1.1.0 ratifies the build (§10) and the running-trip rule (§7) and adds no-residue, backup and device-transfer rules; the code they need is DIV-024 (KC-269). See Notes | `m8/slice-1` (release prep part C) | spec-updated | 2027-01-31 | 2026-12-15 |
 | DIV-023 | `STD-TESTING` rule 2 (the safety-path instrumented tests run on every supported API); `STD-CICD` rule 2 (merge only when green) | The CI emulator legs for API 35 and API 36 are informational (`continue-on-error`), not gating; API 34 gates | Run 49494829507 and 49493154387 (EVD-095, KC-267): on the API 36 emulator image six `feature/trip/platform` tests failed, on API 35 one; after the scroll fix (run 49497100434) five fail on API 36 only (no-service alert sound and vibration, lock-screen alarm screen). The cause is not yet known to be the image rather than Android 16 behaviour, so the legs report but do not block until it is. Owner-proxy ruling 2026-12-15 (KC-270): the interim is accepted only with investigation slice D1 as the next code slice, before any new feature slice; QA-PLAN 15.2 corrected (it used Force stop); exit rule tightened. Slice D1 (EVD-099, KC-275 to KC-278): the cause is Android 16's forced notification grouping, which silences the second posted notification of an app (leaked stale prompt in the suite; a real hazard), fixed in code (R25 alert and arrival alarm clear the other Kairos notifications first), five tests green on API 36, 35 and 34; the legs gate again. See Notes | `m8/slice-1` | code-fixed | 2027-01-15 | KC-275 |
 | DIV-024 | `FEAT-LOCAL-ERASURE` v1.1.0 §3, §7, §9; `FEAT-LOCATION-CONSENT` v1.2.0 §3; CONST-CORE Laws 5, 6 | Erasable databases delete securely and checkpoint; app data is excluded from cloud backup and device-to-device transfer; an instrumented test covers the device wiring; earlier consents never cover a new purpose | From the DIV-021 and DIV-022 ruling (KC-269): `trip.db` and `location.db` delete without `secure_delete` and compact best effort only; the manifest sets `allowBackup="false"` but no `dataExtractionRules`, so Android 12+ still copies the app's data in a device-to-device transfer; `AppErasure`, `AndroidErasureTargets` and the after-unlock resume have no automated test; a request blocked at start waits for the next cold start; the `DisclosureVersion` KDoc says earlier consents cover parking and reveal. Items 1 to 3 block release. See Notes | owner-proxy review of DIV-021, DIV-022 | code-fixed | 2027-01-15 | 2026-12-15 |
+| DIV-025 | `FEAT-ARRIVAL-ALARM` v1.2.0 §3 (alarms "added, edited and removed ... during the trip"; R4 per alarm); `FEAT-ALARM-CUSTOMISATION` §3 (each alarm's name, description, tone, vibration; validation on arm and edit); UX-BRIEF UX-15 (the §3.5 form in edit mode) | Mid-trip editing covers every alarm field, and a save's outcome reaches the user | UX-15 edits distances only; an added alarm takes the default content; the "Alarms not changed" check lives in the composition (lost on activity recreation or process death), can report a false failure when an alarm rings within 5 s, and judges a multi-stop save that the service applies stop by stop. No path leaves a stop unarmed (KC-281). See Notes | owner-proxy review of UI increment 2 (EVD-101) | open | 2027-03-31 |  |
+| DIV-026 | `FEAT-ARRIVAL-ALARM` v1.2.0 §3 pre-flight ("alarm volume 0: degrade with a warning"); CONST-CORE Law 1 | An alarm the user relies on can be heard | Pre-flight and Settings › Alarm readiness warn only at volume 0, and the ring path never raises the alarm stream: on the owner's phone 1/16 read "Alarm volume: On" (KC-282). The spec's letter is met; Law 1's intent is not. Release-blocking. See Notes | owner-proxy review of UI increment 2 (EVD-101) | open | 2027-01-15 |  |
+| DIV-027 | `DISC-USER-JOURNEYS` J1 step 3; `FEAT-LOCATION-CONSENT` §3, §7; UX-BRIEF §3.10 and UX-17 | After a decline the map shows "Location off · Enable" and the FAB shows location_disabled; readiness reflects what a trip needs | LocationStates and the FAB's DENIED state read only the Android permission, so a declined or missing consent with the permission still granted shows no chip and a normal FAB (s10); readiness passes `disclosed = true` and shows "Precise location: On" while consent is "Not agreed" (KC-283, KC-284). Release-blocking. See Notes | owner-proxy review of UI increment 2 (EVD-101) | open | 2027-01-15 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -830,3 +833,74 @@ injected unlock check and registration (`ErasureResumeTest`). Item 5: `ErasureRe
 on `TripService.active`, resuming through `LocalErasure.resume`, which still refuses while a
 trip is armed. Item 6: KDoc corrected. The row's last clause stays open as a release step: the
 erasure device checks in RELEASE-CHECKLIST section 6 are the owner's, on a real phone.
+
+#### DIV-025
+
+Opened by the owner-proxy review of UI increment 2 (2026-12-15, EVD-101, KC-281). UX-15 is approved
+with conditions. Items 2 to 4 block release. Items 1, 5 and 6 are due by the row's date.
+
+1. **Content editing mid-trip.** The sheet edits distances only. Give each alarm row the same
+   name, tone and vibration controls as the arm form, with the tone validation of
+   FEAT-ALARM-CUSTOMISATION §3. An added alarm starts from Settings' defaults, as now. The
+   session's `AlarmEdit` already carries `content`, but the intent drops it, so carry it. This is
+   a gap in the build, not a spec change: the proxy does not narrow the Frozen criterion.
+2. **The outcome belongs to the service.** Give each save a request id. The service records
+   `lastAlarmEdit = (requestId, accepted | refused, stopIds)` in `TripService.status` and keeps it
+   until the next edit. The app shows "Alarms not changed" from that field, so the dialog
+   survives an activity recreation, and a process death leaves R25 and the restored old alarms as
+   the signal. A refused edit with the app in the background also posts a PROMPT-channel
+   notification, "Alarm changes not saved". D1's `clearOthers` may clear that notice when an
+   arrival rings. That is acceptable, because the ringing alarm is the louder signal.
+3. **No false failure.** With item 2, the armed-set comparison goes. Until then, a sent alarm that
+   is RINGING or SNOOZED counts as landed.
+4. **One save, one decision.** Send every changed stop in one intent. `TripSession` applies the
+   whole list or none of it, as it does for one stop. Alternatively, the dialog names the stops
+   that were not saved and says the others were.
+5. **A stale sheet.** Key the sheet's state on the trip's armed ids. When they change while the
+   sheet is open, say "This trip changed. Check the alarms and save again." and reload, keeping
+   the user's distance changes for alarms that are still armed. Hide "Edit alarms" when no stop
+   has an armed alarm.
+6. **Tests.** Add a `TripStore` round trip in which a removed alarm does not come back, and a
+   service test of `ACTION_EDIT_ALARMS` that covers accepted, refused and malformed intents.
+
+Closes `code-fixed` when items 1 to 6 are in CI and QA-PLAN 16.1 to 16.3 pass on the owner's phone.
+
+#### DIV-026
+
+Opened by the owner-proxy review of UI increment 2 (2026-12-15, EVD-101, KC-282). The proxy
+pre-approves this patch, so the implementer drafts it and the code in one change:
+**FEAT-ARRIVAL-ALARM v1.2.1** §3 pre-flight reads "alarm volume 0, or below a quarter of the
+alarm stream's maximum: **degrade with a warning**, because vibration and visual still fire (Law
+14)". The volume never blocks. Code changes:
+
+1. `PreflightInput` carries the alarm volume and its maximum, not a boolean. `Preflight` warns
+   when `volume * 4 < max`. The wording at 0 stays "Muted"; above 0 it reads "Alarm volume is
+   low. You may not hear the alarm. Vibration and the screen will still wake you."
+2. Settings › Alarm readiness shows the same warning, with Fix (sound settings).
+3. JVM tests at 0, 1/16, 3/16, 4/16 and the maximum.
+
+Not built, and an owner question: raising the alarm stream while an alarm rings, and restoring
+it afterwards. It changes a device setting the user chose. Closes `both` when the spec patch is
+Frozen, the code is in CI, and the owner's phone at 1/16 shows the warning in readiness and on
+Start trip.
+
+#### DIV-027
+
+Opened by the owner-proxy review of UI increment 2 (2026-12-15, EVD-101, KC-283, KC-284).
+
+1. `LocationStates.of` takes the consent: no consent in force after the user was asked (declined
+   or withdrawn) is `NO_PERMISSION`. The chip reads "Location off · Enable" and runs the
+   disclosure, then the permission flow. A first-time user who was never asked stays `OK`, with no
+   nagging.
+2. The locate-me FAB shows `location_disabled` in that state again. The 68b9c0d change dropped
+   `declined`.
+3. Readiness: with no consent in force, the location row reads "Location: Not agreed. Alarms need
+   location." as a warning. Fix returns to the map and starts the disclosure. It never opens a
+   system permission screen before the disclosure.
+4. The approximate chip gets "Not now", which hides it until the access changes. Store this in
+   the UI settings, not in the consent record.
+5. Tests: `MapStatesTest` cases for permission granted with consent declined, and for consent
+   withdrawn; and a readiness case for consent not in force.
+
+Closes `code-fixed` when items 1 to 5 are in CI and QA-PLAN 16.4 passes, including (e): decline
+the disclosure with the Android permission already granted, and the chip shows.

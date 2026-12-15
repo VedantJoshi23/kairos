@@ -527,6 +527,8 @@ This is a full screen with a M3 `LargeTopAppBar`, titled "Settings", with a back
 - **Offline** (UX-18; DOM-MAP §8): a pill under the top row, centred: `cloud_off`, "Offline · showing saved map areas", level 2. It shows while `ConnectivityManager` reports no validated network, and hides 1 s after the network returns.
 - **Approximate location only:** this is handled in pre-flight (R26). There is no extra home UI.
 
+> **Amended by the owner proxy (2026-12-15, EVD-101, KC-283, KC-286).** UX-17 also shows an "Approximate location · Make precise" chip (with "Not now", which hides it until access changes), "Finding your location…" while waiting for a fix, and "Location is out of date" when the fix is older than 60 s on a trip or 10 min off one ("Update" only off a trip). A declined or withdrawn consent counts as "Location off" (DIV-027). The accuracy halo (§3.2) draws from 8 m. While the arm form or edit form is open, the camera frames the largest alarm circle, and the form leaves it visible (UX-19; KC-285).
+
 ---
 
 ## 4. User stories

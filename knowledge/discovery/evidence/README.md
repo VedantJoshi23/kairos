@@ -5981,6 +5981,185 @@ claims:
 
 ---
 
+## EVD-101
+
+```yaml
+id: EVD-101
+type: conversation
+source: >
+  Owner-proxy review (ADR-0001; PRM-REVIEW) of UI increment 2 on main at 62fdb79 (CI run
+  49531316616: every job green, including the API 34, 35 and 36 emulator legs; checked with gh)
+  and EVD-100, 2026-12-15. Commits e7fa857, 51aaa4f, 5f696e1, 68b9c0d, c469336, ff4270a,
+  0b98f8d, d6a9ab1 and 62fdb79; slices D1 and C2 were read only for their interactions. Read:
+  CONST-CORE; UX-BRIEF §1.8, §2.3, §3.2, §3.6, §3.9, §3.10 and §4 UX-13 to UX-20;
+  FEAT-ARRIVAL-ALARM v1.2.0 §3; FEAT-ERRAND-TRIP §3; FEAT-ALARM-CUSTOMISATION §3;
+  FEAT-LOCATION-CONSENT §3 and §7; DISC-USER-JOURNEYS J1 and J3; QA-PLAN §16. Code:
+  TripSession.editAlarms, TripService (intent handling, persist, statusOf), TripStore.write,
+  TripRecords.toStored, EditAlarmsSheet, AlarmEditCheck, ErrandFlow, LocationStates,
+  OfflineIndicator, MapCircles, MapRings, GeoCircle, RadiusPreview, AlarmReadiness, AppActions
+  (preflightInputOf, openPreflightFix), AppSplash, PlaceRows, the gateway's parsePhoton,
+  Alerts.kt (AlarmSound, Notifications.clearOthers), LocationPorts (DisclosureVersion); and the
+  tests AlarmEditTest, AlarmEditCheckTest, EditAlarmsSemanticsTest, MapStatesTest,
+  MapStatesSemanticsTest, GeoCircleTest, RingLayerTest, AlarmReadinessTest,
+  AlarmReadinessSemanticsTest and LayoutReworkTest. Also eleven screenshots taken on the owner's
+  Nothing A142 (Android 16) running 62fdb79, with the owner's permission, by the lead. The images
+  are not committed. None shows a location fix, and none holds personal data. The proxy did not
+  drive the device.
+received: 2026-12-15
+summary: >
+  Rulings on UI increment 2. UX-15 is approved with conditions. No edit path leaves a stop
+  unarmed, but the failure signal must move into the trip service. UX-18, P1-10 and the
+  same-name station rows are approved, with conditions for P1-10. UX-17, UX-19 and UX-20
+  need changes. The screenshots show a 1-of-16 alarm volume passing readiness as "On", a
+  declined disclosure with no location chip, and a radius preview hidden behind a full-height
+  arm form at country zoom. Opens DIV-025, DIV-026 and DIV-027.
+pipeline: vision
+processed: true
+claims:
+  - id: KC-281
+    statement: >
+      Owner proxy ruled UX-15 (Edit alarms) approved with conditions on 2026-12-15. Law 1 holds
+      for the alarm path. TripSession.editAlarms validates before it mutates: a missing stop, a
+      done stop, a duplicate id, a radius out of range, an id that is neither an armed alarm of
+      the stop nor new, or fewer than 1 or more than 3 active alarms each throw, and nothing
+      changes. The service catches IllegalArgumentException, so a refused edit does not change
+      the trip and raises no alert. Ringing, snoozed and dismissed alarms are kept as they are,
+      and an unchanged alarm keeps its trigger mode. Edits run on the service's main thread with
+      the fixes, so an edit cannot interleave with an evaluation. An alarm that rings between
+      opening the sheet and saving makes its id non-armed, and the stop's edit is refused whole.
+      Room writes delete-then-upsert in one transaction, so a crash during the write leaves the
+      old alarms. If the process dies before the write, the boot record stays armed, R25 rings,
+      and Resume restores the old alarms, so the stop is never unarmed. The edit path posts no
+      notification, so D1's Notifications.clearOthers (PROMPT channel on an arrival, all others
+      on R25) does not affect it. Remaining weaknesses: (a) the "Alarms not changed" check lives
+      in the composition (ErrandUiState is held by remember), so an activity recreation or a
+      process death within its 5 s window loses the dialog; the user is not told that a refused
+      edit, such as a wider alarm they wanted, is not armed; (b) the check compares armed sets,
+      so an alarm that rings within 5 s of a successful save shows a false "Alarms not changed";
+      (c) each stop is a separate intent, so a multi-stop save can land partly while the dialog
+      says nothing was saved; (d) the sheet's snapshot is not refreshed when the trip changes
+      under it. These are required changes in DIV-025 (items 2 to 5). Distance-only editing is
+      logged as DIV-025 item 1, not ratified as a spec change.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-101, EVD-100]
+    investigation: technical-debt
+    notes: >
+      Code reading only; no Gradle run. Device checks QA-PLAN 16.1 to 16.3 are conditions.
+  - id: KC-282
+    statement: >
+      Law 1 concern found on the owner's phone (UX-20 and pre-flight). The alarm stream's
+      speaker volume was 1 of 16, and both readiness and pre-flight showed "Alarm volume: On".
+      preflightInputOf tests only getStreamVolume(STREAM_ALARM) > 0, which matches
+      FEAT-ARRIVAL-ALARM §3 ("alarm volume 0: degrade with a warning"). Nothing on the ring path
+      raises the alarm stream: AlarmSound plays USAGE_ALARM at the stream's current volume. The
+      repeating Law 14 vibration and the visual still fire, so the alarm is not silent, but at
+      1/16 it can go unheard. This is a gap between the letter of a Frozen spec and Law 1, logged
+      as DIV-026. The proxy pre-approves a FEAT-ARRIVAL-ALARM patch: pre-flight and readiness
+      warn (degrade with a warning, never block) when the alarm volume is below a quarter of the
+      stream maximum, as well as at 0. Raising the stream volume while an alarm rings is a
+      product choice that overrides a device setting. It is an owner question, not built.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-101]
+    investigation: hidden-business-rules
+    notes: >
+      The stream value is the lead's dumpsys reading; the "On" rows are in screenshots s03 and
+      s11. A quarter is the proxy's pick; the implementer may round to whole steps.
+  - id: KC-283
+    statement: >
+      Owner proxy ruled UX-17 (location states) changes required. After "Not now" on the
+      disclosure (s10) no chip shows. When the OS permission is still granted, LocationStates.of
+      returns OK, because it reads only the Android permission and precision, never the consent.
+      The same commit changed the locate-me FAB's DENIED state from `declined` to the permission
+      check, so the FAB no longer shows location_disabled after a decline. That is a regression
+      against DISC-USER-JOURNEYS J1 step 3, UX-17 and UX-BRIEF §3.10 (DIV-027). The waiting and
+      stale chips, and the approximate chip, are ratified as UX-BRIEF amendments.
+      FEAT-LOCATION-CONSENT §3 says approximate-only is "detected and reported". The approximate
+      chip must be dismissible ("Not now" until the access changes), so that a user who chose
+      approximate is not nagged (UX-17's own story). The chips start no location request (Law 3).
+      "Update" and "Enable" are user taps in the foreground, and the halo uses the fix already
+      held.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-101]
+    investigation: user-journeys
+  - id: KC-284
+    statement: >
+      Owner proxy ruled UX-20 (alarm readiness) changes required, for two reasons: the volume
+      threshold (KC-282, DIV-026), and consent. AlarmReadinessRows calls preflightInputOf with
+      disclosed = true, so "Precise location: On" shows while Privacy says "Location consent: Not
+      agreed" (s03, s11), and no trip can start. The location row must show the consent: "Not
+      agreed. Alarms need location." with a Fix that opens the disclosure-then-permission flow.
+      Otherwise the rows match the brief. They write nothing, every Fix is 48 dp and named, and
+      the volume Fix now opens sound settings for the arm form too. Before, it fell through to
+      the location request, so that change also fixes a latent bug.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-101]
+    investigation: technical-debt
+  - id: KC-285
+    statement: >
+      Owner proxy ruled UX-19 (radius preview) changes required. The geometry conforms: GeoCircle
+      draws the true straight-line circle on the sphere with 72 points (Law 2). The circles are
+      the app's own GeoJSON on their own source, so they never use the skin's boundary layer
+      (Law 12). No position or radius reaches a toString or a log (Law 8). Dashed amber 2 dp, 70%
+      on a form and 40% on a trip, with "1 · 10 km" labels, matches the brief. On the phone,
+      though, the arm form opens at full height over the map (s07), dragging it down closes it
+      back to the pin card (s08), and the camera stays at country zoom. So the user never sees a
+      circle while choosing a distance, and the story's intent is not met. Required: while the
+      arm or edit form is open, the camera fits the largest circle around its stop, re-fitting
+      when a distance changes (moveCamera under Reduce motion), and the form opens at a height
+      that leaves the circle visible (a partial sheet, or a peek with "Show on map"). KC-233 is
+      respected: this is a one-shot camera move, not follow. The plan's stop editor and the
+      mid-trip stop editor should report their radii too.
+    status: fact
+    confidence: 80
+    evidence_ids: [EVD-101]
+    investigation: user-journeys
+  - id: KC-286
+    statement: >
+      Other increment-2 rulings, 2026-12-15:
+      - UX-18 is approved. The pill follows the validated default network, shows at once and
+        hides after 1 s, is a polite live region, and leaves the trip card alone.
+        ACCESS_NETWORK_STATE is a normal permission. The proxy added it to
+        PERMISSIONS-DECLARATIONS §0 in this change.
+      - P1-10 is approved with conditions. The pin drop follows §1.8 and is skipped when motion is
+        reduced. The halo draws from 8 m rather than the brief's 30 m; the proxy ratifies 8 m as a
+        brief amendment. The splash reads Reduce motion from a DataStore collected after
+        onCreate, so a fast style load can exit before the setting is read. Fix: keep the splash
+        until the setting is read, within the 1 s cap.
+      - The same-name station rows are approved (s05). The two rows that both read "Gaondevi
+        Dongri, K/W Ward" differ by street, so they are told apart. Trimming the state and
+        country that every same-name row shares is polish.
+      - Picking a search result drops the pin, but the camera stays at country zoom (s06). This
+        is required polish: a one-shot camera move to the pin, compatible with KC-233.
+      - "Preview route" is present on the pin card (s06), and FEAT-ROUTE-PREVIEW stays Frozen.
+        Nothing was dropped.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-101]
+    investigation: technical-debt
+  - id: KC-287
+    statement: >
+      The disclosure that re-appeared on the owner's phone after the update (s09) is not a
+      DisclosureVersion bump. DisclosureVersion.CURRENT has been ROUTES (2) since slice R1, and
+      KC-268 kept it at 2. The device's consent record was not in force (Settings: "Not agreed").
+      Possible causes: "Erase all data" or "Withdraw" during the owner's checks, or a reinstall
+      that cleared app data. If none of these happened, consent was lost across an update, which
+      is a defect to investigate before release. The lead must establish which one applies
+      (firstInstallTime from dumpsys package, and the owner's recollection).
+    status: inference
+    confidence: 70
+    evidence_ids: [EVD-101]
+    investigation: technical-debt
+    notes: >
+      No ADR-0001 rule requires escalation. Raising the alarm stream volume at ring time (KC-282)
+      is offered to the owner as a product question.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |

@@ -17,6 +17,7 @@ permissions):
 | Permission / API | Protection | Play declaration needed? | Section |
 | --- | --- | --- | --- |
 | `INTERNET` | normal | No | |
+| `ACCESS_NETWORK_STATE` (offline pill, UX-18; reads whether a validated network exists, nothing more) | normal | No | |
 | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` | runtime | No form, but the prominent-disclosure and Data safety rules apply | 3 |
 | `ACCESS_BACKGROUND_LOCATION` | | **Not requested**: removed with `tools:node="remove"`, and CI fails the build if it appears (Law 3) | 3 |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`; `TripService` `foregroundServiceType="location"` | normal | **Yes: foreground service declaration** | 1 |
