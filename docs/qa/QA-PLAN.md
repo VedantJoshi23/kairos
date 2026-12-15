@@ -230,6 +230,21 @@ or fail with the Android version and phone model goes in the report.
 - [ ] 15.2 **No-service alert under Do Not Disturb.** Arm a trip, turn Do Not Disturb on with "alarms allowed", then end the service **without Force stop**: restart the phone (Do Not Disturb stays on), or use the 8.3 method. Do not use Force stop: it cancels the watchdog and is the known silent limit (8.11), so it cannot pass (owner-proxy ruling on DIV-023). The "Trip alarm interrupted" alert appears, rings on the alarm stream at full alarm volume and vibrates, repeating until you act, with the screen locked and unlocked. Record how long it took.
 - [ ] 15.3 **Interrupted alert before unlock.** Arm a trip, restart the phone and do not unlock it. Before the first unlock the "Trip alarm interrupted" screen or notification shows the headline and the stop names, rings, and says "Unlock to resume"; after unlock it says "Open Kairos to resume" and resumes the trip.
 
+## 16. UI increment 2 checks (needs you, 15 min)
+
+Needs the gateway redeployed for 16.9 (the other items work without it).
+
+- [ ] 16.1 **Edit alarms (UX-15).** Start a trip with two alarms and open the expanded trip card: "Edit alarms" shows above "End trip". Change the far alarm's distance, remove the near one, add a third, then Save. The card and the map circles show the new distances, and nothing rings early or is lost. Try to remove the only alarm of a stop: Remove is off and the note says to end the trip. With a trip running, kill and reopen the app: the edited alarms are still the armed ones.
+- [ ] 16.2 **Edit alarms, inside a distance (R4).** In the sheet give an alarm a distance larger than how far you are from the stop and Save: it asks "You're already within ...". "Change distance" saves nothing; "Save anyway" saves it and it rings when you are about the arrival distance away.
+- [ ] 16.3 **Edit alarms, pre-flight and TalkBack.** Turn notifications off in system settings, open Edit alarms and Save: the pre-flight finding shows with Fix and nothing is saved. With TalkBack each row reads "Alarm 1", "Rings within ...", and the Change and Remove buttons name the alarm and the stop. At 200% font the Save bar stays reachable.
+- [ ] 16.4 **Location states (UX-17).** On the map with no trip: (a) deny location, the chip offers "Turn on location"; (b) grant "Approximate" only, the chip says "Approximate location" with "Make precise"; (c) a fresh start with no fix says "Finding your location..." until a fix lands; (d) in a basement or with GPS off for ten minutes the chip says the location is out of date with "Update". During a trip it turns stale after one minute without a fix and has no Update button. Each chip is announced by TalkBack and reachable at 200% font.
+- [ ] 16.5 **Accuracy halo (P1-10).** Outdoors the blue "you" dot has a soft circle that is wider when the fix is poor (indoors) and tight in the open.
+- [ ] 16.6 **Offline pill (UX-18).** Turn on airplane mode: "Offline · showing saved map areas" appears under the top row and stays. Turn it off: the pill goes away about a second after the network is back. TalkBack reads it once when it appears.
+- [ ] 16.7 **Radius preview (UX-19).** Drop a pin and open the arm form: a dashed amber circle shows the alarm distance and moves as you change the distance or add an alarm; it is a plain circle around the pin, not a route. Close the form: the circle goes. During a trip the circles stay faint behind the stop.
+- [ ] 16.8 **Pin drop and Reduce motion (P1-10).** Drop a pin: it drops in with a small ripple. Turn on Reduce motion in Kairos settings (or remove animations in system settings): the pin appears at once with no ripple, and the launch splash does not animate either.
+- [ ] 16.9 **Alarm readiness (UX-20).** Open Settings: "Alarm readiness" lists notifications, full-screen alarms, alarm volume and precise location, each with a status. Turn one off in system settings and come back: it shows a warning with "Fix", and Fix opens the right system page (alarm volume opens the sound settings). Nothing is changed by only viewing it.
+- [ ] 16.10 **Same-name stations (needs the gateway redeploy).** Search a rail station name that exists in several places: each row says "Railway station" and where it is (area, city); two rows that still look alike also say how far away each is.
+
 ## Reporting back
 
 Send:
