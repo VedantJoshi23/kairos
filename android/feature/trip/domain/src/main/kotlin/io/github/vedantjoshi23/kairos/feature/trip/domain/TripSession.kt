@@ -499,6 +499,35 @@ class TripSession private constructor(
     }
 
     /**
+     * One "Edit alarms" save across several stops, all or none (DIV-025 item 4): [changes] lists each stop's
+     * new armed-alarm list, as [editAlarms] takes it. If any stop's list is refused the whole save is
+     * refused with the same [IllegalArgumentException] and the trip is exactly as it was, so a save that
+     * spans stops never lands half way (Law 1). An alarm id may appear once across all the stops.
+     */
+    fun editAlarms(changes: List<Pair<StopId, List<AlarmEdit>>>, nowElapsedMs: Long): List<TripEffect> {
+        if (ended) return emptyList()
+        require(changes.isNotEmpty()) { "nothing to edit" }
+        require(changes.map { it.first }.toSet().size == changes.size) { "a stop appears once" }
+        require(changes.flatMap { c -> c.second.map { it.id } }.let { it.size == it.toSet().size }) { "duplicate alarm id" }
+        val stops = LinkedHashMap(byId)
+        val pending = HashMap(pendingSince)
+        val progress = lastProgressElapsedMs
+        val alerted = staleAlerted
+        try {
+            changes.forEach { (stopId, edits) -> editAlarms(stopId, edits, nowElapsedMs) }
+        } catch (e: IllegalArgumentException) {
+            byId.clear()
+            byId.putAll(stops)
+            pendingSince.clear()
+            pendingSince.putAll(pending)
+            lastProgressElapsedMs = progress
+            staleAlerted = alerted
+            throw e
+        }
+        return emptyList()
+    }
+
+    /**
      * Adds a stop to a running trip (FEAT-ERRAND-TRIP §3). Its alarms are armed at once and
      * evaluated from the next fix. The caller has rerun pre-flight and the R4 dialog.
      */

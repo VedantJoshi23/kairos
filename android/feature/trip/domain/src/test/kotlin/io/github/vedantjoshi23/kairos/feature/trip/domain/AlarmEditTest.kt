@@ -131,4 +131,42 @@ class AlarmEditTest {
         s.editAlarms(StopId("A"), listOf(AlarmEdit(AlarmId("A0"), 2_000.0)), 5_000)
         assertTrue(s.lastProgressElapsedMs > before)
     }
+
+    @Test fun aSaveAcrossStopsLandsWholeOrNotAtAll() {
+        val s = start(stop("A", 10.0, 1_000.0), stop("B", 30.0, 500.0))
+        s.editAlarms(listOf(StopId("A") to listOf(AlarmEdit(AlarmId("A0"), 2_000.0)), StopId("B") to listOf(AlarmEdit(AlarmId("B0"), 900.0))), 10)
+        assertEquals(listOf(2_000.0), radii(s, "A"))
+        assertEquals(listOf(900.0), radii(s, "B"))
+    }
+
+    @Test fun aRefusalInTheSecondStopLeavesTheFirstUntouched() {
+        val s = start(stop("A", 10.0, 1_000.0), stop("B", 30.0, 500.0))
+        val before = s.lastProgressElapsedMs
+        assertFailsWith<IllegalArgumentException> {
+            s.editAlarms(
+                listOf(
+                    StopId("A") to listOf(AlarmEdit(AlarmId("A0"), 2_000.0), AlarmEdit(AlarmId("added"), 3_000.0)),
+                    StopId("B") to listOf(AlarmEdit(AlarmId("B0"), 60_000.0)), // out of range
+                ),
+                50,
+            )
+        }
+        assertEquals(listOf(1_000.0), radii(s, "A"))
+        assertEquals(listOf(500.0), radii(s, "B"))
+        assertEquals(before, s.lastProgressElapsedMs)
+        // Nothing is left half applied: the trip still rings as armed.
+        assertEquals(listOf("A0"), s.onFix(fix(10.0, 100)).firedIds())
+    }
+
+    @Test fun aMultiStopSaveRefusesDuplicatesAndAnEmptyList() {
+        val s = start(stop("A", 10.0, 1_000.0), stop("B", 30.0, 500.0))
+        assertFailsWith<IllegalArgumentException> { s.editAlarms(emptyList<Pair<StopId, List<AlarmEdit>>>(), 10) }
+        assertFailsWith<IllegalArgumentException> {
+            s.editAlarms(listOf(StopId("A") to listOf(AlarmEdit(AlarmId("x"), 700.0)), StopId("B") to listOf(AlarmEdit(AlarmId("x"), 700.0))), 10)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            s.editAlarms(listOf(StopId("A") to listOf(AlarmEdit(AlarmId("A0"), 700.0)), StopId("A") to listOf(AlarmEdit(AlarmId("A0"), 800.0))), 10)
+        }
+        assertEquals(listOf(1_000.0), radii(s, "A"))
+    }
 }

@@ -85,8 +85,8 @@ class ErrandUiState {
     /** A stop sent to the running trip and not yet seen in its status (Law 1; [StopAddCheck]). */
     var awaitingStop by mutableStateOf<AwaitedStop?>(null)
 
-    /** Alarm edits sent to the running trip and not yet seen in its status (Law 1; [AlarmEditCheck]). */
-    var awaitingAlarms by mutableStateOf<AwaitedAlarms?>(null)
+    /** The request id of an alarm save sent to the running trip and not yet answered in its status (Law 1; [AlarmEditCheck]). */
+    var awaitingAlarms by mutableStateOf<String?>(null)
 
     /** Why the last alarm edit did not reach the trip, shown until the user closes it. */
     var alarmsFailure by mutableStateOf<String?>(null)

@@ -5,41 +5,42 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightItem
-import io.github.vedantjoshi23.kairos.feature.trip.platform.ErrandIntents
+import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmEditPart
+import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmEditRequest
+import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmEditResult
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.AlarmEditNotice
 import io.github.vedantjoshi23.kairos.feature.trip.ui.EditAlarmsSheet
 import io.github.vedantjoshi23.kairos.feature.trip.ui.EditableAlarm
 import io.github.vedantjoshi23.kairos.feature.trip.ui.EditableStop
 import io.github.vedantjoshi23.kairos.feature.trip.ui.PlanContext
-import io.github.vedantjoshi23.kairos.feature.trip.ui.StopAlarmEdit
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.delay
+import java.util.UUID
 
 /*
- * Edit alarms during a trip (UX-15; FEAT-ARRIVAL-ALARM §3). The edit goes to the trip service as
- * an intent, and the session takes it whole or refuses it whole (a cap, a stale stop), so the
- * trip is never left half edited. The app then checks the trip's status shows every alarm as
- * sent, and a dialog says so when it does not (Law 1), as for a stop added mid-trip.
+ * Edit alarms during a trip (UX-15; FEAT-ARRIVAL-ALARM §3). One save is one intent for every changed stop:
+ * the session applies all of it or none (DIV-025 item 4). The service writes the outcome into the trip's
+ * status (item 2), so "Alarms not changed" comes from the service and survives an activity recreation. The
+ * app never compares armed sets itself: that raced with an alarm ringing just after a good save (item 3).
  */
 
-/** Alarm edits sent to the running trip: what its status must show for them to count as saved. */
-data class AwaitedAlarms(val edits: List<StopAlarmEdit>) {
-    override fun toString(): String = "AwaitedAlarms(stops=${edits.size})" // distances are the user's data: never logged
-}
-
-/** The words and the test of the alarm-edit check. */
+/** The words and the decision of the alarm-edit check. */
 object AlarmEditText {
     const val NOT_SAVED = "Couldn't save your alarm changes. Check the alarms on the trip card, then try again."
 
-    /** True once every stop in [awaited] arms exactly the alarms and distances that were sent. */
-    fun landed(awaited: AwaitedAlarms, stops: List<TripService.Companion.StopStatus>): Boolean =
-        awaited.edits.all { e ->
-            val s = stops.firstOrNull { it.id == e.stopId } ?: return@all false
-            val sent = e.alarmIds.zip(e.radiiM).toSet()
-            s.armedAlarmIds.zip(s.armedRadiiM).toSet() == sent
-        }
+    /**
+     * The message to show for the service's latest outcome, or null: only a refused save, and only once per
+     * request ([shownId] is the last one already shown).
+     */
+    fun failureFor(last: AlarmEditResult?, shownId: String?): String? =
+        if (last != null && !last.accepted && last.requestId != shownId) NOT_SAVED else null
 
     /** The armed alarms of the live stops, for the sheet; a stop with none armed has nothing to edit. */
     fun editable(trip: TripService.Companion.Status): List<EditableStop> = trip.stops
@@ -49,6 +50,7 @@ object AlarmEditText {
 
 @Composable
 fun AlarmEditCheck(state: ErrandUiState) {
+    val ctx = LocalContext.current
     state.alarmsFailure?.let { text ->
         AlertDialog(
             onDismissRequest = { state.alarmsFailure = null },
@@ -57,11 +59,25 @@ fun AlarmEditCheck(state: ErrandUiState) {
             confirmButton = { TextButton(onClick = { state.alarmsFailure = null }) { Text("OK") } },
         )
     }
-    val awaited = state.awaitingAlarms ?: return
+    // Saved across a recreation, so a dismissed answer is not shown again after a rotation.
+    var shownId by rememberSaveable { mutableStateOf<String?>(null) }
+    val last = TripService.status.collectAsState().value?.lastAlarmEdit
+    LaunchedEffect(last) {
+        if (last == null || last.requestId == shownId) return@LaunchedEffect
+        AlarmEditText.failureFor(last, shownId)?.let { state.alarmsFailure = it }
+        shownId = last.requestId
+        if (state.awaitingAlarms == last.requestId) state.awaitingAlarms = null
+        AlarmEditNotice.clear(ctx)
+    }
+    // A backstop: no answer at all (the service did not get the intent) is a failure too (Law 1).
+    val awaited = state.awaitingAlarms
     LaunchedEffect(awaited) {
-        val landed = withTimeoutOrNull(CHECK_MS) { TripService.status.first { s -> s != null && AlarmEditText.landed(awaited, s.stops) } } != null
-        if (state.awaitingAlarms == awaited) state.awaitingAlarms = null
-        if (!landed) state.alarmsFailure = AlarmEditText.NOT_SAVED
+        if (awaited == null) return@LaunchedEffect
+        delay(ANSWER_MS)
+        if (state.awaitingAlarms == awaited) {
+            state.awaitingAlarms = null
+            state.alarmsFailure = AlarmEditText.NOT_SAVED
+        }
     }
 }
 
@@ -79,10 +95,10 @@ internal fun EditAlarmsHost(
         context = context,
         mode = trip.mode,
         onSave = { edits ->
-            state.awaitingAlarms = AwaitedAlarms(edits)
-            edits.forEach { e ->
-                sendToTrip(ctx, ErrandIntents.editAlarms(ctx, e.stopId, e.alarmIds, e.radiiM, e.triggerModes.map { it.name }))
-            }
+            val requestId = UUID.randomUUID().toString()
+            state.awaitingAlarms = requestId
+            val parts = edits.map { e -> AlarmEditPart(e.stopId, e.alarmIds, e.radiiM, e.triggerModes.map { it.name }) }
+            sendToTrip(ctx, AlarmEditRequest.intent(ctx, requestId, parts))
             state.sheet = null
         },
         onFix = onFix,
@@ -90,4 +106,5 @@ internal fun EditAlarmsHost(
     )
 }
 
-private const val CHECK_MS = 5_000L
+/** How long the service has to answer a save before the app says it did not arrive. */
+private const val ANSWER_MS = 10_000L

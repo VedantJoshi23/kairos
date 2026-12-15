@@ -26,7 +26,6 @@ import io.github.vedantjoshi23.kairos.feature.trip.data.TripSummaryStore
 import io.github.vedantjoshi23.kairos.feature.trip.data.bootrecord.BootRecordStore
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmContent
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
-import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmEdit
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmState
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmTriggerMode
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlertKind
@@ -49,6 +48,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.TripEffect
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TripEvent
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TripSession
 import io.github.vedantjoshi23.kairos.feature.trip.domain.VibrationPatternId
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.AlarmEditNotice
 import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.AlarmSound
 import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.Channels
 import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.InterruptedNotifier
@@ -225,6 +225,10 @@ class TripService : LifecycleService() {
      */
     private fun editErrand(intent: Intent) {
         val s = session ?: return
+        if (intent.action == ACTION_EDIT_ALARMS) {
+            editAlarms(s, intent)
+            return
+        }
         val effects = try {
             errandEdit(s, intent, SystemClock.elapsedRealtime())
         } catch (e: IllegalArgumentException) {
@@ -236,6 +240,22 @@ class TripService : LifecycleService() {
             refreshOngoing()
         }
     }
+
+    /**
+     * An "Edit alarms" save (UX-15; DIV-025). The session takes every stop or none; the outcome goes into the
+     * status, where it stays until the next save, so the app can say "Alarms not changed" even after it was
+     * recreated. A refused save with the app out of sight also posts a notice (never while an alarm rings).
+     */
+    private fun editAlarms(s: TripSession, intent: Intent) {
+        val result = AlarmEditRequest.run(s, intent, SystemClock.elapsedRealtime()) ?: return
+        lastAlarmEdit = result
+        applyEffects(emptyList())
+        refreshOngoing()
+        if (!result.accepted && s.ringing().isEmpty() && !AppForeground.isInFront(this)) AlarmEditNotice.post(this)
+    }
+
+    /** The last "Edit alarms" outcome, carried in every status until the next one. */
+    private var lastAlarmEdit: AlarmEditResult? = null
 
     /** One errand edit through the session, or null when the intent lacks what it needs. */
     private fun errandEdit(s: TripSession, intent: Intent, now: Long): List<TripEffect>? {
@@ -249,17 +269,6 @@ class TripService : LifecycleService() {
         }
     }
 
-    /** The alarm list of an "Edit alarms" intent: parallel arrays of id, radius and trigger mode. */
-    private fun alarmEdits(intent: Intent): List<AlarmEdit>? {
-        val ids = intent.getStringArrayExtra(EXTRA_ALARM_IDS)
-        val radii = intent.getDoubleArrayExtra(EXTRA_RADII)
-        return if (ids == null || radii == null || ids.size != radii.size) {
-            null
-        } else {
-            ids.indices.map { i -> AlarmEdit(AlarmId(ids[i]), radii[i], triggerModeExtra(intent, i)) }
-        }
-    }
-
     private fun stopEdit(s: TripSession, stopId: StopId, intent: Intent, now: Long): List<TripEffect>? {
         val details = intent.getBundleExtra(EXTRA_DETAILS)
         val item = intent.getStringExtra(EXTRA_ITEM)
@@ -268,7 +277,6 @@ class TripService : LifecycleService() {
             ACTION_REMOVE_STOP -> s.removeStop(stopId, now)
             ACTION_TICK -> if (item == null) null else s.setItemChecked(stopId, ItemId(item), intent.getBooleanExtra(EXTRA_CHECKED, true), now)
             ACTION_STOP_DONE -> s.markStopDone(stopId, now)
-            ACTION_EDIT_ALARMS -> alarmEdits(intent)?.let { s.editAlarms(stopId, it, now) }
             else -> null
         }
     }
@@ -435,6 +443,7 @@ class TripService : LifecycleService() {
         nextStopId = s.nextStop.id.value,
         ringing = s.ringing(),
         showDetailsOnLockScreen = showDetailsOnLockScreen,
+        lastAlarmEdit = lastAlarmEdit,
         snoozed = s.alarms.count { it.state == AlarmState.SNOOZED },
         ringsNearM = s.nextStop.takeIf { st -> st.alarms.any { it.state == AlarmState.ARMED && it.triggerMode != AlarmTriggerMode.RADIUS } }
             ?.let { s.arrivalDistanceM(it.id) },
@@ -554,6 +563,8 @@ class TripService : LifecycleService() {
         const val ACTION_STOP_DONE = "kairos.trip.STOP_DONE"
         const val ACTION_EDIT_ALARMS = "kairos.trip.EDIT_ALARMS"
         const val EXTRA_ALARM_IDS = "alarmIds"
+        const val EXTRA_ALARM_STOPS = "alarmStops"
+        const val EXTRA_REQUEST = "requestId"
 
         /** Sent to the app's map activity, not to the service: show the "End this trip?" dialog. */
         const val ACTION_CONFIRM_END = "kairos.trip.CONFIRM_END"
@@ -599,6 +610,8 @@ class TripService : LifecycleService() {
             val ringing: List<RingingCard> = emptyList(),
             /** "Show stop details on the lock screen" (FEAT-ERRAND-TRIP §3), default on. */
             val showDetailsOnLockScreen: Boolean = true,
+            /** The outcome of the last "Edit alarms" save, kept until the next (DIV-025 item 2). */
+            val lastAlarmEdit: AlarmEditResult? = null,
             /** Alarms snoozed now: they ring again (Invariant 12), so they have not "all rung". */
             val snoozed: Int = 0,
             /** The next stop's arrival distance when one of its armed alarms was armed inside its radius (R4, R17). */
