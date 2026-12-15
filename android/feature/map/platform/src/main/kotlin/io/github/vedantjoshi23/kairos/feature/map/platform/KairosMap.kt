@@ -86,6 +86,13 @@ sealed interface CameraRequest {
     /** Zoom in to at least [zoom], keeping the centre (the 2D/3D button, so 3D buildings show). */
     data class ZoomAtLeast(val zoom: Double, override val id: Long = System.nanoTime()) : CameraRequest
 
+    /**
+     * Guidance follow mode (DOM-MAP v1.1.0 §4): centre on the point with the map turned to
+     * [bearing], zoomed in to at least [minZoom], tilted when 3D is drawn. Reduced motion jumps
+     * (the same [animate] flag as every other move).
+     */
+    data class Follow(val lat: Double, val lon: Double, val bearing: Double, val minZoom: Double, override val id: Long = System.nanoTime()) : CameraRequest
+
     /** Bearing back to north; in 2D the tilt goes back to 0 too. */
     data class North(override val id: Long = System.nanoTime()) : CameraRequest
 
@@ -236,6 +243,17 @@ fun KairosMap(
                     val cam = map.cameraPosition
                     val position = CameraPosition.Builder(cam)
                         .target(LatLng(request.lat, request.lon))
+                        .zoom(max(cam.zoom, request.minZoom))
+                        .padding(side, top, side, bottom)
+                        .build()
+                    move(map, CameraUpdateFactory.newCameraPosition(position), animate, 600)
+                }
+                is CameraRequest.Follow -> {
+                    val cam = map.cameraPosition
+                    val position = CameraPosition.Builder(cam)
+                        .target(LatLng(request.lat, request.lon))
+                        .bearing(request.bearing)
+                        .tilt(if (tilted) TILT_3D else 0.0)
                         .zoom(max(cam.zoom, request.minZoom))
                         .padding(side, top, side, bottom)
                         .build()

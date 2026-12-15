@@ -77,6 +77,9 @@ jobs:
       # platform location APIs only in feature/location/platform, the boot-path allowlist.
       - name: Module boundaries
         run: python3 tools/check_module_boundaries.py android
+      # STD-CODE v1.1.0 C4 (slice T0): the navigation SDK allowlist, on sample trees first.
+      - name: Dependency allowlist self-test
+        run: python3 tools/check_dependency_denylist.py --self-test
       # STD-CODE rule 6: ktlint, Kotlin official style (android/.editorconfig).
       - name: ktlint
         working-directory: android

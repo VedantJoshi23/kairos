@@ -14,6 +14,7 @@ import io.github.vedantjoshi23.kairos.core.eventbus.EventBus
 import io.github.vedantjoshi23.kairos.feature.places.api.PlacesApi
 import io.github.vedantjoshi23.kairos.feature.places.domain.PlaceSearch
 import io.github.vedantjoshi23.kairos.feature.places.platform.GatewayPlaces
+import io.github.vedantjoshi23.kairos.feature.routing.api.GuidanceApi
 import io.github.vedantjoshi23.kairos.feature.routing.api.RoutingApi
 import io.github.vedantjoshi23.kairos.feature.routing.domain.GatewayRouting
 import io.github.vedantjoshi23.kairos.feature.routing.platform.GatewayRoutePort
@@ -47,6 +48,14 @@ object AppModule {
         val port = GatewayRoutePort(transport)
         return GatewayRouting(port, multiPort = port, roadAllowed = { gate.allowed })
     }
+
+    /**
+     * BC7 turn-by-turn guidance (slice N2; ADR-0013): through the gateway only once the v1.1.0
+     * disclosure is in force, spoken by the phone's own voice, and silenced by any alarm.
+     */
+    @Provides @Singleton
+    fun guidance(transport: GatewayTransport, gate: RouteDisclosureGate, @ApplicationContext context: Context): GuidanceApi =
+        buildGuidance(transport, AndroidGuidanceVoice(context), allowed = { gate.allowed })
 
     /** BC6: search through the gateway, falling back to the device (FEAT-PLACE-SEARCH §3; DIV-011). */
     @Provides @Singleton

@@ -71,6 +71,8 @@ fun MapScreen(
     aboveSlot: @Composable () -> Unit = {},
     modeButton: (@Composable () -> Unit)? = null,
     searchBar: (@Composable (Modifier) -> Unit)? = null,
+    /** Turn-by-turn guidance's maneuver banner (FEAT-TURN-BY-TURN §3), under the top bar; the slot's room is measured below it. */
+    banner: (@Composable () -> Unit)? = null,
     onCameraIdle: (lat: Double, lon: Double) -> Unit = { _, _ -> },
 ) {
     val density = LocalDensity.current
@@ -97,6 +99,7 @@ fun MapScreen(
         )
         MapTopChrome(
             searchBar = searchBar,
+            banner = banner,
             skins = skins,
             onOpenPicker = { pickerOpen = !pickerOpen },
             onOpenSettings = onOpenSettings,

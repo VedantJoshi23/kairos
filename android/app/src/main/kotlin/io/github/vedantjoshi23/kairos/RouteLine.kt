@@ -123,6 +123,11 @@ class RouteConsent(private val consent: ConsentApi, private val gate: RouteDiscl
         }
     }
 
+    /** "Start guidance" needs the v1.1.0 wording: show it now, even if it was declined earlier this session. */
+    fun ask() {
+        if (allowed == false) showing = true
+    }
+
     suspend fun accept() {
         consent.record(ConsentKind.LOCATION_DISCLOSURE, granted = true)
         granted()

@@ -76,6 +76,7 @@ import io.github.vedantjoshi23.kairos.feature.map.ui.LocateState
 import io.github.vedantjoshi23.kairos.feature.map.ui.MapScreen
 import io.github.vedantjoshi23.kairos.feature.map.ui.MapSkins
 import io.github.vedantjoshi23.kairos.feature.places.api.PlacesApi
+import io.github.vedantjoshi23.kairos.feature.routing.api.GuidanceApi
 import io.github.vedantjoshi23.kairos.feature.routing.api.RoutingApi
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Preflight
@@ -123,6 +124,9 @@ class MainActivity : ComponentActivity() {
 
     /** BC7 routing (slice E5): the stop order and the errand path, offline until the gateway. */
     @Inject lateinit var routing: RoutingApi
+
+    /** BC7 turn-by-turn guidance (slice N2): display and voice only, never read by the trip (Laws 1 and 2). */
+    @Inject lateinit var guidance: GuidanceApi
 
     /** FEAT-LOCATION-CONSENT v1.1.0 §3 (slice R1): no route or order request before the v1.1.0 disclosure. */
     @Inject lateinit var routeGate: RouteDisclosureGate
@@ -343,6 +347,7 @@ class MainActivity : ComponentActivity() {
         val tripActive by TripService.active.collectAsState()
         val trip by TripService.status.collectAsState()
         val simulating by simulator.active.collectAsState()
+        val guide = rememberGuidanceUi(guidance, trip?.takeIf { tripActive }, me?.position, routeConsent)
         // FEAT-ERRAND-TRIP §3: the end-of-trip summary, shown until the user closes it (Law 3: it starts nothing).
         val endSummaryFlow = remember { TripSummaries.flow(applicationContext) }
         val endSummary by endSummaryFlow.collectAsState(initial = null)
@@ -375,7 +380,10 @@ class MainActivity : ComponentActivity() {
                 .getOrDefault(emptyList())
         }
         val tripModeSection: (@Composable () -> Unit)? = trip?.takeIf { tripActive }?.let { t ->
-            { TripModeSection(mode = t.mode, warnings = modeWarnings, onChangeMode = changeTripMode) }
+            {
+                TripModeSection(mode = t.mode, warnings = modeWarnings, onChangeMode = changeTripMode)
+                GuidanceCardSection(guide)
+            }
         }
         // FEAT-ERRAND-TRIP §3 (slice E3): the errand plan, its sheets, and stops during a trip.
         val errand = remember { ErrandUiState() }
@@ -449,7 +457,8 @@ class MainActivity : ComponentActivity() {
             try {
                 location.fixes(tripActive = false).collect { fix ->
                     me = fix
-                    if (tripActive && following) camera = CameraRequest.Center(fix.position.lat, fix.position.lon, minZoom = 13.0)
+                    guidance.onFix(fix.position, fix.accuracyM)
+                    if (tripActive && following) camera = guide.follow(fix.position) ?: CameraRequest.Center(fix.position.lat, fix.position.lon, minZoom = 13.0)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -544,7 +553,7 @@ class MainActivity : ComponentActivity() {
                         mapError = e
                     },
                     styleJson = style,
-                    overlays = lineOverlays(routeLine, errandRoute.takeIf { errandPath != null }, RouteText.isRoad(routeState)) + overlays,
+                    overlays = lineOverlays(routeLine, errandRoute.takeIf { errandPath != null && !guide.drawsLine }, RouteText.isRoad(routeState)) + guide.overlays.takeIf { guide.drawsLine }.orEmpty() + overlays,
                     camera = camera,
                     onCameraRequest = { camera = it },
                     onLongPress = { lat, lon ->
@@ -592,6 +601,7 @@ class MainActivity : ComponentActivity() {
                             modifier = m,
                         )
                     },
+                    banner = guide.banner,
                     onCameraIdle = { lat, lon -> viewportCentre = LatLng(lat, lon) },
                     onOpenSettings = onOpenSettings,
                     onShowCredits = { showCredits = true },
