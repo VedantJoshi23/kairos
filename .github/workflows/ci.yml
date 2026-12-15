@@ -232,10 +232,7 @@ jobs:
     runs-on: ubuntu-latest
     # API 34 is the long-standing baseline. API 36 is the targetSdk (TD14): the behaviour changes
     # for apps targeting Android 16 (predictive back, edge-to-edge, large screens) show here.
-    # API 35 and 36 are informational for now (continue-on-error): on the API 36 emulator image six
-    # no-service-alert and lock-screen tests fail identically at test targetSdk 35 and 36 (EVD-094),
-    # so it is an OS-image behaviour to check on a device, not a targetSdk change.
-    continue-on-error: ${{ matrix.api != 34 }}
+    # All three legs gate (DIV-023 closed code-fixed by slice D1: EVD-099, KC-275).
     strategy:
       fail-fast: false
       matrix:

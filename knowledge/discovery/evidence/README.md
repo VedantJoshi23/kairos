@@ -5822,6 +5822,114 @@ claims:
 
 ---
 
+## EVD-099
+
+```yaml
+id: EVD-099
+type: ci-run
+source: >
+  Slice D1 (DIV-023), CI runs on scratch branch m8/d1-diag (deleted after): 49517962799,
+  49519053600, 49521449931, 49523092949, 49524076054, 49525518575, 49526870127, 49527801027
+  (API 36 emulator, image google/sdk_gphone64_x86_64 16 BE2A.250530.026.F3, diagnostic test
+  classes logging dumpsys notification, audio, vibrator_manager, activity, power, window and
+  trust); and run 49528785222 on m8/d1-fix at the fix (feature:trip:platform green on API 34,
+  35 and 36; the one red task in that run is :app AlarmReadinessSemanticsTest, which also fails
+  on API 34 and is not in this slice).
+received: 2026-12-15
+summary: >
+  Slice D1: why the five tests failed on the API 36 emulator only, and the three hypotheses.
+pipeline: vision
+processed: true
+claims:
+  - id: KC-275
+    statement: >
+      The cause of all five API 36 failures is Android 16's forced notification grouping, not
+      cooldown, not AudioHardening and not the harness's full-screen-intent grant. The image
+      groups an app's posted notifications into a system group "Aggregate_AlertingSection" as
+      soon as the app has two of them, and a notification that joins it gets no sound, no
+      vibration and no full-screen intent. The test suite leaked one: AlarmRingTest.
+      theStalePromptDoesNotRing posts the "still travelling?" prompt, and PhoneAlertAdapter.
+      clearAll never cancels it (it is not in the ringing map). Every later test that posted a
+      second notification from the package was silent. Flipping experiments: (1) alone, each
+      of the five tests and each class passes (run 49517962799); AlarmRingTest followed by
+      InterruptedAlertTest or DndAndLockScreenTest fails, the other class pairs pass (run
+      49521449931); of AlarmRingTest's four tests only theStalePromptDoesNotRing leaves the
+      state that silences the next alert (run 49524076054). (2) With one prompt posted, the
+      interrupted alert is silent and its record's group key is the aggregate group; after
+      cancelAll it sounds and vibrates (run 49526870127, S2 against S3). (3) An explicit
+      setGroup, with or without GROUP_ALERT_ALL, does not escape the grouping and stays silent;
+      cancelling the prompt first sounds (run 49527801027, V0 to V3). (4) The product fix, the
+      R25 alert and the arrival alarm cancelling the other Kairos notifications first, turns
+      the five tests green on API 36 with the leak untouched (run 49528785222).
+    status: fact
+    confidence: 92
+    evidence_ids: [EVD-099, EVD-095, EVD-096]
+    investigation: technical-debt
+    notes: >
+      The lock-screen test fails the same way: with the prompt posted the arrival alarm's
+      notification is grouped and its full-screen intent does not launch AlarmActivity (the
+      ring itself is a MediaPlayer and sounds). canUseFullScreenIntent() was true before and
+      after the appops grant, so the grant was not the cause. The light-weight reading of how
+      the system decides is AOSP's GroupHelper and the autogroup summary's group-alert
+      behaviour; the exact rule was not read from source here.
+  - id: KC-276
+    statement: >
+      H1, notification cooldown, is refuted. On the image Settings.System has no
+      notification_cooldown_enabled, _all or _vibrate_unlocked key (all null) while the
+      systemui flags polite_notifications and cross_app_polite_notifications are true; a second
+      and a third alert posted within seconds of the first sounded and vibrated in a fresh
+      process (run 49517962799), and setting the keys to 0 changed none of the failures in the
+      full suite (run 49519053600, fullB against fullA). The cause is KC-275.
+    status: fact
+    confidence: 88
+    evidence_ids: [EVD-099]
+    investigation: technical-debt
+    notes: >
+      Whether cooldown exempts CATEGORY_ALARM or alarm-usage notifications on a phone was not
+      researched, since the experiment shows cooldown was not what silenced these alerts.
+  - id: KC-277
+    statement: >
+      H2, AudioHardening, is a red herring and the Law 1 stop condition did not trigger. The
+      "background playback would be muted" lines appear in logcat for passing runs as well as
+      failing ones (the single-test run of the service-ring lock-screen test passed with one),
+      the notification sound is played by com.android.systemui (uid 10182 or 10183 requests
+      USAGE_ALARM audio focus and its player is the one counted), not by the app's uid, and an
+      alert posted from the instrumentation process, which is in the background, sounds and
+      vibrates whenever it is the app's only notification (first raise, run 49517962799; S3,
+      run 49526870127). Android 16 does not mute the R25 alert for a background app.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-099]
+    investigation: technical-debt
+    notes: >
+      The test process is a stand-in for a killed app: the posting uid is the app's, no
+      foreground service runs. A phone with the app really killed and a real receiver is the
+      QA-PLAN 15.2 check.
+  - id: KC-278
+    statement: >
+      A real Android 16 phone may be affected by KC-275 if it has forced grouping on, and then
+      an R25 alert posted while another Kairos notification is posted (a stale-trip prompt, or
+      an orphaned ring notification after the service died) rang silently, and an arrival
+      alarm posted beside a stale prompt did not launch its alarm screen. The ring of a
+      running service (MediaPlayer) is unaffected. The code now clears the other notifications
+      first: the R25 alert clears every other non-foreground-service notification of the app,
+      and an arrival alarm clears the prompt. Not covered: R25 posted while the trip service's
+      own foreground notification exists (the watchdog firing with a hung but alive service),
+      which the system will not let the app cancel; whether the system groups a
+      foreground-service notification is not known, so QA-PLAN 15.2 adds that case.
+    status: inference
+    confidence: 70
+    evidence_ids: [EVD-099]
+    investigation: technical-architecture
+    notes: >
+      That the flag is on in real phones' Android 16 builds is not shown: only the API 36
+      image was observed (systemui flags notification_avalanche_suppression and the polite
+      ones true). Treated as real, since the cost of the fix is a cancel call and the failure
+      is a silent alarm.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |
