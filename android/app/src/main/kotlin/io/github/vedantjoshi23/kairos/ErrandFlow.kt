@@ -252,8 +252,10 @@ fun ErrandSheets(
         return
     }
     // The forms that draw alarm circles sit at half height over a clear map (UX-19); the lists keep full height.
-    val showsCircles = sheet is ErrandSheet.EditPlanStop || sheet is ErrandSheet.EditTripStop ||
-        sheet is ErrandSheet.AddTripStop || sheet is ErrandSheet.EditAlarms
+    val showsCircles = sheet is ErrandSheet.EditPlanStop ||
+        sheet is ErrandSheet.EditTripStop ||
+        sheet is ErrandSheet.AddTripStop ||
+        sheet is ErrandSheet.EditAlarms
     ModalBottomSheet(
         onDismissRequest = { state.sheet = null },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
