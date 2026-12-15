@@ -5930,6 +5930,57 @@ claims:
 
 ---
 
+## EVD-100
+
+```yaml
+id: EVD-100
+type: ci-run
+source: >
+  CI run 49531316616 on m8/slice-1 (all gating jobs and the API 34, 35 and 36 emulator legs
+  green) and earlier runs 49526883079, 49529136671, 49529926855; job logs read with gh.
+received: 2026-12-15
+summary: >
+  UI increment 2: UX-15 to UX-20, P1-10 and the same-name station rows landed and were
+  checked in CI. Two failures on the way were test or style faults, not product faults.
+pipeline: vision
+processed: true
+claims:
+  - id: KC-279
+    statement: >
+      UX-15 (Edit alarms), UX-17 to UX-20, P1-10 and the Rail same-name rows are in CI and green
+      on every gating job in run 49531316616 (Android build with JVM tests, Lint and
+      boundaries including detekt and ktlint, release build, and the API 34, 35 and 36
+      emulators, which run EditAlarmsSemanticsTest, MapStatesSemanticsTest, RingLayerTest and
+      AlarmReadinessSemanticsTest). Edit alarms is atomic in the session (TripSession.editAlarms
+      refuses a list that would leave a stop unarmed or over three alarms, and changes
+      nothing on a refusal), is rewritten whole in the trip database, and the app checks the
+      trip status shows every alarm as sent (a dialog says so otherwise, Law 1).
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-100]
+    investigation: technical-debt
+    notes: >
+      Not seen on a device: QA-PLAN section 16 holds the device checks. The Rail locality
+      rows need the gateway redeployed (the gateway change is in slice-1, not deployed).
+      ACCESS_NETWORK_STATE was added for the offline pill (a normal permission, no prompt).
+  - id: KC-280
+    statement: >
+      The AlarmReadinessSemanticsTest failure "expected NOTIFICATIONS but was PRECISION" on all
+      three emulator legs was a test fault: the test composed ReadinessList straight into the
+      root, where loose children are stacked on top of each other, so a click on the first Fix
+      hit the last row's button. Wrapping the list in a Column, as Settings does, fixed it
+      (run 49531316616). The readiness rows themselves were not at fault.
+    status: inference
+    confidence: 80
+    evidence_ids: [EVD-100]
+    investigation: technical-debt
+    notes: >
+      The stacking is inferred from the symptom and the fix flipping the result on all three
+      API levels; the failing run's layout was not captured.
+```
+
+---
+
 ## Investigation Coverage (OV-000 exit criteria)
 
 | Investigation | Best claims | Status |
