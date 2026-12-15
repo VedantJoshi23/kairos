@@ -638,6 +638,9 @@ above the pinned actions inside `windowInsetsPadding(safeDrawing)`, and from API
 activity's insets shrink the viewport so the headline or the long detail can sit below the fold
 on the emulator. The test now scrolls to each line before asserting (same commit as this entry);
 if it still fails on 35, the screen layout is at fault and is fixed in code.
+Result (run 49497100434, c001d3a): the test passes on API 35 and API 36 after the scroll, so the Compose test was the host's
+insets and is closed; five tests remain failing on API 36 only (the DND, lock-screen and no-service alert
+ones above); API 35 shows no failing test.
 
 Exit rule. The API 35 and 36 legs become gating again (remove `continue-on-error`) when either
 (a) all of the above pass in CI, or (b) the failing behaviours are proven fine on a physical
