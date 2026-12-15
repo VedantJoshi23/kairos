@@ -155,8 +155,11 @@ class GuidanceBannerSemanticsTest {
         val results = mutableListOf<TextLayoutResult>()
         rule.onNodeWithText("1.2 km").fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
         assertEquals(1, results.size)
-        assertFalse("the distance overflows", results[0].hasVisualOverflow)
-        assertEquals(1, results[0].lineCount)
+        val r = results[0]
+        val detail = "width=${r.didOverflowWidth} height=${r.didOverflowHeight} lines=${r.lineCount} size=${r.size} text=${r.layoutInput.text.text}"
+        assertFalse("the distance overflows: $detail", r.didOverflowWidth || r.didOverflowHeight)
+        assertEquals(detail, 1, r.lineCount)
+        assertFalse("the distance is ellipsized: $detail", r.isLineEllipsized(0))
         rule.onNodeWithText("Stop guidance").assertHasClickAction()
     }
 
