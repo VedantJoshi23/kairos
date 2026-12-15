@@ -75,11 +75,12 @@ object CircleFraming {
         val dLat = c.radiusM / M_PER_DEG
         val cosLat = max(cos(Math.toRadians(c.lat.coerceIn(-MAX_LAT, MAX_LAT))), 0.01)
         val dLon = c.radiusM / (M_PER_DEG * cosLat)
+        val lat = c.lat.coerceIn(-MAX_LAT, MAX_LAT)
         listOf(
-            (c.lat + dLat).coerceAtMost(MAX_LAT) to c.lon,
-            (c.lat - dLat).coerceAtLeast(-MAX_LAT) to c.lon,
-            c.lat to (c.lon + dLon).coerceIn(-180.0, 180.0),
-            c.lat to (c.lon - dLon).coerceIn(-180.0, 180.0),
+            (lat + dLat).coerceIn(-MAX_LAT, MAX_LAT) to c.lon,
+            (lat - dLat).coerceIn(-MAX_LAT, MAX_LAT) to c.lon,
+            lat to (c.lon + dLon).coerceIn(-180.0, 180.0),
+            lat to (c.lon - dLon).coerceIn(-180.0, 180.0),
         )
     }
 
