@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -523,13 +524,25 @@ internal object Notifications {
      * one. A leftover "still travelling?" prompt was enough to silence the R25 alert. An
      * alert that must be heard is therefore posted when it is the only one of ours.
      */
+    private const val CANCEL_WAIT_MS = 1_500L
+    private const val POLL_MS = 25L
+    private const val SETTLE_MS = 200L
+
     fun clearOthers(context: Context, keepId: Int, onlyChannel: String? = null) {
         runCatching {
             val nm = context.getSystemService(NotificationManager::class.java)
-            nm.activeNotifications
+            val others = nm.activeNotifications
                 .filter { it.id != keepId && it.notification.flags and Notification.FLAG_FOREGROUND_SERVICE == 0 }
                 .filter { onlyChannel == null || it.notification.channelId == onlyChannel }
-                .forEach { nm.cancel(it.tag, it.id) }
+            others.forEach { nm.cancel(it.tag, it.id) }
+            // The cancel is asynchronous, and a post that races it is still grouped with the one
+            // being cancelled: 3 of 15 alerts stayed silent when posted straight after the cancel.
+            // Wait until they are gone (a receiver may take this long; the alert must be heard).
+            val deadline = SystemClock.elapsedRealtime() + CANCEL_WAIT_MS
+            while (SystemClock.elapsedRealtime() < deadline && nm.activeNotifications.any { a -> others.any { it.key == a.key } }) {
+                Thread.sleep(POLL_MS)
+            }
+            if (others.isNotEmpty()) Thread.sleep(SETTLE_MS)
         }
     }
 }

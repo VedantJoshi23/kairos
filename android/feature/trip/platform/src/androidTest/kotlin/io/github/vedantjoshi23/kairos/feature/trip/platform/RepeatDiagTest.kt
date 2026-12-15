@@ -25,7 +25,7 @@ class RepeatDiagTest {
         Channels.ensure(context)
         val adapter = PhoneAlertAdapter(context, AlarmSound(context))
         var silent = 0
-        val n = 15
+        val n = 30
         repeat(n) { i ->
             nm.cancelAll()
             eventually(5_000) { nm.activeNotifications.isEmpty() }
