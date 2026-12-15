@@ -257,7 +257,7 @@ class AlarmContentTest {
         val ok = PreflightInput(
             disclosureRecorded = true, locationPermissionGranted = true, systemLocationOn = true,
             fixSourceAvailable = true, preciseGranted = true, reportedAccuracyM = 8.0,
-            notificationsGranted = true, alarmVolumeAboveZero = true, fullScreenIntentAvailable = true,
+            notificationsGranted = true, alarmVolume = 16, alarmVolumeMax = 16, fullScreenIntentAvailable = true,
             smallestRadiusM = 2_000.0,
         )
         assertEquals(emptyList(), Preflight.check(ok))

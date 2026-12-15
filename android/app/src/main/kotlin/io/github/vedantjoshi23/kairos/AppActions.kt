@@ -71,7 +71,8 @@ internal fun preflightInputOf(ctx: Context, access: LocationAccess, smallestRadi
         preciseGranted = access.precise,
         reportedAccuracyM = null,
         notificationsGranted = NotificationManagerCompat.from(ctx).areNotificationsEnabled(),
-        alarmVolumeAboveZero = audio.getStreamVolume(AudioManager.STREAM_ALARM) > 0,
+        alarmVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM),
+        alarmVolumeMax = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM),
         fullScreenIntentAvailable = if (Build.VERSION.SDK_INT >= 34) nm.canUseFullScreenIntent() else true,
         smallestRadiusM = smallestRadiusM,
     )

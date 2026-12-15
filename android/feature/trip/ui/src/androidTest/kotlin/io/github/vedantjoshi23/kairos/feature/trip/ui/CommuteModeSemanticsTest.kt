@@ -72,7 +72,7 @@ class CommuteModeSemanticsTest {
             PreflightInput(
                 disclosureRecorded = true, locationPermissionGranted = true, systemLocationOn = true,
                 fixSourceAvailable = true, preciseGranted = true, reportedAccuracyM = null,
-                notificationsGranted = true, alarmVolumeAboveZero = true, fullScreenIntentAvailable = true,
+                notificationsGranted = true, alarmVolume = 16, alarmVolumeMax = 16, fullScreenIntentAvailable = true,
                 smallestRadiusM = smallest,
             )
         },

@@ -178,7 +178,7 @@ class ModeChangeTest {
         val nothing = PreflightInput(
             disclosureRecorded = false, locationPermissionGranted = false, systemLocationOn = false,
             fixSourceAvailable = false, preciseGranted = false, reportedAccuracyM = null,
-            notificationsGranted = false, alarmVolumeAboveZero = false, fullScreenIntentAvailable = false,
+            notificationsGranted = false, alarmVolume = 0, alarmVolumeMax = 16, fullScreenIntentAvailable = false,
             smallestRadiusM = 200.0, unplayableToneAlarms = listOf("Grocer A"),
         )
         val atArming = Preflight.check(nothing)

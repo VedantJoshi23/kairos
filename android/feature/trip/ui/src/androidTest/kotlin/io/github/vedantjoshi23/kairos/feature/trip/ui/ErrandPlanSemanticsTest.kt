@@ -70,7 +70,7 @@ class ErrandPlanSemanticsTest {
     private val ready = PreflightInput(
         disclosureRecorded = true, locationPermissionGranted = true, systemLocationOn = true,
         fixSourceAvailable = true, preciseGranted = true, reportedAccuracyM = null,
-        notificationsGranted = true, alarmVolumeAboveZero = true, fullScreenIntentAvailable = true,
+        notificationsGranted = true, alarmVolume = 16, alarmVolumeMax = 16, fullScreenIntentAvailable = true,
         smallestRadiusM = 500.0,
     )
 

@@ -24,9 +24,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
 import io.github.vedantjoshi23.kairos.feature.location.platform.AndroidLocationAccess
+import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmVolume
 import io.github.vedantjoshi23.kairos.feature.trip.domain.Preflight
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightInput
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightItem
+import io.github.vedantjoshi23.kairos.feature.trip.ui.PreflightText
 import io.github.vedantjoshi23.kairos.openPreflightFix
 import io.github.vedantjoshi23.kairos.preflightInputOf
 
@@ -63,7 +65,7 @@ internal object AlarmReadiness {
                 PreflightItem.ALARM_VOLUME,
                 "Alarm volume",
                 PreflightItem.ALARM_VOLUME !in found,
-                if (PreflightItem.ALARM_VOLUME in found) "Muted. Vibration and the screen will still wake you." else "On",
+                volumeStatus(input, PreflightItem.ALARM_VOLUME in found),
             ),
             ReadinessRow(
                 if (noPermission) PreflightItem.LOCATION_PERMISSION else PreflightItem.PRECISION,
@@ -76,6 +78,13 @@ internal object AlarmReadiness {
                 },
             ),
         )
+    }
+
+    /** "On", "Muted. ...", or "Alarm volume is low (1 of 16). ..." (DIV-026); a warning, never a block. */
+    private fun volumeStatus(input: PreflightInput, warn: Boolean): String {
+        if (!warn) return "On"
+        val volume = AlarmVolume(input.alarmVolume, input.alarmVolumeMax)
+        return if (volume.muted) "Muted. Vibration and the screen will still wake you." else PreflightText.volume(volume)
     }
 
     /** What "Fix" says to TalkBack: the row's name, never just "Fix". */

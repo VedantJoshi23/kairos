@@ -39,7 +39,7 @@ class PlayServicesPreflightTest {
             preciseGranted = true,
             reportedAccuracyM = null,
             notificationsGranted = true,
-            alarmVolumeAboveZero = true,
+            alarmVolume = 16, alarmVolumeMax = 16,
             fullScreenIntentAvailable = true,
             smallestRadiusM = 2_000.0,
         ),

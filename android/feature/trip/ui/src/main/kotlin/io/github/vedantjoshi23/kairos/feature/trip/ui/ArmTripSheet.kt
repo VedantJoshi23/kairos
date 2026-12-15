@@ -73,6 +73,7 @@ import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmContent
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmTriggerMode
+import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmVolume
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ArrivalPolicy
 import io.github.vedantjoshi23.kairos.feature.trip.domain.BundledTone
 import io.github.vedantjoshi23.kairos.feature.trip.domain.DistanceFormat
@@ -688,17 +689,25 @@ object PreflightText {
         PreflightItem.FIX_SOURCE -> "Google Play services is required for location"
         PreflightItem.PRECISION -> "allow precise location so short distances work"
         PreflightItem.NOTIFICATIONS -> "allow notifications so the alarm can ring"
-        PreflightItem.ALARM_VOLUME -> "alarm volume is 0; vibration and the screen will still wake you"
+        PreflightItem.ALARM_VOLUME -> "alarm volume is low; vibration and the screen will still wake you"
         PreflightItem.FULL_SCREEN_INTENT -> "full-screen alarms are off; a loud heads-up alarm will be used"
         PreflightItem.ALARM_TONE -> "a chosen alarm tone can't be played; the Kairos tone will ring instead"
     }
 
     /** The R28 tone warning with the alarm names (FEAT-ALARM-CUSTOMISATION §3). */
     fun finding(f: PreflightFinding): String = when {
+        f.item == PreflightItem.ALARM_VOLUME && f.volume != null -> volume(checkNotNull(f.volume))
         f.item != PreflightItem.ALARM_TONE || f.alarmNames.isEmpty() -> sentence(f.item)
         f.alarmNames.size == 1 -> "${f.alarmNames.single()}'s tone can't be played. The Kairos tone will ring instead."
         else -> "The tones for ${f.alarmNames.dropLast(1).joinToString(", ")} and ${f.alarmNames.last()} can't be played. " +
             "The Kairos tone will ring instead."
+    }
+
+    /** The alarm-volume warning, naming the level (DIV-026): "Alarm volume is low (1 of 16). ...". */
+    fun volume(v: AlarmVolume): String = if (v.muted) {
+        "Alarm volume is muted. Vibration and the screen will still wake you."
+    } else {
+        "Alarm volume is low (${v.level} of ${v.max}). You may not hear the alarm. Vibration and the screen will still wake you."
     }
 
     /** [of] as a sentence: capitalised, ending with a full stop (UX-BRIEF §3.5). */

@@ -9,7 +9,7 @@ class PoliciesTest {
     private val allGood = PreflightInput(
         disclosureRecorded = true, locationPermissionGranted = true, systemLocationOn = true,
         fixSourceAvailable = true, preciseGranted = true, reportedAccuracyM = 8.0,
-        notificationsGranted = true, alarmVolumeAboveZero = true, fullScreenIntentAvailable = true,
+        notificationsGranted = true, alarmVolume = 16, alarmVolumeMax = 16, fullScreenIntentAvailable = true,
         smallestRadiusM = 2_000.0,
     )
 
@@ -63,12 +63,32 @@ class PoliciesTest {
 
     @Test
     fun r26_degradeWithWarningOnlyWhereAChannelRemains() {
-        val volume = Preflight.check(allGood.copy(alarmVolumeAboveZero = false))
-        assertEquals(listOf(PreflightFinding(PreflightItem.ALARM_VOLUME, Severity.WARN)), volume)
+        val volume = Preflight.check(allGood.copy(alarmVolume = 0, alarmVolumeMax = 16))
+        assertEquals(listOf(PreflightFinding(PreflightItem.ALARM_VOLUME, Severity.WARN, volume = AlarmVolume(0, 16))), volume)
         assertTrue(Preflight.canStart(volume))
         val fsi = Preflight.check(allGood.copy(fullScreenIntentAvailable = false))
         assertEquals(listOf(PreflightFinding(PreflightItem.FULL_SCREEN_INTENT, Severity.WARN)), fsi)
         assertTrue(Preflight.canStart(fsi))
+    }
+
+    @Test
+    fun div026_volumeWarnsBelowAQuarterOfMaxAndNeverBlocks() {
+        fun findings(level: Int, max: Int) = Preflight.check(allGood.copy(alarmVolume = level, alarmVolumeMax = max))
+        assertTrue(findings(0, 16).single().volume!!.muted)
+        for (level in listOf(1, 3)) {
+            val f = findings(level, 16)
+            assertEquals(listOf(PreflightFinding(PreflightItem.ALARM_VOLUME, Severity.WARN, volume = AlarmVolume(level, 16))), f)
+            assertFalse(f.single().volume!!.muted)
+            assertTrue(Preflight.canStart(f))
+        }
+        // Exactly a quarter, and above, is fine.
+        assertEquals(emptyList(), findings(4, 16))
+        assertEquals(emptyList(), findings(16, 16))
+        // Other maxima: 1 of 7 is under a quarter, 2 of 7 is not (2 * 4 = 8 >= 7).
+        assertEquals(1, findings(1, 7).size)
+        assertEquals(emptyList(), findings(2, 7))
+        // A device that reports a maximum of 0 still warns when muted, and never divides.
+        assertEquals(1, findings(0, 0).size)
     }
 
     @Test

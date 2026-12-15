@@ -284,7 +284,7 @@ documents:
     title: "Kairos — Feature: Arrival Alarm"
     path: knowledge/features/FEAT-ARRIVAL-ALARM.md
     status: Frozen
-    version: 1.2.0
+    version: 1.2.1
     milestone: M6
   - id: FEAT-LOCATION-CONSENT
     title: "Kairos — Feature: Location Disclosure, Consent & Collection Scope"

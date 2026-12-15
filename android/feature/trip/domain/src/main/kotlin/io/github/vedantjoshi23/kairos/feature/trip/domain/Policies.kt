@@ -143,7 +143,25 @@ enum class PreflightItem {
 enum class Severity { BLOCK, WARN }
 
 /** [alarmNames] names the alarms an [PreflightItem.ALARM_TONE] finding is about. */
-data class PreflightFinding(val item: PreflightItem, val severity: Severity, val alarmNames: List<String> = emptyList())
+data class PreflightFinding(
+    val item: PreflightItem,
+    val severity: Severity,
+    val alarmNames: List<String> = emptyList(),
+    /** The alarm-stream level an [PreflightItem.ALARM_VOLUME] finding is about, so the text can name it (DIV-026). */
+    val volume: AlarmVolume? = null,
+)
+
+/** The alarm stream's [level] out of its [max] (as read from the AudioManager). */
+data class AlarmVolume(val level: Int, val max: Int) {
+    val muted: Boolean get() = level <= 0
+
+    /** Muted, or below a quarter of the maximum (FEAT-ARRIVAL-ALARM v1.2.1 section 3). A warning, never a block. */
+    val low: Boolean get() = muted || level * LOW_FRACTION_DENOMINATOR < max
+
+    private companion object {
+        const val LOW_FRACTION_DENOMINATOR = 4
+    }
+}
 
 data class PreflightInput(
     val disclosureRecorded: Boolean,
@@ -153,7 +171,9 @@ data class PreflightInput(
     val preciseGranted: Boolean,
     val reportedAccuracyM: Double?,
     val notificationsGranted: Boolean,
-    val alarmVolumeAboveZero: Boolean,
+    /** The alarm stream's level and maximum; a warning when muted or under a quarter (never a block). */
+    val alarmVolume: Int,
+    val alarmVolumeMax: Int,
     val fullScreenIntentAvailable: Boolean,
     val smallestRadiusM: Double,
     /** Names of the alarms whose chosen tone could not be opened (R28 pre-flight tone check). */
@@ -180,7 +200,8 @@ object Preflight {
             add(PreflightFinding(PreflightItem.PRECISION, severity))
         }
         if (!input.notificationsGranted) add(PreflightFinding(PreflightItem.NOTIFICATIONS, Severity.BLOCK))
-        if (!input.alarmVolumeAboveZero) add(PreflightFinding(PreflightItem.ALARM_VOLUME, Severity.WARN))
+        val volume = AlarmVolume(input.alarmVolume, input.alarmVolumeMax)
+        if (volume.low) add(PreflightFinding(PreflightItem.ALARM_VOLUME, Severity.WARN, volume = volume))
         if (!input.fullScreenIntentAvailable) add(PreflightFinding(PreflightItem.FULL_SCREEN_INTENT, Severity.WARN))
         // Never a block: the bundled fallback tone rings instead (R28; DOM-TRIP Invariant 16).
         if (input.unplayableToneAlarms.isNotEmpty()) {

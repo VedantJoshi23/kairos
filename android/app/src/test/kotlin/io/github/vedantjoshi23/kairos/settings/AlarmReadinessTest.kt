@@ -17,7 +17,7 @@ class AlarmReadinessTest {
         preciseGranted = true,
         reportedAccuracyM = null,
         notificationsGranted = true,
-        alarmVolumeAboveZero = true,
+        alarmVolume = 16, alarmVolumeMax = 16,
         fullScreenIntentAvailable = true,
         smallestRadiusM = 1_000.0,
     )
@@ -31,7 +31,7 @@ class AlarmReadinessTest {
     @Test fun eachInputFailsItsOwnRowAndNoOther() {
         assertEquals(listOf(false, true, true, true), AlarmReadiness.rows(ready.copy(notificationsGranted = false)).map { it.ok })
         assertEquals(listOf(true, false, true, true), AlarmReadiness.rows(ready.copy(fullScreenIntentAvailable = false)).map { it.ok })
-        assertEquals(listOf(true, true, false, true), AlarmReadiness.rows(ready.copy(alarmVolumeAboveZero = false)).map { it.ok })
+        assertEquals(listOf(true, true, false, true), AlarmReadiness.rows(ready.copy(alarmVolume = 0)).map { it.ok })
         assertEquals(listOf(true, true, true, false), AlarmReadiness.rows(ready.copy(preciseGranted = false)).map { it.ok })
     }
 
@@ -50,5 +50,15 @@ class AlarmReadinessTest {
 
     @Test fun theFixIsNamedForItsRow() {
         assertEquals("Fix notifications", AlarmReadiness.fixDescription(AlarmReadiness.rows(ready).first()))
+    }
+
+    @Test fun lowVolumeNamesTheLevelAndMutedSaysMuted() {
+        fun status(level: Int) = AlarmReadiness.rows(ready.copy(alarmVolume = level))[2]
+        assertEquals("Muted. Vibration and the screen will still wake you.", status(0).status)
+        val low = status(1)
+        assertFalse(low.ok)
+        assertTrue(low.status.startsWith("Alarm volume is low (1 of 16)."), low.status)
+        assertFalse(status(3).ok)
+        assertTrue(status(4).ok)
     }
 }

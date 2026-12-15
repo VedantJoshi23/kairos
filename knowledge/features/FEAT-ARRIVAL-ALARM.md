@@ -1,13 +1,13 @@
 ---
 id: FEAT-ARRIVAL-ALARM
 title: "Kairos — Feature: Arrival Alarm"
-version: 1.2.0
+version: 1.2.1
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-12-10
+updated: 2026-12-15
 milestone: M6
 category: Features
 priority: Critical
@@ -42,6 +42,8 @@ complexity: High
 
 ## Feature: Arrival Alarm
 
+> **v1.2.1 is Frozen** (2026-12-15, DIV-026, KC-282): a low alarm volume now warns. Pre-approved by the owner proxy in EVD-101.
+>
 > **v1.2.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
 > FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
 
@@ -89,7 +91,7 @@ add no module dependency.
 - [ ]   - Play services missing or outdated without the LocationManager fallback: **block** (a trip never starts without fixes);
 - [ ]   - approximate-only accuracy: **block** any radius below the reported accuracy (R26);
 - [ ]   - notifications denied: **block**, because there is no reliable alert channel;
-- [ ]   - alarm volume 0: **degrade with a warning**, because vibration and visual still fire (Law 14);
+- [ ]   - alarm volume 0, or below a quarter of the alarm stream's maximum *(v1.2.1)*: **degrade with a warning**, never a block, because vibration and visual still fire (Law 14). The warning names the level ("Alarm volume is low (1 of 16)") and its Fix opens sound settings;
 - [ ]   - full-screen intent unavailable: **degrade with a warning** to a heads-up notification with looping audio and vibration.
 - [ ] Starting inside a radius shows the R4 dialog. 'Arm anyway' fires at the arrival distance (R17), which is shown.
 - [ ] **Arrival:** the foreground service rings on USAGE_ALARM, **looping until dismissed**, with the Law 14 vibration **repeating until dismissal** and a full-screen or heads-up visual.
@@ -176,3 +178,5 @@ Result: passes (KC-166).
 *Revision 1.1.0 (2026-12-10): multiple stops per trip and alarm content (EVD-058; ADR-0011; FEAT-ERRAND-TRIP; FEAT-ALARM-CUSTOMISATION). Additive: a one-stop trip behaves exactly as v1.0.1. Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).*
 
 *Revision 1.2.0 (2026-12-10): the mode is preselected from the commute mode, the hints are visible, and mid-trip mode changes follow DOM-TRIP Invariant 18 (EVD-062; ADR-0014; FEAT-COMMUTE-MODE). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).*
+
+*Revision 1.2.1 (2026-12-15): the pre-flight volume warning covers a low alarm volume, below a quarter of the maximum, and not only 0 (DIV-026; KC-282). Wording and threshold only; nothing blocks. Pre-approved by the owner proxy (EVD-101).*
