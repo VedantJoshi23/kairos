@@ -83,6 +83,12 @@ internal object SafetyDevice {
     fun activeNotification(id: Int): StatusBarNotification? =
         context.getSystemService(NotificationManager::class.java).activeNotifications.firstOrNull { it.id == id }
 
+    /** For failure messages: this app's posted notifications with their ids, channels and group keys. */
+    fun postedSummary(): String =
+        context.getSystemService(NotificationManager::class.java).activeNotifications.joinToString("\n") {
+            "id=${it.id} tag=${it.tag} ch=${it.notification.channelId} flags=0x${Integer.toHexString(it.notification.flags)} group=${it.groupKey.substringAfterLast('|')}"
+        }
+
     /** Lines of the pending-alarm section of `dumpsys alarm` that belong to this package. */
     fun pendingAlarmLines(): List<String> {
         // A pending alarm prints as "ELAPSED_WAKEUP #10: Alarm{ec8b47 type 2 origWhen 947876 whenElapsed 947876 <pkg>}";

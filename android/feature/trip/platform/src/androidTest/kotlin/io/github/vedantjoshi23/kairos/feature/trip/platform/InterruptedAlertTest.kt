@@ -97,7 +97,7 @@ class InterruptedAlertTest {
             adapter.raise(Alert(AlertKind.STALE_TRIP_PROMPT, TripId("e0-trip")))
             assertTrue("The prompt was not posted", eventually { SafetyDevice.activeNotification(PhoneAlertAdapter.notificationId(Alert(AlertKind.STALE_TRIP_PROMPT, TripId("e0-trip")))) != null })
             InterruptedNotifier.raise(context, "E0 test stop")
-            assertTrue("No sound for the interrupted alert beside a prompt", eventually { SafetyDevice.alarmPlaybackActive() })
+            assertTrue("No sound for the interrupted alert beside a prompt:\n" + SafetyDevice.postedSummary(), eventually { SafetyDevice.alarmPlaybackActive() })
             assertTrue("No vibration for the interrupted alert beside a prompt:\n" + SafetyDevice.currentVibration(), eventually { SafetyDevice.vibratingForUs() })
         } finally {
             context.getSystemService(NotificationManager::class.java).cancelAll()
