@@ -66,7 +66,7 @@ class GuidanceFixFeedTest {
     private val hints = Hints()
 
     private fun wired(): CoroutineScope =
-        CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { wireGuidanceFixes(guidance, feed, it, tripFixes, tripActive, hints) }
+        CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { wireGuidanceFixes(feed, it, tripFixes, guidingSignal(guidance, tripActive), hints) }
 
     @Test fun aFixBothStreamsCarryReachesGuidanceOnce() {
         feed.offer(fix(1_000))

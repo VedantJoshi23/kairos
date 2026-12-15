@@ -2,12 +2,9 @@ package io.github.vedantjoshi23.kairos
 
 import android.os.SystemClock
 import io.github.vedantjoshi23.kairos.core.config.GatewayTransport
-import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.location.api.SamplingHints
 import io.github.vedantjoshi23.kairos.feature.routing.api.GuidanceApi
-import io.github.vedantjoshi23.kairos.feature.routing.domain.GuidanceAnswer
 import io.github.vedantjoshi23.kairos.feature.routing.domain.GuidanceController
-import io.github.vedantjoshi23.kairos.feature.routing.domain.GuidancePort
 import io.github.vedantjoshi23.kairos.feature.routing.domain.GuidanceVoice
 import io.github.vedantjoshi23.kairos.feature.routing.platform.GatewayGuidancePort
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
@@ -28,12 +25,6 @@ import kotlinx.coroutines.launch
  * (fixes are handed to it, Law 3) and nothing flows back into the trip: the
  * alarm path never waits on, or is changed by, guidance (Laws 1 and 2).
  */
-
-/** A guidance port that sends nothing until the v1.1.0 disclosure is in force (FEAT-LOCATION-CONSENT v1.1.0 §3; Law 5). */
-class GatedGuidancePort(private val inner: GuidancePort, private val allowed: () -> Boolean) : GuidancePort {
-    override suspend fun guide(origin: LatLng, stops: List<LatLng>, profile: String): GuidanceAnswer =
-        if (allowed()) inner.guide(origin, stops, profile) else GuidanceAnswer.Failed
-}
 
 /**
  * Wires [guidance] to the trip: the voice is silenced the moment any alert rings
@@ -59,6 +50,6 @@ fun buildGuidance(transport: GatewayTransport, voice: GuidanceVoice, hints: Samp
     val controller = GuidanceController(GatedGuidancePort(GatewayGuidancePort(transport), allowed), voice, scope) { SystemClock.elapsedRealtime() }
     wireGuidance(controller, scope, alarmRingingSignal(), TripService.active)
     val feed = GuidanceFixFeed(controller)
-    wireGuidanceFixes(controller, feed, scope, TripService.fixes, TripService.active, hints)
+    wireGuidanceFixes(feed, scope, TripService.fixes, guidingSignal(controller, TripService.active), hints)
     return GuidanceApp(controller, feed)
 }
