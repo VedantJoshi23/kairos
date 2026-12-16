@@ -61,7 +61,7 @@ object StraightLineOrder {
         (listOfNotNull(origin) + ordered).zipWithNext { a, b -> Geo.distanceMeters(a, b) }.sum()
 
     /** Appended to a label when the user's own order is already as short as the suggestion (DIV-028). */
-    const val KEPT_SUFFIX = "your order is already the shortest"
+    const val KEPT_SUFFIX = "no shorter order found"
 
     /** The cause with no gateway answer: Rail always, otherwise no network (DIV-010 ruling). */
     fun causeWithoutGateway(mode: RouteMode): StraightLineCause =

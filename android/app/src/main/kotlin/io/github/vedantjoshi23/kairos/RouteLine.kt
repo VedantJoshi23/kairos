@@ -60,18 +60,19 @@ fun wantsRoadRoute(stops: List<PathStop>, mode: RouteMode, hasFix: Boolean): Boo
  * Where a road line starts (ADR-0012 point 2: a route request goes out on a user action or a
  * stop edit, never polled). The origin is the fix held when the stops, their order, the mode
  * or the consent last changed, or the first fix after that. A walk along the line asks nothing,
- * but once the fix is more than [REANCHOR_M] from the held origin (the same tolerance as
- * `RouteMemo`) the origin moves to it, so the line starts at "You" again (bug 7); the client's
- * request budget bounds how often that can ask. A straight line (Rail, or no consent) has no
+ * but with no trip running, once the fix is more than [REANCHOR_M] from the held origin (the same
+ * tolerance as `RouteMemo`) the origin moves to it, so the line starts at "You" again (bug 7). During
+ * a trip (`reanchor = false`) the origin is held: re-anchoring would send the live position to the
+ * gateway about every 150 m, which is polling (ADR-0012 point 2, DIV-028 R1). A straight line (Rail, or no consent) has no
  * request to save and follows the fix.
  */
 class PathOrigin {
     private var held: LatLng? = null
 
-    fun of(me: LatLng?, followsFix: Boolean): LatLng? {
+    fun of(me: LatLng?, followsFix: Boolean, reanchor: Boolean = true): LatLng? {
         if (followsFix) return me
         val h = held
-        if (h == null || (me != null && Geo.distanceMeters(h, me) > REANCHOR_M)) held = me ?: h
+        if (h == null || (reanchor && me != null && Geo.distanceMeters(h, me) > REANCHOR_M)) held = me ?: h
         return held
     }
 
@@ -87,9 +88,9 @@ class PathOrigin {
  * in, and [RoutingApi] answers repeats from memory.
  */
 @Composable
-fun rememberErrandPath(routing: RoutingApi, me: LatLng?, stops: List<PathStop>, mode: RouteMode, roadAllowed: Boolean): MultiRoute? {
+fun rememberErrandPath(routing: RoutingApi, me: LatLng?, stops: List<PathStop>, mode: RouteMode, roadAllowed: Boolean, tripActive: Boolean = false): MultiRoute? {
     val anchor = remember(stops, mode, roadAllowed) { PathOrigin() }
-    val origin = anchor.of(me, followsFix = mode == RouteMode.RAIL || !roadAllowed)
+    val origin = anchor.of(me, followsFix = mode == RouteMode.RAIL || !roadAllowed, reanchor = !tripActive)
     var route by remember { mutableStateOf<MultiRoute?>(null) }
     LaunchedEffect(routing, origin, stops, mode, roadAllowed) {
         route = if (stops.isEmpty()) null else routing.multiRoute(origin, stops.map { it.position }, mode)

@@ -6491,6 +6491,44 @@ claims:
     investigation: technical-architecture
 ```
 
+## EVD-107
+
+```yaml
+id: EVD-107
+type: decision
+source: >
+  Implementation of the owner-proxy orders R1 to R4, L1 and L2 (DIV-028, DIV-029; EVD-106,
+  KC-304, KC-305) on m8/bugbash, 2026-12-16: the diffs and their tests.
+claims:
+  - id: KC-306
+    statement: >
+      The order for R4 (keep min(2, far results) of the last places of the limit for results
+      beyond 100 km) and its worked example disagree. The rule's formula keeps limit minus
+      min(2, far.size) near results, so 30 near results plus one far city at limit 8 returns
+      7 near results and then the city, not 6 near, the city and a near one (that would need
+      two reserved places with one far result). The rule was followed. The existing ISKCON
+      test, which expected Mumbai, Juhu, Toronto at limit 3, also disagrees with the rule
+      (two far results hold two of three places, giving Mumbai, Toronto, Belagavi); it now
+      asserts the rule at limit 3 and the near-first order at limit 4.
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-107, EVD-106]
+    investigation: technical-architecture
+    notes: >
+      If the owner proxy meant two reserved places whenever any far result exists, the change
+      is one line (reserve = if (far.isEmpty()) 0 else 2) and the ParsersTest expectation.
+  - id: KC-307
+    statement: >
+      The route origin is held during a trip in code: PathOrigin.of takes reanchor, and
+      rememberErrandPath passes reanchor = !tripActive. The credit button is driven by one
+      flag on SheetCover (creditLifted, written by the map from the same 44 dp rule that
+      lifts its credit row), so the sheet and the map never show the credit twice or neither.
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-107, EVD-106]
+    investigation: technical-architecture
+```
+
 ## Open Questions and Gaps (per OV-000 gap detection)
 
 Ranked by how much they block downstream work.

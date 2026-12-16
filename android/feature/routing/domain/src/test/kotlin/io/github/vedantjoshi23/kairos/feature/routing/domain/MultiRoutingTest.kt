@@ -84,6 +84,8 @@ class MultiRoutingTest {
         val s = r.suggestOrder(you, listOf(a, b, c), RouteMode.WALK)
         assertEquals(listOf(0, 1, 2), s.order)
         assertEquals(GatewayRouting.KEPT_ORDER_LABEL, s.label)
+        assertEquals("No shorter order found by road", s.label, "DIV-028 R2 wording")
+        assertEquals("no shorter order found", StraightLineOrder.KEPT_SUFFIX)
         assertNull(s.cause)
     }
 

@@ -212,8 +212,9 @@ private fun awaited(stop: StopPlan, number: Int): AwaitedStop = AwaitedStop(stop
 
 /**
  * The errand sheets (FEAT-ERRAND-TRIP §3): the plan, the stop editor, and during a trip the
- * stop list, a stop's editor and a new stop. Each is a full-height modal sheet like the arm
- * form (UX-BRIEF §3.5). [trip] is the running trip, if any.
+ * stop list, a stop's editor and a new stop. The plan and the stop editors open half-height,
+ * with the map and its credit in view, and expand to full height, like the arm form (UX-BRIEF
+ * §3.5; DIV-029); the trip's stop list stays full height. [trip] is the running trip, if any.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

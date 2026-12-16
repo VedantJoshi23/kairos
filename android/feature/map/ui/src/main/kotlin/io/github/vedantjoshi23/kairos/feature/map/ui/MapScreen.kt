@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -40,6 +41,15 @@ import io.github.vedantjoshi23.kairos.feature.map.platform.Overlay
 @Stable
 class SheetCover {
     var px by mutableIntStateOf(0)
+
+    /** Set by the map: its credit row rides above the sheet (44 dp or more of map shows above it). */
+    var creditLifted by mutableStateOf(false)
+
+    /** Opens the map credits dialog, for a sheet that leaves too little map for the credit (DIV-029 L1). */
+    var onShowCredits: () -> Unit = {}
+
+    /** True while a sheet is open and the map's credit is not lifted above it: the sheet carries the credit itself. */
+    val needsOwnCredit: Boolean get() = px > 0 && !creditLifted
 }
 
 /** The locate-me button's state (UX-BRIEF §3.2). RECENTRE: during a trip, after a pan, it brings the camera back and resumes following. */
@@ -119,6 +129,8 @@ fun MapScreen(
             onCameraIdle = onCameraIdle,
             onBearingChange = { bearing = it },
         )
+        val creditLifted = metrics.creditLifted(sheetCover.px, LocalDensity.current)
+        SideEffect { sheetCover.creditLifted = creditLifted }
         StatusBarScrim(light = skins.selected?.isLight != false)
         MapTopChrome(
             searchBar = searchBar,

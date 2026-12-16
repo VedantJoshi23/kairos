@@ -135,12 +135,31 @@ internal class ArmFlow(private val contextOf: () -> PlanContext) {
     }
 }
 
+/** What an InsideStop shows: "Stop N" alone for a default name, else "Stop N · name". */
+private fun InsideStop.heading(): String =
+    "Stop ${index + 1}".let { if (name == PlanRules.defaultName(index + 1)) it else "$it \u00b7 $name" }
+
+/**
+ * The dialog body (DIV-028 R3). One stop reads as before; two or more get one line per stop with
+ * that stop's own arrival distance, so the single shared value is gone.
+ */
+internal fun insideDialogText(asks: List<InsideStop>): String {
+    val one = asks.singleOrNull()
+    if (one != null) {
+        val arrival = DistanceFormat.radius(ArrivalPolicy.forRadii(one.mode, one.radiiM))
+        return "Change the distance, or arm anyway. It will then ring when you're about $arrival away."
+    }
+    val lines = asks.joinToString("\n") {
+        "${it.heading()}: within ${DistanceFormat.radius(it.withinM)}, rings at about ${DistanceFormat.radius(ArrivalPolicy.forRadii(it.mode, it.radiiM))}"
+    }
+    return "$lines\n\nChange the distance, or arm anyway. Each stop will then ring at the distance shown."
+}
+
 /** The one R4 dialog (FEAT-ARRIVAL-ALARM §3; UX-BRIEF §3.5 copy, with each stop's name). */
 @Composable
 internal fun InsideDialog(flow: ArmFlow) {
     val asks = flow.asking
     val first = asks.maxByOrNull { it.withinM } ?: return
-    val arrival = DistanceFormat.radius(asks.maxOf { ArrivalPolicy.forRadii(it.mode, it.radiiM) })
     AlertDialog(
         onDismissRequest = { flow.changeDistance() },
         title = {
@@ -150,12 +169,7 @@ internal fun InsideDialog(flow: ArmFlow) {
             }
             Text(title)
         },
-        text = {
-            Text(
-                (if (asks.size == 1) "" else asks.joinToString("\n", postfix = "\n\n") { "${it.name}: within ${DistanceFormat.radius(it.withinM)}" }) +
-                    "Change the distance, or arm anyway. It will then ring when you're about $arrival away.",
-            )
-        },
+        text = { Text(insideDialogText(asks)) },
         confirmButton = { TextButton(onClick = { flow.armAnyway() }) { Text("Arm anyway") } },
         dismissButton = { TextButton(onClick = { flow.changeDistance() }) { Text("Change distance") } },
     )

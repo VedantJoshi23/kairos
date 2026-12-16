@@ -36,7 +36,9 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosTheme
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmTriggerMode
+import io.github.vedantjoshi23.kairos.feature.trip.domain.ArrivalPolicy
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ChecklistItem
+import io.github.vedantjoshi23.kairos.feature.trip.domain.DistanceFormat
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ItemId
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PlanRules
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightInput
@@ -213,6 +215,24 @@ class ErrandPlanSemanticsTest {
         assertEquals(listOf(AlarmTriggerMode.PENDING_ARRIVAL), plans[0].alarms.map { it.triggerMode })
         assertEquals(listOf(AlarmTriggerMode.PENDING_ARRIVAL), plans[1].alarms.map { it.triggerMode })
         assertEquals(listOf(AlarmTriggerMode.RADIUS), plans[2].alarms.map { it.triggerMode })
+    }
+
+    /** DIV-028 R3: one line per stop, each with its own arrival distance; the shared value is gone. */
+    @Test
+    fun severalStopsInsideListEachWithItsOwnRingingDistance() {
+        val wide = ArrivalPolicy.forRadii(TravelMode.DRIVE, listOf(5_000.0))
+        val narrow = ArrivalPolicy.forRadii(TravelMode.DRIVE, listOf(300.0))
+        assertTrue("the two stops must ring at different distances for this test", wide != narrow)
+        val stops = listOf(
+            draft("A", 19.01).copy(alarms = listOf(AlarmDraft(0, 5_000.0))),
+            draft("B", 19.02).copy(alarms = listOf(AlarmDraft(0, 300.0))),
+        )
+        show { Plan(stops.toMutableList(), context = context(mapOf(19.01 to 100.0, 19.02 to 100.0)), mode = TravelMode.DRIVE) }
+        rule.onNodeWithContentDescription("Start trip with 2 stops").performClick()
+        rule.onNodeWithText("Stop 1 \u00b7 A: within ${DistanceFormat.radius(5_000.0)}, rings at about ${DistanceFormat.radius(wide)}", substring = true).assertExists()
+        rule.onNodeWithText("Stop 2 \u00b7 B: within ${DistanceFormat.radius(300.0)}, rings at about ${DistanceFormat.radius(narrow)}", substring = true).assertExists()
+        rule.onNodeWithText("Each stop will then ring at the distance shown.", substring = true).assertExists()
+        rule.onAllNodesWithText("It will then ring when you're about", substring = true).assertCountEquals(0)
     }
 
     @Test

@@ -49,6 +49,16 @@ class RouteLineTest {
         assertEquals(ankleshwar, PathOrigin().of(ankleshwar, followsFix = true))
     }
 
+    /** DIV-028 R1: during a trip the origin is held, so the live position is not sent to the gateway every 150 m. */
+    @Test fun duringATripTheOriginIsHeldWhateverTheDistance() {
+        val held = PathOrigin()
+        assertEquals(you, held.of(you, followsFix = false, reanchor = false))
+        assertEquals(you, held.of(ankleshwar, followsFix = false, reanchor = false), "a fix 300 m or more away returns the held origin")
+        val free = PathOrigin()
+        assertEquals(you, free.of(you, followsFix = false, reanchor = true))
+        assertEquals(ankleshwar, free.of(ankleshwar, followsFix = false, reanchor = true), "with no trip the fix re-anchors")
+    }
+
     @Test fun aRoadRouteShowsLegEstimatesAttributionAndDrawsItsGeometrySolid() {
         val stops = listOf(PathStop("destination", "Ankleshwar Junction", ankleshwar))
         val geometry = listOf(you, LatLng(22.3, 73.18), ankleshwar)

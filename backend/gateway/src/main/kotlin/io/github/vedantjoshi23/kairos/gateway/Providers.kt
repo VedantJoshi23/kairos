@@ -352,14 +352,20 @@ internal fun <T> thin(points: List<T>, max: Int): List<T> {
 
 /**
  * Photon's answer with the results near [bias] (within [Providers.LOCAL_RADIUS_M]) first, each group in
- * Photon's own order, cut to [limit]. With no bias, Photon's order stands. Nothing is dropped unless the
- * answer is longer than [limit] (the client asked for that many).
+ * Photon's own order, cut to [limit]. The last min(2, far results) places of the limit are kept for results
+ * beyond that radius, in Photon's order (DIV-028 R4), so a far match is never crowded out entirely; if fewer far
+ * results exist than slots, near results fill the rest. With no bias, Photon's order stands. Nothing is
+ * dropped unless the answer is longer than [limit] (the client asked for that many).
  */
 internal fun localFirst(places: List<PlaceDto>, bias: Point?, limit: Int): List<PlaceDto> {
     if (bias == null) return places.take(limit)
     val (near, far) = places.partition { distanceM(bias.lat, bias.lon, it.lat, it.lon) <= Providers.LOCAL_RADIUS_M }
-    return (near + far).take(limit)
+    val reserve = minOf(FAR_RESERVE, far.size)
+    val keptNear = near.take(limit - reserve)
+    return keptNear + far.take(limit - keptNear.size)
 }
+
+private const val FAR_RESERVE = 2
 
 private fun distanceM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
     val r = 6_371_000.0

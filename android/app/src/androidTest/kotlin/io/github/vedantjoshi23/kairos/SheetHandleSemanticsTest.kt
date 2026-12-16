@@ -7,13 +7,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosTheme
 import io.github.vedantjoshi23.kairos.feature.map.ui.SheetCover
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -50,5 +55,18 @@ class SheetHandleSemanticsTest {
         show(cover, FormSheetExpansion())
         rule.waitForIdle()
         assertTrue("cover was ${cover.px}", cover.px > 0)
+    }
+
+    /** DIV-029 L1: with under 44 dp of map above the sheet the handle row carries the credit and it opens the dialog. */
+    @Test fun creditButtonShowsOnlyWhenTheMapCreditIsNotLifted() {
+        var opened = 0
+        val cover = SheetCover().also { it.onShowCredits = { opened++ } }
+        show(cover, FormSheetExpansion())
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Map credits").assertExists().assertTouchHeightIsEqualTo(48.dp).performClick()
+        assertEquals(1, opened)
+        cover.creditLifted = true
+        rule.waitForIdle()
+        rule.onAllNodesWithContentDescription("Map credits").assertCountEquals(0)
     }
 }

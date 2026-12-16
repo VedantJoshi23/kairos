@@ -137,7 +137,7 @@ class GatewayRouting(
         const val ROAD_ORDER_LABEL = "Suggested order by road"
 
         /** The suggestion was no shorter than the user's own order, so that order stays (DIV-028). */
-        const val KEPT_ORDER_LABEL = "Your order is already the shortest by road"
+        const val KEPT_ORDER_LABEL = "No shorter order found by road"
 
         /** The straight line when the road router was asked and could not answer (DIV-010 ruling). */
         const val UNAVAILABLE_LINE_LABEL = "Straight line (road route unavailable)"

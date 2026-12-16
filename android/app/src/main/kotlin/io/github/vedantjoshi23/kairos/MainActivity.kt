@@ -392,7 +392,7 @@ class MainActivity : ComponentActivity() {
             { ErrandTripSummary(tripStopViews(t, me?.position)) { errand.sheet = ErrandSheet.TripStops } }
         }
 
-        val sheetCover = remember { SheetCover() }
+        val sheetCover = remember { SheetCover() }.also { it.onShowCredits = { showCredits = true } }
         val lightMap = if (searchOpen) themeBarsLight() else skin?.isLight ?: true
         // Re-asserted on every composition: sheets and dialogs can reset the bar appearance (EVD-057).
         SideEffect { applyBarAppearance(window, lightMap) }
@@ -521,7 +521,7 @@ class MainActivity : ComponentActivity() {
             else -> emptyList()
         }
         val pathMode = (runningTrip?.mode ?: commuteMode ?: TravelMode.WALK).routeMode()
-        val errandRoute = rememberErrandPath(routing, me?.position, pathStops, pathMode, routeConsent.allowed == true)
+        val errandRoute = rememberErrandPath(routing, me?.position, pathStops, pathMode, routeConsent.allowed == true, tripActive)
         val errandPath = pathView(errandRoute, startsAtYou(errandRoute, pathStops), pathStops)
         // FEAT-LOCATION-CONSENT v1.1.0 §3: the new wording comes before the first route request.
         RouteConsentPrompt(routeConsent, wantsRoadRoute(pathStops, pathMode, me != null), otherDisclosureOpen = showDisclosure) { disclosed = true }

@@ -69,7 +69,21 @@ class ParsersTest {
         val juhu = PlaceDto("ISKCON Juhu Temple", "Mumbai", 19.1, 72.83)
         val mumbai = PlaceDto("ISKCON", "Mumbai", 19.08, 72.88)
         val answer = listOf(toronto, mumbai, belagavi, juhu)
-        assertEquals(listOf(mumbai, juhu, toronto), localFirst(answer, Point(19.08, 72.88), 3))
+        assertEquals(listOf(mumbai, juhu, toronto, belagavi), localFirst(answer, Point(19.08, 72.88), 4))
+        assertEquals(listOf(mumbai, toronto, belagavi), localFirst(answer, Point(19.08, 72.88), 3), "two places stay for far results")
         assertEquals(listOf(toronto, mumbai), localFirst(answer, null, 2), "no bias: Photon's order stands")
+    }
+
+    /** DIV-028 R4: far results keep min(2, far) of the last places; fewer far than slots, near fills the rest. */
+    @Test fun farResultsKeepTheLastPlacesOfTheLimit() {
+        val bias = Point(19.08, 72.88)
+        val near = (1..30).map { PlaceDto("Andheri $it", "Mumbai", 19.08 + it * 0.0001, 72.88) }
+        val city = PlaceDto("Andheri", "Ludhiana", 30.9, 75.85)
+        val answer = near.take(5) + city + near.drop(5)
+        // Rule: limit 8, one far result -> limit - min(2, 1) = 7 near, then the far city.
+        assertEquals(near.take(7) + city, localFirst(answer, bias, 8))
+        val city2 = PlaceDto("Andheri", "Jaipur", 26.9, 75.8)
+        assertEquals(near.take(6) + listOf(city, city2), localFirst(answer + city2, bias, 8))
+        assertEquals(near.take(3) + city, localFirst(near.take(3) + city, bias, 8), "short answer: nothing dropped")
     }
 }

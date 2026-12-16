@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,6 +31,11 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
@@ -148,6 +154,18 @@ internal fun SheetHandle(cover: SheetCover?, expansion: FormSheetExpansion? = nu
         },
     ) {
         BottomSheetDefaults.DragHandle(Modifier.align(Alignment.Center))
+        // DIV-029 L1: with under 44 dp of map above the sheet the map's credit has no room, so the sheet carries it.
+        if (cover?.needsOwnCredit == true) {
+            TextButton(
+                onClick = cover.onShowCredits,
+                modifier = Modifier.align(Alignment.CenterStart).heightIn(min = 48.dp)
+                    .clearAndSetSemantics {
+                        contentDescription = "Map credits"
+                        role = Role.Button
+                        onClick { cover.onShowCredits(); true }
+                    },
+            ) { Text("© OpenStreetMap", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
         if (expansion?.compactable == true) {
             TextButton(
                 onClick = { expansion.expanded = !expansion.expanded },
