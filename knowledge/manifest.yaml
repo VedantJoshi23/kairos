@@ -382,6 +382,12 @@ documents:
     status: Frozen
     version: 0.2.1
     milestone: M6
+  - id: FEAT-GUIDED-TOUR
+    title: "Kairos — Feature: Guided Tour (Opt-in First-Run Walkthrough)"
+    path: knowledge/features/FEAT-GUIDED-TOUR.md
+    status: Frozen
+    version: 1.0.0
+    milestone: M6
   - id: FEAT-ALARM-CUSTOMISATION
     title: "Kairos — Feature: Alarm Customisation (Name, Description, Sound, Vibration)"
     path: knowledge/features/FEAT-ALARM-CUSTOMISATION.md
