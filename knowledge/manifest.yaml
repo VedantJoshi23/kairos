@@ -406,6 +406,12 @@ documents:
     status: Frozen
     version: 0.1.0
     milestone: M8
+  - id: ADR-0015
+    title: "The Trip Service Runs in Its Own Process"
+    path: knowledge/decisions/ADR-0015-trip-service-process-isolation.md
+    status: Draft
+    version: 0.1.0
+    milestone: M8
   - id: FEAT-COMMUTE-MODE
     title: "Kairos — Feature: Commute Mode First, Visible Everywhere"
     path: knowledge/features/FEAT-COMMUTE-MODE.md

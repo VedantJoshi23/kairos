@@ -24,6 +24,14 @@ import org.junit.runner.RunWith
  * schedules the R25 watchdog and writes an armed TripBootRecord with a heartbeat; ending it
  * removes the alarm from AlarmManager (read back from `dumpsys alarm`) and clears the record.
  *
+ * DIV-050: while the trip runs the watchdog's PendingIntent exists and each heartbeat write
+ * pushes it forward (read back as `origWhen` in `dumpsys alarm`).
+ *
+ * Not automated here: killing the app process with a trip armed and timing R25. Instrumentation
+ * runs inside the app process, so a kill takes the test runner with it and nothing can assert
+ * afterwards, and a second-process harness is the isolation ADR's work (ADR-0015). It is a
+ * QA-PLAN step (section 17) with a 3-minute target.
+ *
  * Dismissing the last alarm ends a trip through the same TripService.finish() path; the
  * domain tests cover that dismissal produces the end (TripSessionTest).
  */
@@ -56,10 +64,41 @@ class TripWatchdogLifecycleTest {
 
     private fun watchdogPending() = pendingAlarmLines().isNotEmpty()
 
+    /** The requested trigger time (elapsed ms) of the pending watchdog, or null. */
+    private fun watchdogOrigWhen(): Long? =
+        pendingAlarmLines().firstNotNullOfOrNull { Regex("origWhen (\\d+)").find(it)?.groupValues?.get(1)?.toLongOrNull() }
+
     @After
     fun tearDown() {
         if (TripService.active.value) context.startService(Intent(context, TripService::class.java).setAction(TripService.ACTION_END))
         eventually { !TripService.active.value }
+    }
+
+    @Test
+    fun eachHeartbeatPushesTheWatchdogForward() {
+        val ui = instrumentation.uiAutomation
+        ui.grantRuntimePermission(pkg, Manifest.permission.ACCESS_FINE_LOCATION)
+        ui.grantRuntimePermission(pkg, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (Build.VERSION.SDK_INT >= 33) ui.grantRuntimePermission(pkg, Manifest.permission.POST_NOTIFICATIONS)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                ContextCompat.startForegroundService(
+                    it,
+                    TripService.startIntent(it, 51.5007, -0.1246, "E0 test stop", "RAIL", doubleArrayOf(2_000.0)),
+                )
+            }
+            assertTrue("The trip service did not start", eventually { TripService.active.value })
+            assertTrue("No watchdog pending while the trip runs", eventually { watchdogOrigWhen() != null })
+            val first = watchdogOrigWhen()!!
+            // The heartbeat interval is 30 s: within 50 s the timer has written again and re-set the alarm.
+            assertTrue(
+                "The watchdog was not pushed forward by a heartbeat (first=$first, now=${watchdogOrigWhen()})",
+                eventually(timeoutMs = 50_000, condition = { (watchdogOrigWhen() ?: 0L) > first }),
+            )
+            scenario.onActivity { it.startService(Intent(it, TripService::class.java).setAction(TripService.ACTION_END)) }
+            assertTrue("The trip did not end", eventually { !TripService.active.value })
+            assertTrue("Ending the trip left the watchdog scheduled", eventually { !watchdogPending() })
+        }
     }
 
     @Test

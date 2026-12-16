@@ -6371,6 +6371,36 @@ claims:
     investigation: technical-architecture
 ```
 
+## EVD-151
+
+Numbered EVD-151 and KC-342 because parallel bug-bash branches add entries; the lead renumbers
+on merge.
+
+```yaml
+id: EVD-151
+type: implementation
+source: >
+  Implementation of the DIV-050 interim on branch m8/bugbash-crash: SafetyTiming, the
+  heartbeat-pushed watchdog, HeartbeatPolicy.evaluate(serviceRunning), exit-reason logging, tests,
+  QA-PLAN section 17 and the Draft ADR-0015. CI run recorded in the final report of the change.
+claims:
+  - id: KC-342
+    statement: >
+      The DIV-050 interim is in code: heartbeat 30 s; stale after 90 s with no service running
+      (or unknown) and after 5 min with the service running; every heartbeat write re-sets the
+      watchdog (setAndAllowWhileIdle, same PendingIntent) 90 s out; after R25 the watchdog repeats
+      at 9 minutes. The receiver reads only device-protected storage. Exit reasons from
+      ApplicationExitInfo are logged to logcat on API 30+ after unlock (no coordinates, no trace,
+      no upload); there is no persisted safety log yet, so no `exit` entry is stored. The kill
+      test (kill -11 with a trip armed, R25 within 3 minutes) is not automated: instrumentation
+      runs in the app process, so the kill ends the runner; it is QA-PLAN 17.3. The isolation is
+      drafted as ADR-0015 with release gates (a) to (d).
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-151]
+    investigation: technical-architecture
+```
+
 ## Open Questions and Gaps (per OV-000 gap detection)
 
 Ranked by how much they block downstream work.

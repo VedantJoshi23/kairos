@@ -22,6 +22,8 @@ class KairosApplication : Application() {
         CrashGuard.install(this)
         // Finishes an erasure a crash interrupted (Law 6); touches CE storage only after unlock.
         AppErasure.resumeWhenUnlocked(this, consent = { consent.get() })
+        // DIV-050: logs earlier process exits (logcat only) on the first start after unlock.
+        AppErasure.logExitsWhenUnlocked(this)
         AppErasure.resumeWhenTripEnds(this, { consent.get() }, TripService.active)
     }
 }

@@ -102,7 +102,7 @@ class WatchdogTest {
     @Test
     fun staleHeartbeatRaisesR25() {
         val fresh = SafetyDevice.freshHeartbeat()
-        val staleElapsed = SystemClock.elapsedRealtime() - SafetyTiming.STALE_THRESHOLD_MS - 60_000
+        val staleElapsed = SystemClock.elapsedRealtime() - SafetyTiming.STALE_THRESHOLD_MS - 30_000
         SafetyDevice.writeRecord(fresh.copy(elapsedMs = staleElapsed))
         assertRaisesInterrupted("stale")
     }

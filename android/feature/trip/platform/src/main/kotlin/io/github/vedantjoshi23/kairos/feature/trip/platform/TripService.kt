@@ -399,7 +399,7 @@ class TripService : LifecycleService() {
                 delay(SafetyTiming.HEARTBEAT_INTERVAL_MS)
             }
         }
-        Watchdog.schedule(this)
+        Watchdog.schedule(this, SafetyTiming.WATCHDOG_ARMED_DELAY_MS)
     }
 
     private fun applyEffects(effects: List<TripEffect>) {
@@ -469,6 +469,9 @@ class TripService : LifecycleService() {
         val s = session ?: return
         val hb = Heartbeat(System.currentTimeMillis(), SystemClock.elapsedRealtime(), BootCount.read(this))
         lifecycleScope.launch(guard) { BootRecordStore.write(this@TripService, s.bootRecord(hb)) }
+        // Push the watchdog out on every write: while this process lives it never fires; if the
+        // process dies it fires 90 s after the last write and raises R25 (DIV-050, ADR-0005 v1.1.0).
+        Watchdog.schedule(this, SafetyTiming.WATCHDOG_ARMED_DELAY_MS)
     }
 
     private fun finish() {

@@ -10,18 +10,36 @@ import android.provider.Settings
 import io.github.vedantjoshi23.kairos.feature.trip.data.bootrecord.BootRecordStore
 import io.github.vedantjoshi23.kairos.feature.trip.domain.BootVerdict
 import io.github.vedantjoshi23.kairos.feature.trip.domain.HeartbeatPolicy
+import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
 import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.InterruptedNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-/** Thresholds are provisional until spike S3 measures them (ADR-0005). */
+/**
+ * Thresholds are provisional until spike S3 measures them (ADR-0005 v1.1.0, DISC-DATA-MODEL
+ * v1.5.3, DIV-050).
+ */
 object SafetyTiming {
-    const val HEARTBEAT_INTERVAL_MS = 60_000L
-    const val STALE_THRESHOLD_MS = 5 * 60_000L // at least 2x the heartbeat interval
+    const val HEARTBEAT_INTERVAL_MS = 30_000L
+
+    /** Stale when no trip service is running in the receiving process: 3x the heartbeat interval. */
+    const val STALE_THRESHOLD_MS = 90_000L
+
+    /** Stale when the service is running (a wedged service): it lets a slow write or Doze pause pass. */
+    const val WEDGED_THRESHOLD_MS = 5 * 60_000L
     const val FUTURE_TOLERANCE_MS = 2 * 60_000L
-    const val WATCHDOG_PERIOD_MS = 9 * 60_000L // allow-while-idle alarms fire at most about every 9 min in Doze
+
+    /** Each heartbeat pushes the watchdog this far out, so it fires only after the service died. */
+    const val WATCHDOG_ARMED_DELAY_MS = 90_000L
+
+    /**
+     * Used only after R25 has been raised, so the alert repeats without frequent wake-ups. For apps
+     * targeting API 31+ allow-while-idle alarms have a quota of 72 per hour (the old once per 9
+     * minutes rule applies only below API 31), so 9 minutes is a choice, not a platform floor.
+     */
+    const val WATCHDOG_PERIOD_MS = 9 * 60_000L
 }
 
 object BootCount {
@@ -33,11 +51,11 @@ object BootCount {
 object Watchdog {
     private const val REQUEST = 0x5744
 
-    fun schedule(context: Context) {
+    fun schedule(context: Context, delayMs: Long = SafetyTiming.WATCHDOG_PERIOD_MS) {
         val am = context.getSystemService(AlarmManager::class.java)
         am.setAndAllowWhileIdle(
             AlarmManager.ELAPSED_REALTIME_WAKEUP,
-            SystemClock.elapsedRealtime() + SafetyTiming.WATCHDOG_PERIOD_MS,
+            SystemClock.elapsedRealtime() + delayMs,
             pending(context),
         )
     }
@@ -64,6 +82,9 @@ internal fun evaluateAndAlert(context: Context, afterBoot: Boolean, done: () -> 
     receiverScope.launch {
         try {
             val record = BootRecordStore.read(appContext)
+            // This process's view of the service: true or false when the app process is the one that
+            // holds TripService.active; unknown is treated as "no service" (the 90 s reading).
+            val serviceRunning: Boolean? = TripService.active.value
             val verdict = if (afterBoot && record?.armed == true) {
                 BootVerdict.DIFFERENT_BOOT
             } else {
@@ -72,14 +93,20 @@ internal fun evaluateAndAlert(context: Context, afterBoot: Boolean, done: () -> 
                     System.currentTimeMillis(),
                     SystemClock.elapsedRealtime(),
                     BootCount.read(appContext),
+                    serviceRunning,
                     SafetyTiming.STALE_THRESHOLD_MS,
+                    SafetyTiming.WEDGED_THRESHOLD_MS,
                     SafetyTiming.FUTURE_TOLERANCE_MS,
                 )
             }
-            if (HeartbeatPolicy.shouldRaiseInterrupted(verdict) && record != null) {
-                InterruptedNotifier.raise(appContext, record.destinationLabel, record.armedStopLabels, record.armedStopCount)
+            val raised = HeartbeatPolicy.shouldRaiseInterrupted(verdict) && record != null
+            if (raised) {
+                InterruptedNotifier.raise(appContext, record!!.destinationLabel, record.armedStopLabels, record.armedStopCount)
             }
-            if (verdict != BootVerdict.NOT_ARMED) Watchdog.schedule(appContext)
+            // After R25 the alert repeats at the 9-minute period; otherwise the watchdog stays close (90 s).
+            if (verdict != BootVerdict.NOT_ARMED) {
+                Watchdog.schedule(appContext, if (raised) SafetyTiming.WATCHDOG_PERIOD_MS else SafetyTiming.WATCHDOG_ARMED_DELAY_MS)
+            }
         } catch (e: Exception) {
             // Never crash the receiver; keep the watchdog alive so it can try again.
             android.util.Log.e("KairosWatchdog", "evaluation failed: ${e::class.java.simpleName}", e)
