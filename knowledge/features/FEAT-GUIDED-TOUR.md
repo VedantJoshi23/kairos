@@ -19,8 +19,7 @@ depends_on:
   - STD-ACCESSIBILITY
   - STD-TESTING
 required_by: []
-related_documents:
-  - docs/ux/UX-BRIEF.md
+related_documents: []
 related_domains:
   - DOM-MAP
   - DOM-TRIP
