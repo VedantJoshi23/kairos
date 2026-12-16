@@ -337,6 +337,7 @@
    "type": "symbol",
    "source": "openmaptiles",
    "source-layer": "water_name",
+   "filter": ["!=", ["slice", ["coalesce", ["get", "name:en"], ["get", "name"], ""], 0, 6], "water "],
    "layout": {
     "text-field": [
      "coalesce",

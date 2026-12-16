@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import io.github.vedantjoshi23.kairos.core.kernel.Geo
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.map.platform.Overlay
+import io.github.vedantjoshi23.kairos.feature.map.ui.SheetCover
 import io.github.vedantjoshi23.kairos.feature.routing.api.RoutingApi
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ChecklistItem
 import io.github.vedantjoshi23.kairos.feature.trip.domain.ItemId
@@ -225,9 +226,10 @@ fun ErrandSheets(
     onModeChange: (TravelMode) -> Unit,
     onStartPlan: (TravelMode, List<StopPlan>) -> Unit,
     onFix: (PreflightItem) -> Unit,
-    sheetBars: @Composable () -> Unit,
+    sheetBars: @Composable (overMap: Boolean) -> Unit,
     routing: RoutingApi,
     path: PathView?,
+    cover: SheetCover,
 ) {
     StopAddCheck(state)
     AlarmEditCheck(state)
@@ -253,14 +255,18 @@ fun ErrandSheets(
     }
     // The forms that draw alarm circles sit at half height over a clear map (UX-19); the lists keep full height.
     val showsCircles = sheet.showsCircles()
+    val expansion = rememberFormSheetExpansion()
+    // The plan opens half-height with the map above it and expands on a drag up (bug-bash item 12); the forms are
+    // already half-height on their own, and the trip lists keep full height.
     ModalBottomSheet(
         onDismissRequest = { state.sheet = null },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = sheet !is ErrandSheet.Plan),
         scrimColor = if (showsCircles) Color.Transparent else BottomSheetDefaults.ScrimColor,
         modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 24.dp),
         sheetMaxWidth = sheetMaxWidth(),
+        dragHandle = { SheetHandle(cover, expansion.takeIf { showsCircles }) },
     ) {
-        sheetBars()
+        sheetBars(showsCircles)
         val body: @Composable () -> Unit = {
             if (trip == null) {
                 PlanSheets(sheet, state, context, commuteMode, onModeChange, onStartPlan, onFix, PathInput(routing, me, path))
@@ -268,7 +274,7 @@ fun ErrandSheets(
                 TripSheets(sheet, state, trip, me, context, onFix, PathInput(routing, me, path))
             }
         }
-        if (showsCircles) FormSheetBody(body) else body()
+        if (showsCircles) FormSheetBody(expansion, body) else body()
     }
 }
 

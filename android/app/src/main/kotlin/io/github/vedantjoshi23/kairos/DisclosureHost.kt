@@ -16,6 +16,7 @@ import io.github.vedantjoshi23.kairos.feature.location.api.ConsentApi
 import io.github.vedantjoshi23.kairos.feature.location.api.ConsentKind
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationFixDto
 import io.github.vedantjoshi23.kairos.feature.location.api.LocationSource
+import io.github.vedantjoshi23.kairos.feature.map.ui.SheetCover
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.firstOrNull
@@ -75,15 +76,18 @@ private const val FIX_TIMEOUT_MS = 15_000L
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FormModalSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun FormModalSheet(onDismiss: () -> Unit, cover: SheetCover, mapLight: Boolean, content: @Composable () -> Unit) {
+    val expansion = rememberFormSheetExpansion()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         scrimColor = Color.Transparent,
         modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 24.dp),
         sheetMaxWidth = sheetMaxWidth(),
+        dragHandle = { SheetHandle(cover, expansion) },
     ) {
-        SheetBarsFollowTheme()
-        FormSheetBody(content)
+        // Over the clear map the status-bar icons follow the map under them, not the app theme.
+        SheetBarsOverMap(mapLight)
+        FormSheetBody(expansion, content)
     }
 }

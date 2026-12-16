@@ -65,6 +65,18 @@ internal fun SheetBarsFollowTheme() {
     }
 }
 
+/** A sheet over a clear map (no scrim): its status-bar icons follow the map's brightness, as the map's own do (UX-BRIEF §1.3 rule 4). */
+@Composable
+internal fun SheetBarsOverMap(mapLight: Boolean) {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    SideEffect {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = mapLight
+            isAppearanceLightNavigationBars = mapLight
+        }
+    }
+}
+
 private fun isSystemInDarkThemeFor(background: Color): Boolean = background.luminance() < 0.5f
 
 /** The map credits (R11), from the attribution pill. */

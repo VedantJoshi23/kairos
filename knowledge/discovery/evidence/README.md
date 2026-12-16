@@ -6367,6 +6367,61 @@ claims:
     status: fact
     confidence: 85
     evidence_ids: [EVD-104]
+## EVD-105
+
+```yaml
+id: EVD-105
+type: observation
+source: >
+  Store-screenshot QA of release 1.0.0 (versionCode 213) on a Pixel 8 emulator (API 37), a 7-inch tablet emulator
+  (API 36) and a Nothing A142 phone, reported 2026-12-16, items 4, 5, 6, 10, 11, 12 and 13 (layout, insets, camera
+  padding, styling). Fixed on branch m8/bugbash-layout.
+claims:
+  - id: KC-298
+    statement: >
+      A bottom sheet is its own window above the map, so it hid the "(c) OpenStreetMap" pill and MapLibre's "i" while part of
+      the map was still visible (UX-BRIEF §3.2 Attribution: never leave it underneath a sheet). Each sheet's handle row now
+      reports its top edge (SheetCover); the map lifts only the credit row above it, hiding the card, rail and chips that
+      sat behind the sheet anyway. A sheet with under 44 dp of map above it (full height) lifts nothing.
+    status: fact
+    confidence: 80
+    evidence_ids: [EVD-105]
+    investigation: technical-architecture
+  - id: KC-299
+    statement: >
+      The camera's top padding was a fixed 72 dp and a trip start fit was made before the trip card existed, so the
+      guidance banner covered "You" and the trip card covered the destination pin. The top padding now follows the top bar
+      including the banner, and a Fit with settle=true re-fits for 5 s as the top bar or bottom slot changes size.
+    status: fact
+    confidence: 80
+    evidence_ids: [EVD-105]
+    investigation: technical-architecture
+  - id: KC-300
+    statement: >
+      Status-bar legibility: a scrim in the skin's land tone (white 72% or black 55%, fading out) sits behind the status bar,
+      and a form sheet over the clear map sets its status-bar icons from the map, not the app theme (the tablet's white icons
+      on a light map came from the sheet window following a dark theme).
+    status: fact
+    confidence: 75
+    evidence_ids: [EVD-105]
+    investigation: technical-architecture
+  - id: KC-301
+    statement: >
+      Portrait bottom sheets and the home bottom slot share a 560 dp cap, centred (landscape stays 480 dp). The expand/show-map
+      button moved into the handle row, which removes the row that floated above a gap. The errand plan opens half-height
+      (partially expanded) and a drag down from there closes it, as every other sheet does.
+    status: fact
+    confidence: 80
+    evidence_ids: [EVD-105]
+    investigation: technical-architecture
+  - id: KC-302
+    statement: >
+      The "water 2" label came from OpenMapTiles water_name features whose raw OSM name is a placeholder. All four skins now
+      filter water_name labels whose name starts with "water " (expression slice), and tools/lint_skins.py requires it.
+      The source name is inferred from the symptom: no on-device check of the tiles was possible from the build VM.
+    status: assumption
+    confidence: 60
+    evidence_ids: [EVD-105]
     investigation: technical-architecture
 ```
 

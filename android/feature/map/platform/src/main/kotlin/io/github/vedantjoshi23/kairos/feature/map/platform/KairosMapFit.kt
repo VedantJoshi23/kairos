@@ -1,0 +1,42 @@
+package io.github.vedantjoshi23.kairos.feature.map.platform
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import kotlin.math.max
+
+/** How long a [CameraRequest.Fit] with `settle` follows the chrome's size. */
+internal const val FIT_SETTLE_WINDOW_MS = 5_000L
+
+@Suppress("LongParameterList")
+internal fun fitPoints(map: MapLibreMap, mapHeight: Int, request: CameraRequest.Fit, top: Double, bottom: Double, density: Float, animate: Boolean) {
+    if (request.points.size < 2) return
+    val bounds = LatLngBounds.Builder().apply { request.points.forEach { include(LatLng(it.first, it.second)) } }.build()
+    val pad = (64 * density).toInt()
+    val update = CameraUpdateFactory.newLatLngBounds(bounds, pad, (top + pad).toInt(), pad, (max(bottom, request.reserveBottomPx.coerceAtMost(mapHeight / 2).toDouble()) + pad).toInt())
+    move(map, update, animate, 600)
+}
+
+/**
+ * Fits again when the top bar or the bottom slot changes size after a settling [CameraRequest.Fit]: the trip card and
+ * the guidance banner appear after the fit is asked for, and the first fit was made without them.
+ */
+@Composable
+internal fun FitAboveChrome(mapView: MapView, request: CameraRequest.Fit?, topPaddingDp: Int, bottomPaddingPx: Int, animate: Boolean) {
+    val requestedAt = remember(request?.id) { android.os.SystemClock.uptimeMillis() }
+    val first = remember(request?.id) { topPaddingDp to bottomPaddingPx }
+    LaunchedEffect(request?.id, topPaddingDp, bottomPaddingPx) {
+        val r = request?.takeIf { it.settle } ?: return@LaunchedEffect
+        if (first == (topPaddingDp to bottomPaddingPx)) return@LaunchedEffect
+        if (android.os.SystemClock.uptimeMillis() - requestedAt > FIT_SETTLE_WINDOW_MS) return@LaunchedEffect
+        mapView.getMapAsync { map ->
+            val density = mapView.resources.displayMetrics.density
+            fitPoints(map, mapView.height, r, topPaddingDp * density.toDouble(), bottomPaddingPx.toDouble(), density, animate)
+        }
+    }
+}

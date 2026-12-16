@@ -22,7 +22,6 @@ import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
@@ -103,6 +102,11 @@ sealed interface CameraRequest {
     data class Fit(
         val points: List<Pair<Double, Double>>,
         val reserveBottomPx: Int = 0,
+        /**
+         * Re-fits as the top bar or the bottom slot settles, for [FIT_SETTLE_WINDOW_MS] after the request: a trip's
+         * card or a guidance banner arrives after the request, and must not end up covering the points.
+         */
+        val settle: Boolean = false,
         override val id: Long = System.nanoTime(),
     ) : CameraRequest
 
@@ -296,13 +300,7 @@ fun KairosMap(
                         .build()
                     move(map, CameraUpdateFactory.newCameraPosition(position), animate, 600)
                 }
-                is CameraRequest.Fit -> {
-                    if (request.points.size < 2) return@getMapAsync
-                    val bounds = LatLngBounds.Builder().apply { request.points.forEach { include(LatLng(it.first, it.second)) } }.build()
-                    val pad = (64 * density).toInt()
-                    val update = CameraUpdateFactory.newLatLngBounds(bounds, pad, (top + pad).toInt(), pad, (max(bottom, request.reserveBottomPx.coerceAtMost(mapView.height / 2).toDouble()) + pad).toInt())
-                    move(map, update, animate, 600)
-                }
+                is CameraRequest.Fit -> fitPoints(map, mapView.height, request, top, bottom, density, animate)
                 is CameraRequest.ZoomAtLeast -> {
                     val cam = map.cameraPosition
                     if (cam.zoom < request.zoom) move(map, CameraUpdateFactory.zoomTo(request.zoom), animate, 500)
@@ -318,6 +316,7 @@ fun KairosMap(
         }
     }
     RevealAboveSlot(mapView, camera as? CameraRequest.Reveal, topPaddingDp, bottomPaddingPx, animate)
+    FitAboveChrome(mapView, camera as? CameraRequest.Fit, topPaddingDp, bottomPaddingPx, animate)
 }
 
 /**
@@ -353,7 +352,7 @@ private fun RevealAboveSlot(mapView: MapView, request: CameraRequest.Reveal?, to
 }
 
 /** Reduced motion jumps instead of flying (STD-ACCESSIBILITY rule 4). */
-private fun move(map: MapLibreMap, update: org.maplibre.android.camera.CameraUpdate, animate: Boolean, ms: Int) {
+internal fun move(map: MapLibreMap, update: org.maplibre.android.camera.CameraUpdate, animate: Boolean, ms: Int) {
     if (animate) map.easeCamera(update, ms) else map.moveCamera(update)
 }
 

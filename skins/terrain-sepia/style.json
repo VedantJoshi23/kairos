@@ -42,7 +42,7 @@
                 "text-size": ["interpolate", ["linear"], ["zoom"], 4, 11, 12, 16], "text-transform": "uppercase",
                 "text-letter-spacing": 0.12},
      "paint": {"text-color": "#2A1D10", "text-halo-color": "#F4EAD2", "text-halo-width": 1.6}},
-    {"id": "water-label", "type": "symbol", "source": "openmaptiles", "source-layer": "water_name",
+    {"id": "water-label", "type": "symbol", "source": "openmaptiles", "source-layer": "water_name", "filter": ["!=", ["slice", ["coalesce", ["get", "name:en"], ["get", "name"], ""], 0, 6], "water "],
      "layout": {"text-field": ["coalesce", ["get", "name:en"], ["get", "name"]], "text-font": ["NotoSans-Regular"], "text-size": 12},
      "paint": {"text-color": "#E9DCC0", "text-halo-color": "#1F3A4D", "text-halo-width": 1.2}}
   ]

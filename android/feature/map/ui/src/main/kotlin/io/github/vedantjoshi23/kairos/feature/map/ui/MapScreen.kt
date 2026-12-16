@@ -1,17 +1,25 @@
 package io.github.vedantjoshi23.kairos.feature.map.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -23,6 +31,16 @@ import io.github.vedantjoshi23.kairos.feature.map.domain.SkinMeta
 import io.github.vedantjoshi23.kairos.feature.map.platform.CameraRequest
 import io.github.vedantjoshi23.kairos.feature.map.platform.KairosMap
 import io.github.vedantjoshi23.kairos.feature.map.platform.Overlay
+
+/**
+ * How much of the screen's bottom a bottom sheet covers, in pixels of the sheet's window (0 with none open). The sheet is
+ * its own window above the map, so it reports itself here; the map lifts its credit above it, so the attribution stays
+ * visible while any of the map is (Law 11 and the ODbL: STD-COMPLIANCE).
+ */
+@Stable
+class SheetCover {
+    var px by mutableIntStateOf(0)
+}
 
 /** The locate-me button's state (UX-BRIEF §3.2). RECENTRE: during a trip, after a pan, it brings the camera back and resumes following. */
 enum class LocateState { IDLE, SEARCHING, FOLLOWING, DENIED, RECENTRE }
@@ -76,6 +94,8 @@ fun MapScreen(
     /** A status pill under the top row, centred (UX-18's offline indicator); null shows nothing. */
     statusPill: (@Composable () -> Unit)? = null,
     onCameraIdle: (lat: Double, lon: Double) -> Unit = { _, _ -> },
+    /** The open bottom sheet's cover; the credit rides above it (Law 11 attribution). */
+    sheetCover: SheetCover = remember { SheetCover() },
 ) {
     val density = LocalDensity.current
     val screenPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
@@ -99,6 +119,7 @@ fun MapScreen(
             onCameraIdle = onCameraIdle,
             onBearingChange = { bearing = it },
         )
+        StatusBarScrim(light = skins.selected?.isLight != false)
         MapTopChrome(
             searchBar = searchBar,
             banner = banner,
@@ -112,6 +133,7 @@ fun MapScreen(
         )
         MapBottomChrome(
             metrics = metrics,
+            sheetCoverPx = sheetCover.px,
             rail = RailContent(skins, modeButton, locate, onLocateMe, onCameraRequest, visible = !pickerOpen),
             onShowCredits = onShowCredits,
             aboveSlot = aboveSlot,
@@ -161,7 +183,8 @@ private fun MapLayer(
         tilted = skins.tilted,
         camera = camera,
         animate = !LocalReducedMotion.current,
-        topPaddingDp = 72,
+        // Below the top bar and whatever hangs from it (the guidance banner), so "You" and the route are not under it.
+        topPaddingDp = metrics.mapTopPaddingDp(density),
         bottomPaddingPx = metrics.mapBottomPaddingPx(),
         attributionBottomPx = metrics.attributionBottomPx(density),
         // The "i" sits on the map itself, so it follows the skin's brightness, not the app theme.
@@ -198,6 +221,13 @@ internal class ChromeMetrics(initialHeightPx: Float) {
     /** The bottom of the "© OpenStreetMap" pill, so MapLibre's "i" centres on it. */
     var creditBottomPx by mutableFloatStateOf(initialHeightPx)
 
+    /** The camera's top padding in dp: the top bar's bottom edge and a small gap, never under 72 (the bar alone). */
+    fun mapTopPaddingDp(density: Density): Int = with(density) { (topBarBottomPx.toDp().value + 8f).toInt().coerceAtLeast(72) }
+
+    /** True when a sheet covering [sheetCoverPx] leaves the credit room (44 dp) between the top bar and its top edge. */
+    fun creditLifted(sheetCoverPx: Int, density: Density): Boolean =
+        sheetCoverPx > 0 && rootHeightPx - sheetCoverPx - topBarBottomPx >= with(density) { 44.dp.toPx() }
+
     fun mapBottomPaddingPx(): Int = (rootHeightPx - bottomTopPx).toInt().coerceAtLeast(0)
 
     // Centres the "i" on the 28 dp pill. 13 dp, measured on device: the 21 dp icon plus
@@ -212,4 +242,18 @@ internal class ChromeMetrics(initialHeightPx: Float) {
         val room = bottomEdgePx - topBarBottomPx - aboveSlotPx - 16.dp.toPx()
         room.toDp().coerceAtLeast(120.dp)
     }
+}
+
+/**
+ * A scrim behind the status bar, so its icons read over map labels: the colour of the skin's land, opaque at the top and
+ * clear below. The icons themselves follow the skin (UX-BRIEF §1.3 rule 4), so the scrim and the icons always contrast.
+ */
+@Composable
+private fun StatusBarScrim(light: Boolean) {
+    val bar = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
+    val base = if (light) Color.White else Color.Black
+    Box(
+        Modifier.fillMaxWidth().height(bar + 16.dp)
+            .background(Brush.verticalGradient(listOf(base.copy(alpha = if (light) 0.72f else 0.55f), base.copy(alpha = 0f)))),
+    )
 }

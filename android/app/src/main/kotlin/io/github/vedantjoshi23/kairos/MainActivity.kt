@@ -67,6 +67,7 @@ import io.github.vedantjoshi23.kairos.feature.map.platform.SkinAssets
 import io.github.vedantjoshi23.kairos.feature.map.ui.LocateState
 import io.github.vedantjoshi23.kairos.feature.map.ui.MapScreen
 import io.github.vedantjoshi23.kairos.feature.map.ui.MapSkins
+import io.github.vedantjoshi23.kairos.feature.map.ui.SheetCover
 import io.github.vedantjoshi23.kairos.feature.places.api.PlacesApi
 import io.github.vedantjoshi23.kairos.feature.routing.api.RoutingApi
 import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmDefaults
@@ -391,6 +392,7 @@ class MainActivity : ComponentActivity() {
             { ErrandTripSummary(tripStopViews(t, me?.position)) { errand.sheet = ErrandSheet.TripStops } }
         }
 
+        val sheetCover = remember { SheetCover() }
         val lightMap = if (searchOpen) themeBarsLight() else skin?.isLight ?: true
         // Re-asserted on every composition: sheets and dialogs can reset the bar appearance (EVD-057).
         SideEffect { applyBarAppearance(window, lightMap) }
@@ -636,6 +638,7 @@ class MainActivity : ComponentActivity() {
                     onCameraIdle = { lat, lon -> viewportCentre = LatLng(lat, lon) },
                     onOpenSettings = onOpenSettings,
                     onShowCredits = { showCredits = true },
+                    sheetCover = sheetCover,
                     slotKey = slotKey,
                     aboveSlot = {
                         SnackbarHost(snackbar)
@@ -739,7 +742,7 @@ class MainActivity : ComponentActivity() {
         val dest = destination
         val destLabel = destinationLabel
         if (arming && dest != null && !tripActive) {
-            FormModalSheet(onDismiss = { arming = false }) {
+            FormModalSheet(onDismiss = { arming = false }, cover = sheetCover, mapLight = lightMap) {
                 ArmTripSheet(
                     destinationLabel = destLabel,
                     context = ArmContext(
@@ -761,7 +764,7 @@ class MainActivity : ComponentActivity() {
                                 arming = false
                                 destination = null
                                 scope.launch { settings.setPinHintDone() }
-                                camera = me?.let { CameraRequest.Fit(listOf(it.position.lat to it.position.lon, dest.lat to dest.lon)) }
+                                camera = me?.let { CameraRequest.Fit(listOf(it.position.lat to it.position.lon, dest.lat to dest.lon), settle = true) }
                                     ?: CameraRequest.Center(dest.lat, dest.lon, 12.0)
                             } else {
                                 scope.launch {
@@ -791,16 +794,17 @@ class MainActivity : ComponentActivity() {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         errand.clear()
                         scope.launch { settings.setPinHintDone() }
-                        camera = CameraRequest.Fit(listOfNotNull(me?.position?.let { it.lat to it.lon }) + stops.map { it.position.lat to it.position.lon })
+                        camera = CameraRequest.Fit(listOfNotNull(me?.position?.let { it.lat to it.lon }) + stops.map { it.position.lat to it.position.lon }, settle = true)
                     } else {
                         scope.launch { snackbar.showSnackbar("Couldn't start the trip. Try again.", duration = SnackbarDuration.Long) }
                     }
                 }
             },
             onFix = { item -> openPreflightFix(item, ctx) { withLocation {} } },
-            sheetBars = { SheetBarsFollowTheme() },
+            sheetBars = { overMap -> if (overMap) SheetBarsOverMap(lightMap) else SheetBarsFollowTheme() },
             routing = routing,
             path = errandPath,
+            cover = sheetCover,
         )
 
         // The disclosure gets its own full-screen window, so it is always on top, even over the

@@ -2,6 +2,7 @@ package io.github.vedantjoshi23.kairos
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -205,11 +206,11 @@ private fun ShownPreview(preview: RoutePreview, onRetry: () -> Unit) {
         if (preview is RoutePreview.Road) {
             Text(preview.attribution, style = MaterialTheme.typography.labelSmall, color = quiet)
             preview.fixTheMapUrl?.let { link ->
-                TextButton(onClick = { runCatching { uri.openUri(link) } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Improve the map") }
+                TextButton(onClick = { runCatching { uri.openUri(link) } }, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(0.dp)) { Text("Improve the map") }
             }
         }
         if (preview is RoutePreview.Unavailable && preview.reason != PreviewUnavailable.NO_ROUTE) {
-            TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try again") }
+            TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(0.dp)) { Text("Try again") }
         }
     }
 }

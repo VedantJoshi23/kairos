@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -57,6 +58,10 @@ import io.github.vedantjoshi23.kairos.feature.map.platform.CameraRequest
 private val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
 private val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0.0f, 0.8f, 0.15f)
 
+/** In portrait the slot and every bottom sheet are at most this wide, centred, so a card never spans a tablet (bug-bash item 11). */
+const val SHEET_MAX_WIDTH_DP = 560
+private val SHEET_MAX_WIDTH = SHEET_MAX_WIDTH_DP.dp
+
 /** In landscape the slot is at most this wide, anchored to the start edge beside the rail. */
 private val LANDSCAPE_SLOT_MAX = 480.dp
 
@@ -69,6 +74,7 @@ private val LANDSCAPE_SLOT_MAX = 480.dp
 @Composable
 internal fun MapBottomChrome(
     metrics: ChromeMetrics,
+    sheetCoverPx: Int,
     rail: RailContent,
     onShowCredits: () -> Unit,
     aboveSlot: @Composable () -> Unit,
@@ -77,10 +83,19 @@ internal fun MapBottomChrome(
 ) {
     val config = LocalConfiguration.current
     val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
-    Box(Modifier.fillMaxSize().navigationBarsPadding().displayCutoutPadding().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
-        val columnWidth = if (landscape) Modifier.width(landscapeSlotWidth(config.screenWidthDp)) else Modifier.fillMaxWidth()
+    val density = LocalDensity.current
+    // A bottom sheet is a window above this one. While map shows above it, the credit rides on top of the sheet and the
+    // rest of the chrome (card, rail, chips) stays behind it; a sheet that leaves no room (full height) lifts nothing.
+    val lifted = metrics.creditLifted(sheetCoverPx, density)
+    val bottomPad = if (lifted) with(density) { sheetCoverPx.toDp() } + 8.dp else 12.dp
+    val inset = if (lifted) Modifier else Modifier.navigationBarsPadding()
+    Box(Modifier.fillMaxSize().then(inset).displayCutoutPadding().padding(start = 16.dp, end = 16.dp, bottom = bottomPad)) {
+        val columnWidth = when {
+            landscape -> Modifier.width(landscapeSlotWidth(config.screenWidthDp))
+            else -> Modifier.widthIn(max = SHEET_MAX_WIDTH).fillMaxWidth()
+        }
         Column(
-            Modifier.align(Alignment.BottomStart).then(columnWidth).onGloballyPositioned {
+            Modifier.align(if (landscape) Alignment.BottomStart else Alignment.BottomCenter).then(columnWidth).onGloballyPositioned {
                 metrics.bottomTopPx = it.positionInRoot().y
                 metrics.bottomEdgePx = it.positionInRoot().y + it.size.height
             },
@@ -88,17 +103,19 @@ internal fun MapBottomChrome(
             Column(Modifier.fillMaxWidth().onGloballyPositioned { metrics.aboveSlotPx = it.size.height.toFloat() }) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     CreditsPill(onShowCredits) { metrics.creditBottomPx = it }
-                    if (!landscape) {
+                    if (!landscape && !lifted) {
                         Spacer(Modifier.weight(1f))
                         RightRail(rail)
                     }
                 }
-                Spacer(Modifier.height(if (landscape) 12.dp else 16.dp))
-                aboveSlot()
+                if (!lifted) {
+                    Spacer(Modifier.height(if (landscape) 12.dp else 16.dp))
+                    aboveSlot()
+                }
             }
-            SlotHost(slotKey, metrics.slotMaxHeight(LocalDensity.current), slot)
+            if (!lifted) SlotHost(slotKey, metrics.slotMaxHeight(density), slot)
         }
-        if (landscape) RightRail(rail, Modifier.align(Alignment.BottomEnd))
+        if (landscape && !lifted) RightRail(rail, Modifier.align(Alignment.BottomEnd))
     }
 }
 
