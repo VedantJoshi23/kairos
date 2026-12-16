@@ -90,6 +90,7 @@ rule 1).
 | DIV-025 | `FEAT-ARRIVAL-ALARM` v1.2.0 §3 (alarms "added, edited and removed ... during the trip"; R4 per alarm); `FEAT-ALARM-CUSTOMISATION` §3 (each alarm's name, description, tone, vibration; validation on arm and edit); UX-BRIEF UX-15 (the §3.5 form in edit mode) | Mid-trip editing covers every alarm field, and a save's outcome reaches the user | UX-15 edits distances only; an added alarm takes the default content; the "Alarms not changed" check lives in the composition (lost on activity recreation or process death), can report a false failure when an alarm rings within 5 s, and judges a multi-stop save that the service applies stop by stop. No path leaves a stop unarmed (KC-281). Items 2 to 6 fixed 2026-12-15 (EVD-102); item 1 stays open. See Notes | owner-proxy review of UI increment 2 (EVD-101) | open | 2027-03-31 |  |
 | DIV-026 | `FEAT-ARRIVAL-ALARM` v1.2.0 §3 pre-flight ("alarm volume 0: degrade with a warning"); CONST-CORE Law 1 | An alarm the user relies on can be heard | Pre-flight and Settings › Alarm readiness warn only at volume 0, and the ring path never raises the alarm stream: on the owner's phone 1/16 read "Alarm volume: On" (KC-282). The spec's letter is met; Law 1's intent is not. Release-blocking. See Notes | owner-proxy review of UI increment 2 (EVD-101) | both | 2027-01-15 | 2026-12-15 |
 | DIV-027 | `DISC-USER-JOURNEYS` J1 step 3; `FEAT-LOCATION-CONSENT` §3, §7; UX-BRIEF §3.10 and UX-17 | After a decline the map shows "Location off · Enable" and the FAB shows location_disabled; readiness reflects what a trip needs | LocationStates and the FAB's DENIED state read only the Android permission, so a declined or missing consent with the permission still granted shows no chip and a normal FAB (s10); readiness passes `disclosed = true` and shows "Precise location: On" while consent is "Not agreed" (KC-283, KC-284). Release-blocking. See Notes | owner-proxy review of UI increment 2 (EVD-101) | code-fixed | 2027-01-15 | 2026-12-15 |
+| DIV-050 | `CONST-CORE` Law 1 (service death raises a loud, distinct alert); `FEAT-ARRIVAL-ALARM` v1.2.1 §3 (R25 service death: stale heartbeat raises the alert within the S3-measured bound; no automatic restart, R5); `ARCH-SYSTEM` §3 (safety path in a fresh process); `ADR-0005` | The trip service survives a crash of the map or UI, or a crash is caught and re-armed within a stated bound | `TripService`, the map and the UI share one process, so a native crash in MapLibre's render thread (SIGSEGV in `GL2Encoder::s_glDrawElements`, found in the store-screenshot bug bash, Pixel_8 emulator, versionCode 213) kills the foreground service and its heartbeat with it. The armed trip is unprotected until the 5-minute stale threshold and the next 9-minute inexact watchdog fire, then R25 rings; the user must open the app to resume (`START_NOT_STICKY`, no auto-restart). The alert is raised, so the Law's letter holds; the gap is up to about 14 minutes with no alarm armed. Part (a), the MapLibre trigger, is mitigated by a bump to 11.8.8 (KC-340); part (b), process isolation or a faster restart, is proposed and needs the owner proxy's ruling. See Notes | bug bash `m8/bugbash-crash` | open | 2027-01-31 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -916,3 +917,86 @@ Opened by the owner-proxy review of UI increment 2 (2026-12-15, EVD-101, KC-283,
 
 Closes `code-fixed` when items 1 to 5 are in CI and QA-PLAN 16.4 passes, including (e): decline
 the disclosure with the Android permission already granted, and the chip shows.
+
+#### DIV-050
+
+Found in the store-screenshot bug bash (bug 1, High). Numbered from DIV-050 and KC-340 because
+parallel agents add entries; the lead renumbers on merge.
+
+**Evidence and part (a), the trigger (KC-340).** The reporter's logs are not on the build VM, so
+the cause rests on matching the signature. Start guidance turns on follow mode: every fix sends
+`CameraRequest.Follow` (`GuidanceUi.kt`), which rotates the map to the heading, tilts to 55 degrees
+on a 3D skin (`KairosMap.kt`, `TILT_3D`), zooms to 16 and pads the viewport, while symbol layers
+(labels, stop markers, "You") and the route line are redrawn each frame. The crash is a null
+dereference in the emulator's guest GL encoder (`libGLESv2_enc.so`, `GL2Encoder::s_glDrawElements`:
+gfxstream's buffer lookup returns null and the encoder reads it unchecked). It is a known upstream
+emulator problem, not a Kairos draw call that is wrong in itself:
+- maplibre-native#2905 (open): same frame, affected 11.5.0, 11.6.1 and 11.8.0; triggered by a
+  moving or rotating camera with symbol layers visible (the report that "removing all symbols
+  stopped the crash"; "rotating with symbols on screen"); also seen once on a Galaxy A23.
+- maplibre-native#2592: same crash in the drawable renderer introduced in 11.0.
+- Upstream added an emulator (Goldfish) workaround in 11.8.4 (maplibre-native#3310). The Detour
+  app bisected 11.8.0 crash, 11.8.3 crash, 11.8.4 and 11.8.8 survive on a GPS replay with the map
+  following (Detour-app/Detour PR 618). Its caveats apply: one run per version, 60-second windows.
+Confidence: about 75 percent that this is the same bug and that 11.8.8 removes the emulator crash;
+the follow-mode trigger fits the rotation-plus-symbols pattern but cannot be confirmed without the
+trace. The Nothing A142 not crashing fits an emulator-only encoder fault, though #2905 shows the
+class is not strictly emulator-only.
+**Change:** `maplibre` 11.8.0 to 11.8.8 (a patch bump in the same 11.8 line; no API change used by
+Kairos), plus the three places that print the version (Settings licences, DATA-SAFETY).
+No camera or layer change: nothing in follow mode is wrong, and flattening it would degrade
+real devices. Verify by repeating the reporter's steps on the Pixel_8 emulator (host and software
+GPU) for several minutes of fixes, and on a real device; the CI debug build is the compiler.
+If it still crashes on 11.8.8, the next steps are 11.13.x (needs a regression check of the skins)
+or detecting an emulator and not tilting or rotating there (a dev-only measure).
+
+**Part (b), the safety issue (needs the owner proxy's ruling).** Today: one process holds the
+map, the UI and `TripService` (the manifest declares no `android:process`). A native fault anywhere
+(here the render thread) kills the service and the heartbeat. Recovery today is passive:
+`START_NOT_STICKY`, the DP `TripBootRecord` stays armed, `WatchdogReceiver` (inexact, every 9 min)
+sees a heartbeat older than 5 minutes and raises R25 "Trip alarm interrupted"; resuming needs the
+user in the foreground (FEAT-ARRIVAL-ALARM, R5). So the Law 1 alert exists but the armed alarm is
+off for up to about 14 minutes, which for a walker can be the whole trip.
+
+Options:
+1. **Own process for `TripService`** (`android:process=":trip"`). A map or UI crash then no longer
+   stops the heartbeat, location or alarm. Costs: `Application.onCreate` and Hilt run once per
+   process, so the graph and `KairosApplication` (`CrashGuard`, `AppErasure`) run twice; Room
+   `trip.db` needs `enableMultiInstanceInvalidation` and exactly one writer (the service) with the
+   UI observing; DataStore (the settings, UI and DP boot-record stores) must not be opened by two
+   processes (it throws), so everything the service writes needs a single owner or a move to a
+   ContentProvider or bound-service API; the in-memory `TripService.active` and `status` flows
+   and the EventBus no longer reach the UI, so they become a bound service (Messenger or AIDL)
+   or a DB-backed state the UI observes; the DIV-020 guidance relay (a process-scope coroutine in
+   `app/` collecting trip-scope fixes) moves or splits: the service must forward fixes to the UI
+   process, or guidance (UI-side, voice, banner) subscribes through the same binder; the
+   androidTest harness and the Hilt test rules assume one process, so the instrumented safety
+   tests need a second-process variant (STD-TESTING rule 2). It is the strongest isolation and
+   also isolates an OOM or a Compose crash. It is the most invasive change, a regression risk to
+   the safety path, and it changes ARCH-SYSTEM section 3 ("in-process event bus").
+2. **Faster passive detection, no restructure.** Shorten the heartbeat to a stale threshold of
+   about 90 seconds and add an `AlarmManager` allow-while-idle alarm at about 2 minutes while
+   armed, so R25 rings in a bounded 2 to 3 minutes. Cheap, no process change, but the alarm is
+   still off in that window, battery cost rises, and Doze can stretch inexact alarms (an exact
+   alarm needs the permission the project avoided).
+3. **Automatic restart of the service.** `START_STICKY` or a relaunch from the watchdog: from
+   Android 12 a foreground service cannot start from the background, with exemptions that do not
+   fit here. A location FGS also needs the "while in use" access that a dead process may no
+   longer hold in the background, and Android 14+ and 16 tighten FGS type and timeout rules.
+   R5 and FEAT-ARRIVAL-ALARM say there is no automatic restart and resuming takes a foreground
+   user action. Not viable without a spec change, and it may be impossible under the platform
+   rules; not recommended.
+4. **Keep the map crash-proof instead.** The recommended root fix is part (a). Beyond it, run
+   the map's heavy parts so a native crash is rarer (the 11.8.8 bump), and add telemetry-free
+   crash reporting through the existing `CrashGuard` (it cannot see native crashes; a
+   `ApplicationExitInfo` read on next start would record `REASON_CRASH_NATIVE`).
+
+**Recommendation:** ship part (a) now. Take option 2 together with `ApplicationExitInfo`
+logging as the interim (small, within Law 1, no spec change beyond the R25 bound in
+FEAT-ARRIVAL-ALARM and ADR-0005's thresholds, which S3 said are provisional). Put option 1
+to the owner proxy as a separate ADR and slice (a service-process spike with the Room and
+DataStore ownership rules above, the DIV-020 relay redesign and a two-process instrumented
+test) before release if the proxy judges Law 1's gap unacceptable; it is the only option that
+keeps the alarm armed through a UI crash. Option 3 is rejected. No code for (b) is written.
+Status: open until the proxy rules.
+
