@@ -72,9 +72,11 @@ class PathOrigin {
     fun of(me: LatLng?, followsFix: Boolean, reanchor: Boolean = true): LatLng? {
         if (followsFix) return me
         val h = held
-        if (h == null || (reanchor && me != null && Geo.distanceMeters(h, me) > REANCHOR_M)) held = me ?: h
+        if (h == null || (reanchor && movedFar(h, me))) held = me ?: h
         return held
     }
+
+    private fun movedFar(from: LatLng, to: LatLng?): Boolean = to != null && Geo.distanceMeters(from, to) > REANCHOR_M
 
     companion object {
         /** How far the fix may drift from the held origin before the line is drawn from "You" again. */
