@@ -1,7 +1,7 @@
 ---
 id: FEAT-ARRIVAL-ALARM
 title: "Kairos — Feature: Arrival Alarm"
-version: 1.2.2
+version: 1.2.3
 status: Frozen
 owner: Vedant Joshi
 reviewers:
@@ -99,7 +99,7 @@ add no module dependency.
 - [ ] **Arrival:** the foreground service rings on USAGE_ALARM, **looping until dismissed**, with the Law 14 vibration **repeating until dismissal** and a full-screen or heads-up visual.
 - [ ] **R3 (location lost near destination):** a distinct alert with the same looping audio, repeating vibration and visual. Never the arrival ring.
 - [ ] **R25 (restart):** with a trip armed, a **FLAG_INSISTENT** 'Trip alarm interrupted' notification (naming up to 5 armed stops from TripBootRecord, v1.1.0) rings **before unlock**, looping, with repeating vibration and a visual, including under DND set to 'alarms allowed' and on the lock screen.
-- [ ] **R25 (service death):** a stale heartbeat (DISC-DATA-MODEL v1.2.0 fail-safe reading) raises the same alert within the S3-measured bound.
+- [ ] **R25 (service death):** a stale heartbeat (DISC-DATA-MODEL v1.2.0 fail-safe reading; *(v1.2.3)* the two readings of v1.5.3) raises the same alert within the S3-measured bound. *(v1.2.2, DIV-030)* Until S3 reports, the bound is provisional: **within 3 minutes of the last heartbeat** with the device awake or in light Doze, and **within 10 minutes** in deep Doze or battery saver (S3's acceptance criterion). This covers a crash anywhere in the app's process (map, UI or service) while the service shares it.
 - [ ] **Resume:** resuming after R25 always takes a user action in the foreground. There is no automatic restart (R5). TripResumed is published then.
 - [ ] **Snooze** (DOM-TRIP Invariant 12): a fixed **2 minutes**, not user-extendable in the MVP. The same alert re-rings when it ends, regardless of distance. A snoozed alarm stays armed for R2, R24 and R25. A restart during snooze raises R25.
 - [ ] Dismissing one alarm leaves the others armed. The session ends only after the last one is dismissed or the user ends the trip (R2).
@@ -140,6 +140,7 @@ add no module dependency.
 - A tunnel near the radius: R3 path.
 - Overnight OS update: R25 before unlock.
 - Precise permission revoked mid-trip: R25.
+- *(v1.2.3)* The map or UI crashes during a trip (DIV-030): the process and the trip service stop with it; R25 rings within the R25 (service death) bound, and resuming takes a user action (R5). On API 30+ the next start records the exit reason in the safety log (STD-OBSERVABILITY rule 5).
 - A restart during snooze: R25.
 - Force-stop: a known limit (TD6). The next launch reports the interrupted trip.
 - Starting a real trip during a demo ends the demo first (FEAT-DEMO-TRIP).
@@ -149,7 +150,7 @@ add no module dependency.
 | Standard | Relevant? | Notes |
 | --- | --- | --- |
 | STD-TESTING | Yes | Rules 1, 2(a)–(i), 3 and 8. |
-| STD-PERFORMANCE | Yes | Fix→decision ≤1 s; decision→ring ≤2 s; battery ≤3% per hour; R25 is a measured bound. |
+| STD-PERFORMANCE | Yes | Fix→decision ≤1 s; decision→ring ≤2 s; battery ≤3% per hour; R25 is a measured bound *(v1.2.3: provisional 3 min awake, 10 min deep Doze, STD-PERFORMANCE v1.1.1)*. |
 | STD-ACCESSIBILITY | Yes | Rules 1, 2, 3 (the quest marker is distinguished by shape and label) and 5. |
 | STD-COMPLIANCE | Yes | Rule 1: FGS type location, a real-trip declaration video, full-screen intent, POST_NOTIFICATIONS. |
 | STD-CODE | Yes | Rules 3 and 5. |
@@ -184,3 +185,4 @@ Result: passes (KC-166).
 *Revision 1.2.1 (2026-12-15): the pre-flight volume warning covers a low alarm volume, below a quarter of the maximum, and not only 0 (DIV-026; KC-282). Wording and threshold only; nothing blocks. Pre-approved by the owner proxy (EVD-101).*
 
 *Revision 1.2.2 (2026-12-16, patch): from the release 1.0.0 bug bash (DIV-028, KC-295). The first alarm starts at the low end of the mode's band before a fix and follows the suggestion until touched (R22: no hidden default); a multi-stop arming asks R4 once, listing each stop with its own arrival distance. The per-alarm check, R17 and the 0.2–50 km range are unchanged. Approved by the owner proxy and Frozen (KC-304, EVD-106).*
+*Revision 1.2.3 (2026-12-16): R25 (service death) gains a provisional bound and an edge case for a map or UI crash taking the trip service down (DIV-030; ADR-0005 v1.1.0; DISC-DATA-MODEL v1.5.3). No automatic restart; R5 unchanged. Approved by the owner proxy (ADR-0001) and Frozen (KC-309).*

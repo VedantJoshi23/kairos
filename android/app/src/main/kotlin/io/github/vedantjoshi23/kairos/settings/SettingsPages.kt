@@ -144,7 +144,7 @@ private val Libraries = listOf(
     ),
     Library(
         "MapLibre Native for Android",
-        "org.maplibre.gl:android-sdk 11.8.0",
+        "org.maplibre.gl:android-sdk 11.8.8",
         "BSD 2-Clause License",
         "https://github.com/maplibre/maplibre-native/blob/main/LICENSE.md",
     ),

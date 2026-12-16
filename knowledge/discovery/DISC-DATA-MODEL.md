@@ -1,13 +1,13 @@
 ---
 id: DISC-DATA-MODEL
 title: "Discovery: Data Model"
-version: 1.5.2
+version: 1.5.3
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-12-10
+updated: 2026-12-16
 milestone: M1
 category: Discovery
 priority: High
@@ -89,7 +89,7 @@ All entities are [S]. **Storage class** values:
 | **Alarm** | id, tripId, **stopId** *(v1.4.0)*, radiusM, state (armed / fired / snoozed / dismissed), firedAt, **snoozeUntil**; *(v1.4.0)* name, description, toneRef (`system:<uri>` / `bundled:<id>` / null), vibrationPattern; *(v1.5.1)* **triggerMode** (`RADIUS` / `ARRIVAL` / *(v1.5.2)* `PENDING_ARRIVAL`; an alarm armed through R4's "Arm anyway" is `PENDING_ARRIVAL` until a qualifying fix confirms it as `ARRIVAL`; `RADIUS` for every row migrated from v1.5.0, and null or unknown reads as `RADIUS`) | **Device only** | CE | Trip |
 | **TripBootRecord** | tripId, armed flag, destination **label only**, alarm states, **heartbeatAt** (UTC epoch ms), **heartbeatElapsedMs** (elapsedRealtime), **heartbeatBootCount** *(v1.2.0)*, **armedStopLabels** (≤5 names) and **armedStopCount** *(v1.4.0, new field numbers)*; *(v1.5.1)* **alarmTriggerModes** (each alarm's triggerMode, in alarm-state order, new field number 11, with the same values as Alarm.triggerMode including *(v1.5.2)* `PENDING_ARRIVAL`; empty when every alarm is `RADIUS`, which is how a record without it reads); never notes, items or alarm names | **Device only** | **DP** (R25) | Trip |
 | **LocationFix** | ts, lat/lon, accuracyM, source (gps / network), context (in-use / trip) | **Device only**, 30-day rolling log | CE | none |
-| **SafetyLogEntry** *(v1.3.0)* | ts, kind (heartbeat / watchdog / alert), distanceM, detail | **Device only**, 7 days, **no coordinates** | CE (never DP; the boot path does not write it) | BC1 (DOM-TRIP) |
+| **SafetyLogEntry** *(v1.3.0)* | ts, kind (heartbeat / watchdog / alert / *(v1.5.3)* exit: a process exit read from ApplicationExitInfo on API 30+, with reason, signal or status, and whether a trip was armed), distanceM, detail | **Device only**, 7 days, **no coordinates** | CE (never DP; the boot path does not write it) | BC1 (DOM-TRIP) |
 | **ExploredCell** | cellId, firstSeenAt | Device; synced | CE, Srv | ExploredArea |
 | **ExploredArea** | clearedAt epoch | Device; synced | CE, Srv | ExploredArea |
 | **JournalEntry** | placeRef or cell summary, visitedAt, city | **Device only** | CE | Journal |
@@ -115,7 +115,20 @@ All entities are [S]. **Storage class** values:
     now plus tolerance counts as **STALE** and raises R25 ("an uncertain
     alert over silence").
   - **Thresholds and cadence:** set by spike S3, with the threshold at
-    least twice the write interval.
+    least twice the write interval. *(v1.5.3, DIV-030)* Until S3 reports,
+    the provisional values are: write interval **30 s**; **stale threshold
+    90 s**; **wedged threshold 5 min**.
+  - **Two readings** *(v1.5.3, DIV-030)*: the reader also knows whether
+    the trip service is running in its own process.
+    - **No running service** (the usual case after a crash, since the
+      receiver then starts a fresh process): an armed record whose
+      heartbeat is older than the **stale threshold** counts as STALE.
+    - **Service running** (the heartbeat is only late, for example a
+      CPU held in sleep): STALE only past the **wedged threshold**, which
+      is never shorter than the stale threshold.
+    - Missing, unparseable, future or different-boot heartbeats count as
+      STALE in both readings, as before. If the reader cannot tell whether
+      the service is running, it uses the stale threshold.
   - **Storage:** the Proto DataStore field numbers are new and never
     reused. No coordinates and no location history, so the minimal-DP
     footprint holds. The writer is the trip FGS. The reader (the
@@ -284,3 +297,8 @@ rules and journeys. Storage roles and retention are design proposals.
   column, so there is no schema change (trip.db stays v5) and no new proto field.
   Implements the owner-proxy ruling on DIV-009's stale-fix edge (EVD-070). Approved
   by the owner proxy (ADR-0001) and Frozen (KC-224).
+- **v1.5.3 (2026-12-16):** patch. Provisional heartbeat values (30 s write, 90 s stale,
+  5 min wedged) and the two readings (service running or not) for faster R25 detection
+  after a crash takes the trip service down; SafetyLogEntry kind `exit`. No new stored
+  field and no proto change; the DP footprint is unchanged. Implements the owner-proxy
+  ruling on DIV-030 (EVD-108). Approved by the owner proxy (ADR-0001) and Frozen (KC-309).

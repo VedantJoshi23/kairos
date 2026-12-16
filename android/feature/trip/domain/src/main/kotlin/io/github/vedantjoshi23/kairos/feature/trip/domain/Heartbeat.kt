@@ -46,14 +46,22 @@ enum class BootVerdict {
     DIFFERENT_BOOT,
 }
 
-/** The fail-safe reading of the heartbeat (DISC-DATA-MODEL v1.2.0+): when in doubt, alert. */
+/**
+ * The fail-safe reading of the heartbeat (DISC-DATA-MODEL v1.2.0+): when in doubt, alert.
+ *
+ * *(v1.5.3, DIV-030)* [serviceRunning] is whether the trip service runs in the evaluating
+ * process: false or null (unknown) uses [staleThresholdMs] (90 s); true uses [wedgedThresholdMs]
+ * (5 min). A missing, future-dated or different-boot heartbeat is stale in every case.
+ */
 object HeartbeatPolicy {
     fun evaluate(
         record: TripBootRecord?,
         nowWallMs: Long,
         nowElapsedMs: Long,
         currentBootCount: Int?,
+        serviceRunning: Boolean?,
         staleThresholdMs: Long,
+        wedgedThresholdMs: Long,
         futureToleranceMs: Long,
     ): BootVerdict {
         if (record == null || !record.armed) return BootVerdict.NOT_ARMED
@@ -63,7 +71,8 @@ object HeartbeatPolicy {
         }
         if (hb.atWallMs > nowWallMs + futureToleranceMs) return BootVerdict.STALE
         val age = nowElapsedMs - hb.elapsedMs
-        if (age < 0 || age > staleThresholdMs) return BootVerdict.STALE
+        val limit = if (serviceRunning == true) wedgedThresholdMs else staleThresholdMs
+        if (age < 0 || age > limit) return BootVerdict.STALE
         return BootVerdict.FRESH
     }
 

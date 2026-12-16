@@ -92,6 +92,7 @@ rule 1).
 | DIV-027 | `DISC-USER-JOURNEYS` J1 step 3; `FEAT-LOCATION-CONSENT` §3, §7; UX-BRIEF §3.10 and UX-17 | After a decline the map shows "Location off · Enable" and the FAB shows location_disabled; readiness reflects what a trip needs | LocationStates and the FAB's DENIED state read only the Android permission, so a declined or missing consent with the permission still granted shows no chip and a normal FAB (s10); readiness passes `disclosed = true` and shows "Precise location: On" while consent is "Not agreed" (KC-283, KC-284). Release-blocking. See Notes | owner-proxy review of UI increment 2 (EVD-101) | code-fixed | 2027-01-15 | 2026-12-15 |
 | DIV-028 | `FEAT-ARRIVAL-ALARM` v1.2.1 §3 (R4 "per alarm", R22 no hidden default); `FEAT-ERRAND-TRIP` §3 (R4 for each stop); `FEAT-ROUTE-PREVIEW` v1.1.0 §3 (Suggest order, route origin); `ADR-0012` point 1 and `KC-196` (open-ended trip needs `roundtrip=true`); `FEAT-PLACE-SEARCH` v1.2.1 §2, §3 (bias is the viewport centre; identical rows collapse); `DOM-ROUTING` Invariant 2 | The arm form starts at a trip-scaled suggestion; R4 asks once per stop; a suggested order is a better order; the line starts at "You"; search is biased to where the user is | Bugs from release 1.0.0 QA (EVD-104, KC-295 to KC-297): (1) the form started at 10 km with no fix and never adopted the suggestion; (2) the errand R4 dialog came once per stop; (3) "Suggest order" could lengthen the path (gateway round trip); (4) the drawn line and pin-card distance kept the first fix; (5) search was unbiased at start and Photon's bias is weak; same-named station rows were not merged; (6) guidance "Then Turn left." and "this phone" copy. Proposed spec patches (owner proxy to ratify): ADR-0012 point 1 and KC-196 revised to the open path (`roundtrip=false&destination=any`), plus a "never longer than the user's order" rule with the label "Your order is already the shortest by road"; FEAT-ERRAND-TRIP states that R4 is checked per alarm and asked once for all affected stops; FEAT-PLACE-SEARCH adds a local-first gateway order and the merge of same-named, same-kind rows within 500 m. The gateway change needs a redeploy. **Owner-proxy ruling 2026-12-16 (KC-304):** ratified with Frozen patches ADR-0012 v0.2.0, ADR-0011 v0.1.1, FEAT-ARRIVAL-ALARM v1.2.2, FEAT-ERRAND-TRIP v0.3.0, FEAT-ROUTE-PREVIEW v1.3.0, FEAT-PLACE-SEARCH v1.3.0 and FEAT-PROVIDER-GATEWAY v1.3.0; four code changes ordered (R1 to R4 in Notes), R1 to R4 are in CI (EVD-107, run 49824530087); the row stays open until the gateway is redeployed with R4 and the open-path trip change. See Notes | `m8/bugbash-logic` | open | 2027-01-31 |  |
 | DIV-029 | As filed: `FEAT-ERRAND-TRIP` §3 ("Each is a full-height modal sheet like the arm form"); `UX-BRIEF` §3.2 (landscape sheets 480 dp, portrait unstated), §3.5. Corrected by the proxy: the quoted sentence is a KDoc in `ErrandFlow.kt`, not FEAT-ERRAND-TRIP; the credit rule is R11 (`DISC-HIDDEN-BUSINESS-RULES`, Law 10) and `STD-SKINS` rule 4 | The errand plan is a full-height modal sheet; portrait sheet width is the Material default (640 dp) | The plan opens half-height (partially expanded) so the map and its credit stay in view (bug-bash item 12); portrait sheets and the home bottom slot share a 560 dp cap so a tablet shows one width (item 11). Numbered from 040 to avoid collisions with a parallel agent. **Owner-proxy ruling 2026-12-16 (KC-305):** both ratified (UX-BRIEF §3.5 amendment, FEAT-ERRAND-TRIP v0.3.0); the credit must stay reachable at full height, so one code change is ordered (L1 in Notes) and the row stays open until it is in CI. See Notes | `m8/bugbash-layout` | code-fixed | 2027-01-15 | 2026-12-16 |
+| DIV-030 | `CONST-CORE` Law 1 (service death raises a loud, distinct alert); `FEAT-ARRIVAL-ALARM` v1.2.1 §3 (R25 service death: stale heartbeat raises the alert within the S3-measured bound; no automatic restart, R5); `ARCH-SYSTEM` §3 (safety path in a fresh process); `ADR-0005` | The trip service survives a crash of the map or UI, or a crash is caught and re-armed within a stated bound | `TripService`, the map and the UI share one process, so a native crash in MapLibre's render thread (SIGSEGV in `GL2Encoder::s_glDrawElements`, found in the store-screenshot bug bash, Pixel_8 emulator, versionCode 213) kills the foreground service and its heartbeat with it. The armed trip is unprotected until the 5-minute stale threshold and the next 9-minute inexact watchdog fire, then R25 rings; the user must open the app to resume (`START_NOT_STICKY`, no auto-restart). The alert is raised, so the Law's letter holds; the gap is up to about 14 minutes with no alarm armed. Part (a), the MapLibre trigger, is mitigated by a bump to 11.8.8 (KC-308); part (b), process isolation or a faster restart, is proposed and needs the owner proxy's ruling. Ruled 2026-12-16 (EVD-108, KC-309): interim approved (heartbeat-pushed watchdog, 30 s / 90 s / 5 min) with exit-reason logging; FEAT-ARRIVAL-ALARM v1.2.3, ADR-0005 v1.1.0, DISC-DATA-MODEL v1.5.3, STD-PERFORMANCE v1.1.1, STD-OBSERVABILITY v1.0.1; process isolation required, in its own ADR, after release unless a release gate trips. Code and tests landed (EVD-109, KC-310); isolation ADR-0015 is a Draft. See Notes | bug bash `m8/bugbash-crash` | both | 2027-01-31 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -1049,3 +1050,157 @@ sheet with the credit are the owner's device check.
 **Implemented 2026-12-16 (EVD-107, KC-306, KC-307; CI run 49824530087 green).** L1 (the credit
 button in the sheet handle row, driven by `SheetCover.creditLifted`) and L2 (the `ErrandSheets`
 KDoc) are in. Status `code-fixed`; the tablet and phone screenshots remain the owner's device check.
+#### DIV-030
+
+Found in the store-screenshot bug bash (bug 1, High). Numbered from DIV-030 and KC-308 because
+parallel agents add entries; the lead renumbers on merge.
+
+**Evidence and part (a), the trigger (KC-308).** The reporter's logs are not on the build VM, so
+the cause rests on matching the signature. Start guidance turns on follow mode: every fix sends
+`CameraRequest.Follow` (`GuidanceUi.kt`), which rotates the map to the heading, tilts to 55 degrees
+on a 3D skin (`KairosMap.kt`, `TILT_3D`), zooms to 16 and pads the viewport, while symbol layers
+(labels, stop markers, "You") and the route line are redrawn each frame. The crash is a null
+dereference in the emulator's guest GL encoder (`libGLESv2_enc.so`, `GL2Encoder::s_glDrawElements`:
+gfxstream's buffer lookup returns null and the encoder reads it unchecked). It is a known upstream
+emulator problem, not a Kairos draw call that is wrong in itself:
+- maplibre-native#2905 (open): same frame, affected 11.5.0, 11.6.1 and 11.8.0; triggered by a
+  moving or rotating camera with symbol layers visible (the report that "removing all symbols
+  stopped the crash"; "rotating with symbols on screen"); also seen once on a Galaxy A23.
+- maplibre-native#2592: same crash in the drawable renderer introduced in 11.0.
+- Upstream added an emulator (Goldfish) workaround in 11.8.4 (maplibre-native#3310). The Detour
+  app bisected 11.8.0 crash, 11.8.3 crash, 11.8.4 and 11.8.8 survive on a GPS replay with the map
+  following (Detour-app/Detour PR 618). Its caveats apply: one run per version, 60-second windows.
+Confidence: about 75 percent that this is the same bug and that 11.8.8 removes the emulator crash;
+the follow-mode trigger fits the rotation-plus-symbols pattern but cannot be confirmed without the
+trace. The Nothing A142 not crashing fits an emulator-only encoder fault, though #2905 shows the
+class is not strictly emulator-only.
+**Change:** `maplibre` 11.8.0 to 11.8.8 (a patch bump in the same 11.8 line; no API change used by
+Kairos), plus the three places that print the version (Settings licences, DATA-SAFETY).
+No camera or layer change: nothing in follow mode is wrong, and flattening it would degrade
+real devices. Verify by repeating the reporter's steps on the Pixel_8 emulator (host and software
+GPU) for several minutes of fixes, and on a real device; the CI debug build is the compiler.
+If it still crashes on 11.8.8, the next steps are 11.13.x (needs a regression check of the skins)
+or detecting an emulator and not tilting or rotating there (a dev-only measure).
+
+**Part (b), the safety issue (needs the owner proxy's ruling).** Today: one process holds the
+map, the UI and `TripService` (the manifest declares no `android:process`). A native fault anywhere
+(here the render thread) kills the service and the heartbeat. Recovery today is passive:
+`START_NOT_STICKY`, the DP `TripBootRecord` stays armed, `WatchdogReceiver` (inexact, every 9 min)
+sees a heartbeat older than 5 minutes and raises R25 "Trip alarm interrupted"; resuming needs the
+user in the foreground (FEAT-ARRIVAL-ALARM, R5). So the Law 1 alert exists but the armed alarm is
+off for up to about 14 minutes, which for a walker can be the whole trip.
+
+Options:
+1. **Own process for `TripService`** (`android:process=":trip"`). A map or UI crash then no longer
+   stops the heartbeat, location or alarm. Costs: `Application.onCreate` and Hilt run once per
+   process, so the graph and `KairosApplication` (`CrashGuard`, `AppErasure`) run twice; Room
+   `trip.db` needs `enableMultiInstanceInvalidation` and exactly one writer (the service) with the
+   UI observing; DataStore (the settings, UI and DP boot-record stores) must not be opened by two
+   processes (it throws), so everything the service writes needs a single owner or a move to a
+   ContentProvider or bound-service API; the in-memory `TripService.active` and `status` flows
+   and the EventBus no longer reach the UI, so they become a bound service (Messenger or AIDL)
+   or a DB-backed state the UI observes; the DIV-020 guidance relay (a process-scope coroutine in
+   `app/` collecting trip-scope fixes) moves or splits: the service must forward fixes to the UI
+   process, or guidance (UI-side, voice, banner) subscribes through the same binder; the
+   androidTest harness and the Hilt test rules assume one process, so the instrumented safety
+   tests need a second-process variant (STD-TESTING rule 2). It is the strongest isolation and
+   also isolates an OOM or a Compose crash. It is the most invasive change, a regression risk to
+   the safety path, and it changes ARCH-SYSTEM section 3 ("in-process event bus").
+2. **Faster passive detection, no restructure.** Shorten the heartbeat to a stale threshold of
+   about 90 seconds and add an `AlarmManager` allow-while-idle alarm at about 2 minutes while
+   armed, so R25 rings in a bounded 2 to 3 minutes. Cheap, no process change, but the alarm is
+   still off in that window, battery cost rises, and Doze can stretch inexact alarms (an exact
+   alarm needs the permission the project avoided).
+3. **Automatic restart of the service.** `START_STICKY` or a relaunch from the watchdog: from
+   Android 12 a foreground service cannot start from the background, with exemptions that do not
+   fit here. A location FGS also needs the "while in use" access that a dead process may no
+   longer hold in the background, and Android 14+ and 16 tighten FGS type and timeout rules.
+   R5 and FEAT-ARRIVAL-ALARM say there is no automatic restart and resuming takes a foreground
+   user action. Not viable without a spec change, and it may be impossible under the platform
+   rules; not recommended.
+4. **Keep the map crash-proof instead.** The recommended root fix is part (a). Beyond it, run
+   the map's heavy parts so a native crash is rarer (the 11.8.8 bump), and add telemetry-free
+   crash reporting through the existing `CrashGuard` (it cannot see native crashes; a
+   `ApplicationExitInfo` read on next start would record `REASON_CRASH_NATIVE`).
+
+**Recommendation:** ship part (a) now. Take option 2 together with `ApplicationExitInfo`
+logging as the interim (small, within Law 1, no spec change beyond the R25 bound in
+FEAT-ARRIVAL-ALARM and ADR-0005's thresholds, which S3 said are provisional). Put option 1
+to the owner proxy as a separate ADR and slice (a service-process spike with the Room and
+DataStore ownership rules above, the DIV-020 relay redesign and a two-process instrumented
+test) before release if the proxy judges Law 1's gap unacceptable; it is the only option that
+keeps the alarm armed through a UI crash. Option 3 is rejected. No code for (b) is written.
+Status: open until the proxy rules.
+
+**Resolution (owner proxy, ADR-0001, 2026-12-16; EVD-108, KC-309): APPROVE the interim with
+changes; process isolation REQUIRED, after the Play release, behind release gates.**
+
+*Why the interim is not optional.* DISC-TECHNICAL-ARCHITECTURE's S3 acceptance criterion is a
+detection delay of at most 10 minutes under Doze. Today's timing (5 min stale plus a 9 min
+inexact watchdog, which may itself fire late) can exceed it, so this is a Law 1 defect against
+the project's own bound, not only a slow path. The "9 min" in `SafetyTiming` is also out of date:
+for apps targeting API 31 and higher, allow-while-idle alarms are limited by a quota of 72 per
+hour in Doze and battery saver (AOSP `AlarmManagerService`, `DEFAULT_ALLOW_WHILE_IDLE_QUOTA`,
+1-hour window); the once-per-9-minutes rule now applies only to apps targeting below API 31
+(compat quota 7 per hour). Kairos targets 36, so a short watchdog is not quota-bound.
+
+*(1) The interim, with changes to the proposal.* A 2-minute watchdog that always runs while a
+trip is armed would wake the device about 30 times an hour for nothing, and a 90 s threshold read
+alone would raise false R25 alerts whenever the heartbeat coroutine is held by CPU sleep (no
+fixes in a tunnel or underground on a train), which is exactly when a rail user is relying on the
+alarm. So:
+- **Heartbeat 30 s** (was 60 s). The service still also writes one on every persisted session
+  change.
+- **The service pushes the watchdog forward.** Every heartbeat write re-sets the watchdog
+  (`setAndAllowWhileIdle`, `ELAPSED_REALTIME_WAKEUP`, the same `PendingIntent`) to now + **90 s**.
+  While the service lives the watchdog never fires, so the steady-state cost is one AlarmManager
+  call per 30 s and no wake-ups. When the process dies, the last alarm set fires 90 to 158 s after
+  the last heartbeat (an inexact alarm may be delivered up to 75% of its delay late when awake).
+- **Two readings** (DISC-DATA-MODEL v1.5.3). With **no running trip service in the receiver's
+  process** (the crash case: the receiver starts a fresh process), a heartbeat older than **90 s**
+  is STALE. With the **service running**, it is STALE only past **5 min** (a wedged service; the
+  old threshold, so that case is no worse than today). Missing, future and different-boot
+  heartbeats stay STALE in both. If the reader cannot tell, it uses 90 s.
+- **After firing:** if R25 was raised, reschedule at the 9-minute period, as today; otherwise
+  reschedule at 90 s. STD-TESTING rule 2(e) still holds.
+- **No exact alarms.** `SCHEDULE_EXACT_ALARM` is denied by default on fresh installs from
+  Android 13, and Play limits `USE_EXACT_ALARM` to alarm-clock and calendar apps; neither is
+  needed for this bound, and ADR-0005 already rejected both.
+- **Bound (provisional until S3):** R25 within **3 minutes** of the last heartbeat with the device
+  awake or in light Doze; within **10 minutes** in deep Doze or battery saver. A walker or a
+  moving train is rarely in deep Doze (motion exits it).
+- **Option 4 is approved as logging only.** On API 30+ the first start after unlock reads
+  `ActivityManager.getHistoricalProcessExitReasons` entries newer than the last one recorded and
+  logs reason, signal or status, time and whether a trip was armed (no coordinates, no tombstone,
+  never uploaded: Laws 5 and 8, STD-OBSERVABILITY v1.0.1 rule 5). It changes no alert and no copy.
+- **Option 3 stays rejected** (R5; the FGS background-start rules).
+
+*(2) Process isolation (option 1): required, after the Play release, not before, unless a gate
+trips.* It is the only option that keeps the alarm armed through a map or UI crash, and the
+exposure is wider than this bug: any uncaught Kotlin exception in Compose or the map also takes
+the service down. But it rewrites the safety path (two Hilt graphs, Room multi-instance
+invalidation, DataStore single ownership, a binder or DB-backed status, the DIV-020 guidance
+relay, a two-process instrumented harness) and changes ARCH-SYSTEM §3. Doing that just before the
+first release is a larger risk to Law 1 than a 3-minute bound that still rings. Conditions:
+- It is drafted as its own ADR (next free ADR number; it amends ARCH-SYSTEM §3) before the Play
+  release (it is a Draft until the proxy approves it), and built as the first safety slice
+  after the release. That ADR tracks option 1 from then on.
+- **Release gates.** Option 1 moves before the release if any of these holds: (a) the reporter's
+  steps still crash on the Pixel_8 emulator with MapLibre 11.8.8 (host and software GPU, several
+  minutes of follow mode); (b) any process crash during an armed trip reproduces on a real
+  device of the STD-TESTING rule 8 matrix; (c) the interim bound is not met on the real-device
+  run (R25 later than 3 minutes awake or 10 minutes in deep Doze); (d) closed testing shows a
+  crash rate in Play vitals for a build with a trip running that the lead judges material.
+- Until then the gap is a recorded known bound, not a silent path: Law 1 holds.
+
+*(3) Spec patches, written and Frozen with this ruling:* FEAT-ARRIVAL-ALARM v1.2.3 (R25 service
+death bound, crash edge case), ADR-0005 v1.1.0 (DIV-030 amendment: watchdog pushed by the
+heartbeat, verified platform limits), DISC-DATA-MODEL v1.5.3 (provisional thresholds, two
+readings, SafetyLogEntry kind `exit`), STD-PERFORMANCE v1.1.1 (R25 latency row), STD-OBSERVABILITY
+v1.0.1 (rule 5 process exits). ARCH-SYSTEM is unchanged until the isolation ADR.
+
+*Authorised work (within the owner's bug-bash go-ahead):* the items in KC-309. Part (a), the
+11.8.8 bump, is approved as is, subject to its own verification. Status: `both` (2026-12-16, EVD-109, KC-310):
+the interim code and tests landed and ADR-0015 exists as a Draft. The isolation build itself and
+the release gates remain open work under ADR-0015; the due date (2027-01-31) applies to it.
+

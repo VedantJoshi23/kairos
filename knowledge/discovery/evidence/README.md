@@ -6526,6 +6526,84 @@ claims:
     status: fact
     confidence: 90
     evidence_ids: [EVD-107, EVD-106]
+## EVD-108
+
+Numbered EVD-108, KC-308 and KC-309 because parallel bug-bash branches add entries; the lead
+renumbers on merge.
+
+```yaml
+id: EVD-108
+type: decision
+source: >
+  Store-screenshot bug bash, bug 1 (High), release versionCode 213: SIGSEGV in MapLibre's render
+  thread (MapRenderer::render, GL2Encoder::s_glDrawElements) on "Start guidance", Pixel_8
+  emulator, host and software GPU; not reproduced on a Nothing A142. The implementer's DIV-030
+  analysis on branch m8/bugbash-crash (commit 3cbc7b6), and the owner-proxy ruling of
+  2026-12-16. Platform limits checked the same day against the Android AlarmManager reference
+  and alarm-scheduling guide (developer.android.com) and AOSP AlarmManagerService (main).
+claims:
+  - id: KC-308
+    statement: >
+      The crash matches maplibre-native#2905 (a null buffer in the emulator's gfxstream GL
+      encoder while the camera moves or rotates with symbol layers drawn; 11.5.0 to 11.8.0) and
+      #2592. Upstream added an emulator workaround in 11.8.4 (#3310), and a third-party bisect
+      found 11.8.4 and 11.8.8 survive. Kairos moves MapLibre from 11.8.0 to 11.8.8 with no camera
+      or layer change. Not confirmed against the reporter's trace, which is not on the build VM;
+      it must be verified by repeating the reporter's steps.
+    status: inference
+    confidence: 75
+    evidence_ids: [EVD-108]
+    investigation: technical-debt
+  - id: KC-309
+    statement: >
+      Owner-proxy ruling on DIV-030. TripService shares one process with the map and UI, so any
+      crash there stops the service; R25 then rang only after up to about 14 minutes (5 min stale
+      plus a 9 min inexact watchdog), which can exceed S3's own 10-minute acceptance bound. For
+      targetSdk 31 and higher, allow-while-idle alarms are limited by a quota of 72 per hour, not
+      once per 9 minutes (now the pre-31 compat rule, 7 per hour), and an inexact alarm may be
+      delivered up to 75 percent of its delay late (capped at one hour). Approved interim:
+      heartbeat 30 s; each heartbeat re-sets the watchdog to fire 90 s later, so it never fires
+      while the service lives; with no running service in the receiving process a heartbeat over
+      90 s is stale, with a running service over 5 min; after raising R25 the watchdog returns to
+      9 minutes. Provisional bound: R25 within 3 minutes awake or in light Doze, 10 minutes in deep
+      Doze or battery saver. Exit reasons from ApplicationExitInfo are logged on device only.
+      Exact alarms and automatic restart stay rejected. A trip-service process of its own is
+      required, as its own ADR drafted before the Play release and built after it, unless a release
+      gate in the DIV-030 note trips. Frozen with the ruling: FEAT-ARRIVAL-ALARM v1.2.3, ADR-0005
+      v1.1.0, DISC-DATA-MODEL v1.5.3, STD-PERFORMANCE v1.1.1, STD-OBSERVABILITY v1.0.1.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-108]
+    investigation: technical-architecture
+```
+
+## EVD-109
+
+Numbered EVD-109 and KC-310 because parallel bug-bash branches add entries; the lead renumbers
+on merge.
+
+```yaml
+id: EVD-109
+type: implementation
+source: >
+  Implementation of the DIV-030 interim on branch m8/bugbash-crash: SafetyTiming, the
+  heartbeat-pushed watchdog, HeartbeatPolicy.evaluate(serviceRunning), exit-reason logging, tests,
+  QA-PLAN section 17 and the Draft ADR-0015. CI run recorded in the final report of the change.
+claims:
+  - id: KC-310
+    statement: >
+      The DIV-030 interim is in code: heartbeat 30 s; stale after 90 s with no service running
+      (or unknown) and after 5 min with the service running; every heartbeat write re-sets the
+      watchdog (setAndAllowWhileIdle, same PendingIntent) 90 s out; after R25 the watchdog repeats
+      at 9 minutes. The receiver reads only device-protected storage. Exit reasons from
+      ApplicationExitInfo are logged to logcat on API 30+ after unlock (no coordinates, no trace,
+      no upload); there is no persisted safety log yet, so no `exit` entry is stored. The kill
+      test (kill -11 with a trip armed, R25 within 3 minutes) is not automated: instrumentation
+      runs in the app process, so the kill ends the runner; it is QA-PLAN 17.3. The isolation is
+      drafted as ADR-0015 with release gates (a) to (d).
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-109]
     investigation: technical-architecture
 ```
 

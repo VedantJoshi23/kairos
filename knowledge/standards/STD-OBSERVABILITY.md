@@ -1,13 +1,13 @@
 ---
 id: STD-OBSERVABILITY
 title: "Observability"
-version: 1.0.0
+version: 1.0.1
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-16
 milestone: M4
 category: Standard
 priority: Medium
@@ -66,6 +66,12 @@ User analytics are forbidden (Law 8).
    - **backup job failure** (TD13).
 5. **On-device safety debug log:**
    - records heartbeat, watchdog and alert events for R25 diagnosis;
+   - *(v1.0.1, DIV-030)* records **process exits** for R25 diagnosis: on
+     API 30+, the first start after unlock reads `ApplicationExitInfo`
+     entries newer than the last one recorded and keeps reason, signal or
+     status, time and whether a trip was armed. Crash reports for native
+     faults are not sent through ACRA (rule 1 is unchanged); a tombstone
+     is never read or stored;
    - **no coordinates** (distances and timestamps only);
    - bounded retention (7 days);
    - **cleared by EraseLocalHistory** (Law 6);
@@ -88,3 +94,9 @@ ACRA config review; log-format tests; alert test runs per release.
 
 Checked against CONST-CORE Laws 1–14, ARCH-SYSTEM, and ADR-0002..0009 as
 amended: no contradiction. Result: passes.
+
+## Revision History
+
+- **v1.0.1 (2026-12-16):** patch. Rule 5's safety debug log also records process exits
+  read from `ApplicationExitInfo` (DIV-030), device-only and never uploaded. Approved by
+  the owner proxy (ADR-0001) and Frozen (KC-309).

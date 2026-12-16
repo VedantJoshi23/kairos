@@ -77,7 +77,7 @@ in which case what is sent is approximate. Declaring both is the conservative re
 
 ### Libraries
 
-- **MapLibre Android 11.8.0**: fetches tiles from the URLs the app gives it (OpenFreeMap, Terrain
+- **MapLibre Android 11.8.8**: fetches tiles from the URLs the app gives it (OpenFreeMap, Terrain
   Tiles); no telemetry in MapLibre. Tile requests reveal the viewed area to OpenFreeMap and AWS.
   That is not the user's location as such, and is covered in any case by the location
   declarations above and named in the privacy policy (§4.3).

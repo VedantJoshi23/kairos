@@ -246,6 +246,16 @@ Needs the gateway redeployed for 16.9 (the other items work without it).
 - [ ] 16.11 **Low alarm volume (DIV-026).** Set the alarm volume to its lowest step above 0. Settings › Alarm readiness and Start trip both warn that the alarm volume is low (the trip still starts).
 - [ ] 16.12 **Radius preview in view (UX-19, after the fix).** Opening the arm form frames the alarm circle around the pin, the circle stays visible while you change the distance, and picking a search result moves the map to the pin. The form opens at half height with an "Expand form" button ("Show map" returns); the same holds for the edit-alarms form and a stop editor, and Save stays reachable at 200% font and in landscape. Tapping "Not now" on the approximate-location chip hides it until the access changes.
 
+## 17. Trip-service crash checks (DIV-030, release gates, needs you)
+
+These are the release gates (a) to (c) of ADR-0015 (draft). Record what you see; any failure
+moves the process-isolation work before the Play release.
+
+- [ ] 17.1 **Start guidance on the Pixel_8 emulator (gate a).** Build 1.0.0 with MapLibre 11.8.8. Start a Walk trip, open the trip details, tap "Start guidance", and stay in follow mode for several minutes. Do it once with the host GPU and once with the software GPU (AVD Graphics: Hardware, then Software). The app must not crash and the trip must keep running. If it crashes, save the logcat (SIGSEGV in `GL2Encoder::s_glDrawElements`) and note the GPU mode.
+- [ ] 17.2 **Start guidance on a real device (gate b).** On a device of the rule 8 matrix, repeat 17.1 for at least 10 minutes, moving or with the simulated route. Any process crash with a trip armed is a gate trip: note the device, Android version and logcat.
+- [ ] 17.3 **Kill with a trip armed, time R25 (gate c).** Start a trip with the screen on and awake. Find the app pid (`adb shell pidof io.github.vedantjoshi23.kairos`) and run `adb shell kill -11 <pid>`. Time until "Trip alarm interrupted" rings. Target: within 3 minutes awake. Then repeat with the screen off and the device in deep Doze (`adb shell dumpsys deviceidle force-idle`): target within 10 minutes. Tap "Open Kairos to resume": the trip returns and no second alert follows within 20 min. Record both times. (Not automated: the kill takes the instrumentation process with it.)
+- [ ] 17.4 **Exit log.** After 17.3 and an unlock, `adb logcat -s KairosExit` shows one line per exit with reason, status, time and `tripArmed`, and no coordinates.
+
 ## Reporting back
 
 Send:

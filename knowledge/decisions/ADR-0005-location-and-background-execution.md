@@ -1,13 +1,13 @@
 ---
 id: ADR-0005
 title: "Location and Background Execution"
-version: 1.0.0
+version: 1.1.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-12-16
 milestone: M3
 category: Decision
 priority: Critical
@@ -113,6 +113,41 @@ versus background location (forbidden by Law 3).
 - **Spike clause:** confirmed by S3. A failure changes R25 and J3 through
   draft revisions first.
 
+### Amendment from DIV-030 (v1.1.0, 2026-12-16)
+
+The trip service shares one process with the map and the UI, so a crash
+anywhere in that process (DIV-030: a native MapLibre render-thread fault)
+stops the service and its heartbeat. The mechanism above stays: inexact
+`setAndAllowWhileIdle`, no exact-alarm permission, no automatic restart
+(R5). Its timing changes:
+
+- **The service pushes the watchdog forward.** On every heartbeat write
+  the service re-sets the watchdog alarm (same `PendingIntent`, so it
+  replaces the pending one) to fire **90 s** later. While the service
+  lives the watchdog never fires, so it costs no wake-ups. When the
+  service dies the last alarm set stays and fires.
+- **The watchdog still reschedules itself on every firing** (STD-TESTING
+  rule 2(e)): 90 s later while the service is running or no alert is
+  raised; after it has raised R25, at the 9-minute period, so the alert
+  repeats without frequent wake-ups.
+- **Thresholds** are in DISC-DATA-MODEL v1.5.3 (provisional until S3).
+- **Platform limits, checked 2026-12-16** (EVD-108): an inexact alarm may
+  be delivered up to 75% of its delay late, capped at one hour (AOSP
+  `AlarmManagerService`), so a 90 s alarm fires 90–158 s out when the
+  device is awake. For apps targeting API 31 and higher, allow-while-idle
+  alarms are limited by a quota of 72 per hour in Doze and battery saver,
+  not by the old once-per-9-minutes rule, which now applies only to apps
+  targeting below API 31 (7 per hour). Kairos targets API 36. Delivery in
+  deep Doze is still deferred by the platform and is what S3 measures.
+- **Exact alarms stay rejected.** `SCHEDULE_EXACT_ALARM` is denied by
+  default on fresh installs from Android 13, and Play limits
+  `USE_EXACT_ALARM` to apps whose core function is an alarm clock or a
+  calendar. Either would add a Play declaration and a review risk that
+  this bound does not need.
+- **Process isolation** (the trip service in its own process) is the
+  structural fix. It changes ARCH-SYSTEM §3 and is decided in its own ADR
+  (DIV-030 ruling).
+
 ## Consequences
 
 - No background-location declaration is needed.
@@ -131,3 +166,5 @@ targetSdk bump (TD14).
 Checked against CONST-CORE and ARCH-SYSTEM (both Frozen), with no conflict. Laws 1, 3, 13 and 14 are satisfied; ARCH-SYSTEM's direct-boot constraint is concretised.
 Divergences: none (no code). Worked example under Oriveda `examples/`: not
 applicable (Oriveda ADR-0002). Result: passes.
+
+*Revision 1.1.0 (2026-12-16): the DIV-030 amendment (watchdog re-set on every heartbeat, provisional 90 s timing, the verified platform limits). The mechanism is unchanged. Approved by the owner proxy (ADR-0001) and Frozen (KC-309).*

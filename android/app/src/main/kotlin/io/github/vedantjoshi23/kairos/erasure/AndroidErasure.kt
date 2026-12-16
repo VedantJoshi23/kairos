@@ -119,6 +119,17 @@ object AppErasure {
         ErasureResume.whenUnlocked(isUnlocked, register) { appScope.launch { get(app, consent()).resume() } }
     }
 
+    /**
+     * DIV-030: reads `ApplicationExitInfo` once the phone is unlocked (credential-encrypted storage)
+     * and logs new exits. Not part of erasure; it shares the unlock wait.
+     */
+    fun logExitsWhenUnlocked(app: Context) {
+        ErasureResume.whenUnlocked(
+            { app.getSystemService(UserManager::class.java)?.isUserUnlocked != false },
+            { onUnlocked -> registerUnlockReceiver(app, onUnlocked) },
+        ) { appScope.launch { io.github.vedantjoshi23.kairos.feature.trip.platform.boot.ProcessExitLog.logNewExits(app) } }
+    }
+
     /** Also retries each time a trip ends, so a request blocked at start is not left to the next cold start. */
     fun resumeWhenTripEnds(app: Context, consent: () -> ConsentApi, active: Flow<Boolean>) {
         appScope.launch { ErasureResume.whenTripEnds(active) { get(app, consent()).resume() } }
