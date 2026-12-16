@@ -48,7 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.vedantjoshi23.kairos.core.designsystem.ChromeSurface
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
+import io.github.vedantjoshi23.kairos.core.designsystem.TourKeys
 import io.github.vedantjoshi23.kairos.core.designsystem.motionMs
+import io.github.vedantjoshi23.kairos.core.designsystem.tourTarget
 import io.github.vedantjoshi23.kairos.feature.map.domain.SkinMeta
 import io.github.vedantjoshi23.kairos.feature.map.platform.CameraRequest
 
@@ -185,7 +187,7 @@ fun LocateFab(state: LocateState, onClick: () -> Unit) {
         onClick = onClick,
         containerColor = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        modifier = Modifier.size(56.dp).semantics { contentDescription = description },
+        modifier = Modifier.size(56.dp).tourTarget(TourKeys.LOCATE).semantics { contentDescription = description },
     ) {
         Box(contentAlignment = Alignment.Center) {
             when (state) {

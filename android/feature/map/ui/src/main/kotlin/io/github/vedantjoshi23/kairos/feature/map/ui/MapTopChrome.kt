@@ -48,7 +48,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.vedantjoshi23.kairos.core.designsystem.ChromeSurface
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
+import io.github.vedantjoshi23.kairos.core.designsystem.TourKeys
 import io.github.vedantjoshi23.kairos.core.designsystem.motionMs
+import io.github.vedantjoshi23.kairos.core.designsystem.tourTarget
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -90,7 +92,7 @@ internal fun MapTopChrome(
                         MapStylePill(skins, onOpenPicker, Modifier.widthIn(min = TopRowFit.PILL_MIN_DP.dp, max = pillMax))
                     }
                     Spacer(Modifier.width(8.dp))
-                    RoundButton(KairosIcons.Settings, "Settings", onOpenSettings)
+                    RoundButton(KairosIcons.Settings, "Settings", onOpenSettings, Modifier.tourTarget(TourKeys.SETTINGS))
                 }
                 if (stacked) MapStylePill(skins, onOpenPicker, Modifier.widthIn(min = TopRowFit.PILL_MIN_DP.dp, max = pillMax))
                 statusPill?.let { pill -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { pill() } }
@@ -138,6 +140,7 @@ fun MapStylePill(skins: MapSkins, onOpen: () -> Unit, modifier: Modifier = Modif
     ChromeSurface(
         onClick = onOpen,
         modifier = modifier.height(48.dp)
+            .tourTarget(TourKeys.STYLE)
             .styleSwipe(swipe, drag, threshold, fling, ::step)
             .semantics {
                 contentDescription = "Map style: $name$threeD. Double-tap to open map styles."
@@ -201,8 +204,8 @@ private fun PillContent(name: String, tilted: Boolean, drag: MutableFloatState) 
 }
 
 @Composable
-internal fun RoundButton(icon: ImageVector, description: String, onClick: () -> Unit) {
-    ChromeSurface(onClick = onClick, modifier = Modifier.size(48.dp).semantics { contentDescription = description }) {
+internal fun RoundButton(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    ChromeSurface(onClick = onClick, modifier = modifier.size(48.dp).semantics { contentDescription = description }) {
         Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface) }
     }
 }
