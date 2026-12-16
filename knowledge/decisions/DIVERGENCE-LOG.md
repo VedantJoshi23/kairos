@@ -6,7 +6,7 @@ status: Draft
 owner: Vedant Joshi
 reviewers: []
 created: 2026-11-02
-updated: 2026-12-15
+updated: 2026-12-16
 milestone: M8
 category: Decision
 priority: High
@@ -90,8 +90,8 @@ rule 1).
 | DIV-025 | `FEAT-ARRIVAL-ALARM` v1.2.0 §3 (alarms "added, edited and removed ... during the trip"; R4 per alarm); `FEAT-ALARM-CUSTOMISATION` §3 (each alarm's name, description, tone, vibration; validation on arm and edit); UX-BRIEF UX-15 (the §3.5 form in edit mode) | Mid-trip editing covers every alarm field, and a save's outcome reaches the user | UX-15 edits distances only; an added alarm takes the default content; the "Alarms not changed" check lives in the composition (lost on activity recreation or process death), can report a false failure when an alarm rings within 5 s, and judges a multi-stop save that the service applies stop by stop. No path leaves a stop unarmed (KC-281). Items 2 to 6 fixed 2026-12-15 (EVD-102); item 1 stays open. See Notes | owner-proxy review of UI increment 2 (EVD-101) | open | 2027-03-31 |  |
 | DIV-026 | `FEAT-ARRIVAL-ALARM` v1.2.0 §3 pre-flight ("alarm volume 0: degrade with a warning"); CONST-CORE Law 1 | An alarm the user relies on can be heard | Pre-flight and Settings › Alarm readiness warn only at volume 0, and the ring path never raises the alarm stream: on the owner's phone 1/16 read "Alarm volume: On" (KC-282). The spec's letter is met; Law 1's intent is not. Release-blocking. See Notes | owner-proxy review of UI increment 2 (EVD-101) | both | 2027-01-15 | 2026-12-15 |
 | DIV-027 | `DISC-USER-JOURNEYS` J1 step 3; `FEAT-LOCATION-CONSENT` §3, §7; UX-BRIEF §3.10 and UX-17 | After a decline the map shows "Location off · Enable" and the FAB shows location_disabled; readiness reflects what a trip needs | LocationStates and the FAB's DENIED state read only the Android permission, so a declined or missing consent with the permission still granted shows no chip and a normal FAB (s10); readiness passes `disclosed = true` and shows "Precise location: On" while consent is "Not agreed" (KC-283, KC-284). Release-blocking. See Notes | owner-proxy review of UI increment 2 (EVD-101) | code-fixed | 2027-01-15 | 2026-12-15 |
-| DIV-028 | `FEAT-ARRIVAL-ALARM` v1.2.1 §3 (R4 "per alarm", R22 no hidden default); `FEAT-ERRAND-TRIP` §3 (R4 for each stop); `FEAT-ROUTE-PREVIEW` v1.1.0 §3 (Suggest order, route origin); `ADR-0012` point 1 and `KC-196` (open-ended trip needs `roundtrip=true`); `FEAT-PLACE-SEARCH` v1.2.1 §2, §3 (bias is the viewport centre; identical rows collapse); `DOM-ROUTING` Invariant 2 | The arm form starts at a trip-scaled suggestion; R4 asks once per stop; a suggested order is a better order; the line starts at "You"; search is biased to where the user is | Bugs from release 1.0.0 QA (EVD-104, KC-295 to KC-297): (1) the form started at 10 km with no fix and never adopted the suggestion; (2) the errand R4 dialog came once per stop; (3) "Suggest order" could lengthen the path (gateway round trip); (4) the drawn line and pin-card distance kept the first fix; (5) search was unbiased at start and Photon's bias is weak; same-named station rows were not merged; (6) guidance "Then Turn left." and "this phone" copy. Proposed spec patches (owner proxy to ratify): ADR-0012 point 1 and KC-196 revised to the open path (`roundtrip=false&destination=any`), plus a "never longer than the user's order" rule with the label "Your order is already the shortest by road"; FEAT-ERRAND-TRIP states that R4 is checked per alarm and asked once for all affected stops; FEAT-PLACE-SEARCH adds a local-first gateway order and the merge of same-named, same-kind rows within 500 m. The gateway change needs a redeploy. See Notes | `m8/bugbash-logic` | code-fixed | 2027-01-31 | 2026-12-16 |
-| DIV-029 | `FEAT-ERRAND-TRIP` §3 ("Each is a full-height modal sheet like the arm form"); `UX-BRIEF` §3.2 (landscape sheets 480 dp, portrait unstated), §3.5 | The errand plan is a full-height modal sheet; portrait sheet width is the Material default (640 dp) | The plan opens half-height (partially expanded) so the map and its credit stay in view (bug-bash item 12); portrait sheets and the home bottom slot share a 560 dp cap so a tablet shows one width (item 11). Numbered from 040 to avoid collisions with a parallel agent | `m8/bugbash-layout` | open | 2027-01-15 |  |
+| DIV-028 | `FEAT-ARRIVAL-ALARM` v1.2.1 §3 (R4 "per alarm", R22 no hidden default); `FEAT-ERRAND-TRIP` §3 (R4 for each stop); `FEAT-ROUTE-PREVIEW` v1.1.0 §3 (Suggest order, route origin); `ADR-0012` point 1 and `KC-196` (open-ended trip needs `roundtrip=true`); `FEAT-PLACE-SEARCH` v1.2.1 §2, §3 (bias is the viewport centre; identical rows collapse); `DOM-ROUTING` Invariant 2 | The arm form starts at a trip-scaled suggestion; R4 asks once per stop; a suggested order is a better order; the line starts at "You"; search is biased to where the user is | Bugs from release 1.0.0 QA (EVD-104, KC-295 to KC-297): (1) the form started at 10 km with no fix and never adopted the suggestion; (2) the errand R4 dialog came once per stop; (3) "Suggest order" could lengthen the path (gateway round trip); (4) the drawn line and pin-card distance kept the first fix; (5) search was unbiased at start and Photon's bias is weak; same-named station rows were not merged; (6) guidance "Then Turn left." and "this phone" copy. Proposed spec patches (owner proxy to ratify): ADR-0012 point 1 and KC-196 revised to the open path (`roundtrip=false&destination=any`), plus a "never longer than the user's order" rule with the label "Your order is already the shortest by road"; FEAT-ERRAND-TRIP states that R4 is checked per alarm and asked once for all affected stops; FEAT-PLACE-SEARCH adds a local-first gateway order and the merge of same-named, same-kind rows within 500 m. The gateway change needs a redeploy. **Owner-proxy ruling 2026-12-16 (KC-304):** ratified with Frozen patches ADR-0012 v0.2.0, ADR-0011 v0.1.1, FEAT-ARRIVAL-ALARM v1.2.2, FEAT-ERRAND-TRIP v0.3.0, FEAT-ROUTE-PREVIEW v1.3.0, FEAT-PLACE-SEARCH v1.3.0 and FEAT-PROVIDER-GATEWAY v1.3.0; four code changes ordered (R1 to R4 in Notes), so the row is open until they are in CI. See Notes | `m8/bugbash-logic` | open | 2027-01-31 |  |
+| DIV-029 | As filed: `FEAT-ERRAND-TRIP` §3 ("Each is a full-height modal sheet like the arm form"); `UX-BRIEF` §3.2 (landscape sheets 480 dp, portrait unstated), §3.5. Corrected by the proxy: the quoted sentence is a KDoc in `ErrandFlow.kt`, not FEAT-ERRAND-TRIP; the credit rule is R11 (`DISC-HIDDEN-BUSINESS-RULES`, Law 10) and `STD-SKINS` rule 4 | The errand plan is a full-height modal sheet; portrait sheet width is the Material default (640 dp) | The plan opens half-height (partially expanded) so the map and its credit stay in view (bug-bash item 12); portrait sheets and the home bottom slot share a 560 dp cap so a tablet shows one width (item 11). Numbered from 040 to avoid collisions with a parallel agent. **Owner-proxy ruling 2026-12-16 (KC-305):** both ratified (UX-BRIEF §3.5 amendment, FEAT-ERRAND-TRIP v0.3.0); the credit must stay reachable at full height, so one code change is ordered (L1 in Notes) and the row stays open until it is in CI. See Notes | `m8/bugbash-layout` | open | 2027-01-15 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -959,3 +959,85 @@ Opened by the release 1.0.0 QA bug bash (2026-12-16, EVD-104). Items and their f
    says "stays on this device" (UX-BRIEF §3.5 text updated; `DisclosureVersion` unchanged, no purpose changed).
 
 Closes `code-fixed` when the items are in CI and the gateway is redeployed; the device checks remain.
+
+**Owner-proxy ruling, 2026-12-16 (Opus 5.5 owner proxy under ADR-0001; EVD-106, KC-303, KC-304).**
+
+- **(a) Open path and never-longer guard: ratified**, as ADR-0012 v0.2.0 points 1 and 2,
+  FEAT-ERRAND-TRIP v0.3.0, FEAT-ROUTE-PREVIEW v1.3.0 and FEAT-PROVIDER-GATEWAY v1.3.0. KC-196 is
+  revised by KC-296 and KC-303: the FOSSGIS car, bike and foot servers all accept
+  `source=first&roundtrip=false&destination=any`. The guard is correct; the label is not (R2).
+- **(b) One R4 dialog: ratified**, as FEAT-ARRIVAL-ALARM v1.2.2, FEAT-ERRAND-TRIP v0.3.0 and
+  ADR-0011 v0.1.1 (the check stays per alarm, per stop; the asking is once per arming). R4
+  requires the dialog to show the arrival distance, so the merged dialog needs R3.
+- **(c) Search: ratified** as FEAT-PLACE-SEARCH v1.3.0 and FEAT-PROVIDER-GATEWAY v1.3.0, with R4.
+  The 3x over-fetch (at most 30) is still one Photon request per search, under the same per-client
+  cap and gateway pacing, so Photon's fair-use terms (KC-090) and DOM-GATEWAY Invariant 1 are met.
+  ADR-0012's request budget covers `/v1/route/multi`, not search, so it is not touched. The bias
+  rule (moved map, else the held fix, else none; nothing persisted) meets Laws 3 and 5.
+- **Bug 7 (item 4): ratified for the time before a trip; one change ordered (R1).** The 15 s
+  refresh runs only on screen, with no trip, with a fix already held; it asks the device, not the
+  gateway, and stores nothing (Laws 3 and 5 met). The stale single-destination preview is dropped,
+  not re-requested. But `rememberErrandPath` also draws the running trip's line, so the 150 m
+  re-anchor sends the live position to `/v1/route/multi` about every 150 m of travel during a trip
+  (every 9 s by car, held only by the 5/min budget). That is the polling ADR-0012 point 2 forbids,
+  and it puts trip-time positions on the gateway outside guidance (ADR-0013 point 7).
+- **Item 1 (arm form default) and item 6 (copy): accepted** as within R22 and the UX-BRIEF; item 1
+  is written into FEAT-ARRIVAL-ALARM v1.2.2.
+
+**Code changes ordered (each with a test):**
+
+- **R1.** `PathOrigin.of` re-anchors after 150 m only when no trip is running: pass
+  `reanchor = !tripActive` (or equivalent) from `rememberErrandPath`. During a trip the origin is
+  held as before and moves only when the stops, the mode or the consent change. JVM test: with
+  `reanchor = false`, a fix 300 m away returns the held origin; with `true`, it returns the fix.
+- **R2.** `GatewayRouting.KEPT_ORDER_LABEL` = "No shorter order found by road";
+  `StraightLineOrder.KEPT_SUFFIX` = "no shorter order found" (giving "<cause label>: no shorter
+  order found"). Visible and TalkBack text the same. Update `MultiRoutingTest` and `MultiRouteTest`.
+- **R3.** `InsideDialog` with two or more stops: one line per stop, "Stop N · <name>: within
+  <withinM>, rings at about <ArrivalPolicy.forRadii(mode, radiiM)>", then "Change the distance, or
+  arm anyway. Each stop will then ring at the distance shown." Drop the single shared `arrival`
+  value for that case; the one-stop text is unchanged. Extend `ErrandPlanSemanticsTest` with two
+  stops of different radii.
+- **R4.** Gateway `localFirst(places, bias, limit)`: when `far` is not empty, at most
+  `limit - min(2, far.size)` near results are kept first, then far results in Photon's order fill
+  the rest; if fewer far results exist than slots, near results fill the remainder; with no bias,
+  unchanged. `ParsersTest`: 30 near results plus one far city with limit 8 returns 6 near, then the
+  far city, then the next near (or the next far, if any); the existing ISKCON case still passes.
+
+**Gateway redeploy:** allowed once R4 is merged and the gateway tests are green; the open-path trip
+change may go with it. No new provider, no spend (Law 7).
+
+Closes `code-fixed` when R1 to R4 are in CI and the gateway is redeployed; the device checks of
+items 1 to 5 (QA-PLAN) remain the owner's.
+
+#### DIV-029
+
+Opened by the release 1.0.0 QA bug bash, layout branch (2026-12-16, EVD-105, KC-298 to KC-302;
+renumbered from DIV-040). The plan sheet opens half-height; portrait sheets and the home bottom
+slot share a 560 dp cap, centred; the credit row lifts above a sheet that leaves 44 dp or more of
+map, and nothing is lifted at full height.
+
+**Owner-proxy ruling, 2026-12-16 (Opus 5.5 owner proxy under ADR-0001; EVD-106, KC-305).**
+
+- **Citation corrected.** No Frozen spec says the plan is full height: "Each is a full-height
+  modal sheet like the arm form" is the KDoc of `ErrandSheets` in `ErrandFlow.kt`. The bug report's
+  "Law 11" is R11 (attribution always visible, under Law 10) with STD-SKINS rule 4; Law 11 is about
+  identity.
+- **Half-height plan: ratified** (FEAT-ERRAND-TRIP v0.3.0; UX-BRIEF §3.5 amendment item 2). It
+  matches the arm form (UX-19) and keeps the map and its credit in view.
+- **560 dp portrait cap, centred: ratified** (UX-BRIEF §3.5 amendment item 1). The brief left
+  portrait width open; one width on a tablet is better than the 640 dp default.
+- **Credit at full height: not sufficient as built.** A full-height sheet stops 24 dp below the
+  status bar (§3.5), so a strip of map still shows with no credit, and the brief says the credit
+  is never left underneath a sheet. Ordered:
+  - **L1.** While `SheetCover` reports less than 44 dp of map above a sheet, the sheet's handle row
+    shows a "© OpenStreetMap" text button at the start edge (labelSmall, onSurfaceVariant, 48 dp
+    target, TalkBack "Map credits") that opens the same attribution dialog as the map's pill. It
+    hides again once the map's credit row is lifted. Applies to the arm form, the stop editor and
+    the errand plan. Compose test: at full height the button is shown and opens the dialog; at half
+    height it is absent and the map's pill is above the sheet.
+  - **L2.** Correct the `ErrandSheets` KDoc in `ErrandFlow.kt` to say the sheets open half-height
+    and expand.
+
+Closes `code-fixed` when L1 and L2 are in CI; the tablet and phone screenshots of the full-height
+sheet with the credit are the owner's device check.

@@ -1,13 +1,13 @@
 ---
 id: ADR-0011
 title: "Multi-Stop Trips: Law 2 Applies Per Stop"
-version: 0.1.0
+version: 0.1.1
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-16
 milestone: M8
 category: Decision
 priority: Critical
@@ -36,7 +36,7 @@ complexity: Medium
 
 # ADR-0011: Multi-Stop Trips: Law 2 Applies Per Stop
 
-Lifecycle: **Frozen** v0.1.0 (2026-12-10), after owner-proxy review
+Lifecycle: **Frozen** v0.1.0 (2026-12-10; v0.1.1 patch 2026-12-16, DIV-028), after owner-proxy review
 (ADR-0001) with edits C1–C7 (KC-200). It records how CONST-CORE Law 2 reads when one trip has
 several destinations. **It changes no Law's wording** and is not a
 Constitution amendment (`OV-002`). If the proxy decides the wording must
@@ -87,7 +87,10 @@ must not turn into one of those.
      the smallest armed radius at that stop).
    - R3: location loss is judged against every stop that still has an
      armed alarm. The alert names the nearest such stop.
-   - R4: the inside-radius dialog runs per alarm, per stop.
+   - R4: the inside-radius check runs per alarm, per stop. *(v0.1.1)*
+     When one arming covers several stops, the user is asked once, in
+     one dialog that lists each affected stop with its own arrival
+     distance (DIV-028).
    - R24: progress means getting closer to any stop that still has an
      armed alarm, or any stop changing state.
    These are recorded as R27 in DISC-HIDDEN-BUSINESS-RULES v1.2.0.
@@ -113,3 +116,5 @@ must not turn into one of those.
   wording then needs an amendment, escalated under ADR-0001 rule 3.
 - A route-aware early-firing refinement is proposed. It needs its own
   review against Law 2's "only earlier" clause.
+
+*Revision 0.1.1 (2026-12-16, patch): point 4's R4 line separates the per-alarm check from the asking, which is one dialog per arming (DIV-028). Law 2's reading is unchanged. Approved by the owner proxy and Frozen (KC-304, EVD-106).*

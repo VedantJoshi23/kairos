@@ -1,13 +1,13 @@
 ---
 id: ADR-0012
 title: "Stop Order Suggestion and Multi-Stop Route Line"
-version: 0.1.0
+version: 0.2.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-16
 milestone: M8
 category: Decision
 priority: High
@@ -42,7 +42,8 @@ complexity: Medium
 Technology decision under Oriveda `OV-004`. It extends ADR-0004
 (Frozen), which named the OSRM demo for single-leg route preview. It does
 not change ADR-0004's decisions. Lifecycle: **Frozen** v0.1.0 (2026-12-10), after owner-proxy review
-(ADR-0001) with edits C1–C7 (KC-200).
+(ADR-0001) with edits C1–C7 (KC-200). **v0.2.0 Frozen** (2026-12-16, DIV-028, KC-296,
+KC-303, KC-304): the open path, the never-longer guard and the pre-trip re-anchor.
 
 ## Context
 
@@ -75,7 +76,20 @@ and an offline core (Law 9). Alarms never depend on the order
    last stop. Coordinates go in the POST body only (STD-API 4).
    - `optimise: true` → OSRM `trip` with `source=first`. With a fixed last
      stop: `roundtrip=false&destination=last`. Without one:
-     `roundtrip=true`, and the gateway drops the closing leg (KC-196).
+     *(v0.2.0)* `roundtrip=false&destination=any`, an open path that ends
+     wherever is shortest (KC-296, KC-303; this replaces v0.1.0's
+     `roundtrip=true` with the closing leg dropped, which optimised the
+     loop and could return a longer open path than the user's order).
+   - *(v0.2.0)* **Never longer.** The client applies a suggested order
+     only when it is strictly shorter than the user's current order: by
+     road when the current order's road line is already held (the plan
+     draws it, so no extra request), otherwise by straight line. When it
+     is not shorter, the user's order stays and the label reads "No
+     shorter order found by road" (or the straight-line cause label
+     followed by ": no shorter order found"). The label never claims the
+     user's order is the shortest: the solver is a heuristic. A fixed
+     last stop that is not already last has no order to keep and is
+     not guarded.
    - `optimise: false` → OSRM `route` through the stops in the given
      order.
    - The response holds the order (when optimised), per-leg distance and
@@ -86,7 +100,12 @@ and an offline core (Law 9). Alarms never depend on the order
    (DOM-GATEWAY Invariant 1). There is a per-client cap of **6 requests
    per minute** on this endpoint, and the client only calls it on a user
    action: open the plan, "Suggest order", or an edit to the stops in the
-   plan. It never polls during a trip. Cache keys use coarsened
+   plan. It never polls during a trip. *(v0.2.0)* One more trigger,
+   before a trip only: while the plan is open and no trip runs, the
+   line's origin moves to the user's fix once the fix is more than
+   150 m from it, so the line starts at "You" (DIV-028 item 4); the
+   client budget bounds it. During a trip the origin moves only when the
+   stops, the mode or the consent change, never with the fix. Cache keys use coarsened
    coordinates (Law 5), with a short TTL.
 3. **Fallback on the device** (in DOM-ROUTING, no network): order by
    **nearest neighbour on straight-line distance**, starting from the
@@ -117,3 +136,5 @@ and an offline core (Law 9). Alarms never depend on the order
   (STD-OBSERVABILITY provider error metrics).
 - The FOSSGIS terms are verified (KC-198). Valhalla may then replace
   OSRM server-side, with no app release (DOM-GATEWAY Invariant 4).
+
+*Revision 0.2.0 (2026-12-16): point 1 uses the open path (`roundtrip=false&destination=any`, verified on the FOSSGIS car, bike and foot servers, KC-296, KC-303) and adds the never-longer guard with an honest label; point 2 adds the pre-trip re-anchor of the line's origin, never during a trip. From the release 1.0.0 bug bash (DIV-028). Approved by the owner proxy and Frozen (KC-304, EVD-106).*

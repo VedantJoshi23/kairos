@@ -1,13 +1,13 @@
 ---
 id: FEAT-PLACE-SEARCH
 title: "Kairos — Feature: Place Search (Online + Offline)"
-version: 1.2.2
+version: 1.3.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-12-15
+updated: 2026-12-16
 milestone: M6
 category: Features
 priority: Medium
@@ -37,7 +37,10 @@ complexity: Medium
 
 ## Feature: Place Search (Online + Offline)
 
-> **v1.2.2 is Frozen** (2026-12-15, EVD-091), after owner-proxy approval
+> **v1.3.0 is Frozen** (2026-12-16, DIV-028, KC-297, KC-304): the bias is the
+> moved map or the held fix, the gateway puts nearby results first, and
+> same-named places of one kind within 500 m show once.
+> **v1.2.2 was Frozen** (2026-12-15, EVD-091), after owner-proxy approval
 > (KC-254): during a trip the place card offers 'Add as stop N', not
 > 'Route' (DIV-018).
 > **v1.2.1 was Frozen** (2026-12-14, EVD-087), after owner-proxy approval
@@ -78,7 +81,7 @@ add no module dependency.
 - DOM-PLACES consumes SkinChanged (DOM-MAP), CodexEntryChanged (DOM-CODEX) and the OfflinePack events (DOM-OFFLINE), all Allowed.
 - DOM-PLACES → DOM-CODEX (Allowed): 'Mark as…'.
 - **via app/**: 'Wake me' (→ TripApi.arm) and 'Route' (→ RoutingApi), passing a kernel LatLng plus label.
-- **via app/**: the location bias (the viewport centre) is supplied by the caller and coarsened before it leaves the module.
+- **via app/**: the location bias is supplied by the caller and coarsened before it leaves the module. *(v1.3.0)* It is the viewport centre once the user has moved the map away from the opening country view; otherwise the last fix already held in the current scope; otherwise no bias. No position is stored for later use as a bias, and the bias never requests a fix or triggers the disclosure (Laws 3 and 5; KC-297).
 - → DOM-GATEWAY over HTTP only.
 
 ### 3. Acceptance Criteria
@@ -126,11 +129,18 @@ add no module dependency.
     and the 10-row cap; the ranker's output, and the Invariant 4 and
     minimum-3 checks on it, are unchanged. Rows the user cannot tell
     apart count as one place.
+  - *(v1.3.0)* **one place, several rows:** a row with the same name
+    (case and outer spaces ignored) and the same category (the icon's
+    category, or both plain pins) as a row already kept, within 500 m of
+    it, also shows once, whatever its detail line (a station's stop
+    positions, platforms and entrances). Display only, after ranking,
+    like the identical-row rule above.
   - *(v1.2.0)* no `public_transport=*` entry: Photon reports the railway,
     highway or amenity tag instead, and the pack's POI layer does not
     export the key (KC-238). railway=stop sits in tier B because its rows
     repeat the station (often several per station), so they never rank
     above it.
+- [ ] *(v1.3.0)* **Nearby first (online):** with a bias, the gateway asks Photon for 3× the client's limit (at most 30) in the same single request, puts results within 100 km of the coarse bias first and the rest after, each group in Photon's order, and cuts to the limit. When Photon returned any result beyond 100 km, the last min(2, their count) places of the limit go to those far results in Photon's order, so a well-known distant place (a city searched by name) is never pushed out by local namesakes. With no bias, Photon's order and the limit stand. This is the primary query's order before the client's ranker; DOM-PLACES Invariant 4 applies to the ranker unchanged (FEAT-PROVIDER-GATEWAY v1.3.0).
 - [ ] *(v1.1.0)* **Online:** the gateway adds the boost query for RAIL, ROAD and CYCLE (FEAT-PROVIDER-GATEWAY v1.2.0; v1.2.1 cites the v1.2.0 tiers). If that query fails, the primary results are ranked alone.
 - [ ] *(v1.1.0)* **Offline:** `places.db` stores osmKey and osmValue per entry, mapped at index time from the pack's POI class and subclass (for example railway/station → railway=station; bus/bus_stop → highway=bus_stop; KC-216). The same ranker runs. Codex entries are in no tier. *(v1.2.0)* entrance/subway_entrance → railway=subway_entrance and entrance/train_station_entrance → railway=train_station_entrance; railway=platform, railway=stop, building=train_station and amenity=bicycle_repair_station are not in the pack's POI layer, so they are boosted online only; taxi is not mapped, because its key is ambiguous (KC-238).
 - [ ] *(v1.1.0)* **Tests (JVM, table-driven):**
@@ -140,6 +150,10 @@ add no module dependency.
   - *(v1.2.1)* extras that repeat a listed row are dropped, and the
     minimum-3 rule still holds with them (a station with several stops);
   - *(v1.2.1)* the category of each tag, and the identical-row collapse;
+  - *(v1.3.0)* the 500 m same-name, same-category collapse (merged at
+    400 m, kept apart at 600 m and across categories); the bias choice
+    (moved map, held fix, none); the gateway's nearby-first order with
+    the two far slots, and no reorder without a bias;
   - WALK distance tiering with a fake clock and position;
   - online and offline parity on the same fixture.
 
@@ -175,7 +189,8 @@ add no module dependency.
 - *(v1.2.1)* **Two places that look identical** (for example a bus stop
   on each side of one road, with the same name and street): they show
   as one row and the pick drops the pin on the best-ranked one; the
-  long-press pin remains for the other. Before the offline index ships
+  long-press pin remains for the other. *(v1.3.0)* The same holds for two
+  same-named places of one category within 500 m. Before the offline index ships
   (DIV-011), its rows must carry a detail line (a locality), or the
   collapse must also compare position, so that same-named offline
   places far apart are not merged.
@@ -217,3 +232,5 @@ Result: passes (KC-166).
 *Revision 1.2.1 (2026-12-14, patch): ratifies the result rows built at the owner's request (B3, EVD-084, EVD-085) and the M3 extras rule (EVD-086). Every row carries a category icon, boosted rows tint it and keep the TalkBack label; rows with the same name and detail show once, display only, after ranking (DIV-016); a boost-query extra that repeats a listed row (same place, or outside tier A the same name within 500 m) is dropped. Adds the identical-places edge case and the offline condition for DIV-011. Tiers, the ranker's order, the cap and DOM-PLACES Invariant 4 are unchanged. Approved by the owner proxy and Frozen (KC-247, EVD-087).*
 
 *Revision 1.2.2 (2026-12-15, patch): during a trip the place card offers 'Add as stop N' and Close instead of 'Route', so the map never shows a second road line beside the trip's own (DIV-018). The card with no trip running is unchanged. Approved by the owner proxy and Frozen (KC-254, EVD-091).*
+
+*Revision 1.3.0 (2026-12-16): from the release 1.0.0 bug bash (DIV-028 item 5; KC-297). The bias is the moved map's centre, else the held fix, else none; the gateway over-fetches 3× (at most 30) in one Photon request and puts results within 100 km first, keeping two slots for distant results; same-named rows of one category within 500 m show once. Tiers, the ranker, the 10-row cap and DOM-PLACES Invariant 4 are unchanged. Approved by the owner proxy and Frozen (KC-304, EVD-106).*

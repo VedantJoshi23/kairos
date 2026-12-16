@@ -1,13 +1,13 @@
 ---
 id: FEAT-ARRIVAL-ALARM
 title: "Kairos — Feature: Arrival Alarm"
-version: 1.2.1
+version: 1.2.2
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-12-15
+updated: 2026-12-16
 milestone: M6
 category: Features
 priority: Critical
@@ -42,7 +42,9 @@ complexity: High
 
 ## Feature: Arrival Alarm
 
-> **v1.2.1 is Frozen** (2026-12-15, DIV-026, KC-282): a low alarm volume now warns. Pre-approved by the owner proxy in EVD-101.
+> **v1.2.2 is Frozen** (2026-12-16, DIV-028, KC-304): the first alarm's starting distance before a fix, and one R4 dialog for several stops.
+>
+> **v1.2.1 was Frozen** (2026-12-15, DIV-026, KC-282): a low alarm volume now warns. Pre-approved by the owner proxy in EVD-101.
 >
 > **v1.2.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
 > FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
@@ -81,7 +83,7 @@ add no module dependency.
 
 ### 3. Acceptance Criteria
 
-- [ ] Setup requires a radius and a travel mode (R22). *(v1.2.0)* The mode is preselected from `commuteMode` (R22 as revised), and a mid-trip mode change follows DOM-TRIP Invariant 18. The suggestion, arrival distance and R3 speed are each shown with a one-line mode hint (FEAT-COMMUTE-MODE). The radius is user-set, with an allowed range of **0.2–50 km**, so the owner's 10 km example (KC-079) is included. An editable suggestion scales with trip length.
+- [ ] Setup requires a radius and a travel mode (R22). *(v1.2.0)* The mode is preselected from `commuteMode` (R22 as revised), and a mid-trip mode change follows DOM-TRIP Invariant 18. The suggestion, arrival distance and R3 speed are each shown with a one-line mode hint (FEAT-COMMUTE-MODE). The radius is user-set, with an allowed range of **0.2–50 km**, so the owner's 10 km example (KC-079) is included. An editable suggestion scales with trip length. *(v1.2.2)* Until the trip distance is known (no fix yet), the first alarm starts at the low end of the mode's suggestion band (FEAT-COMMUTE-MODE §3; 0.2 km with no mode), shown on the form, never a fixed 10 km. While the user has not touched it, it follows the suggestion once the distance is known or the mode changes; once typed, slid or removed, it never moves (KC-295).
 - [ ] Several alarms per trip can be added, edited and removed before and during the trip. Pre-flight reruns on every edit.
 - [ ] *(v1.1.0)* A trip may hold **1–10 stops**, each with 1–3 alarms. Every criterion in this section applies **per stop**: the radius is measured to the alarm's own stop, R4 runs per alarm, R17 is per stop, and R3 names the nearest armed stop (ADR-0011, R27). Stops, checklists, ordering and concurrent alarms are specified in FEAT-ERRAND-TRIP. A one-stop trip is exactly this spec.
 - [ ] *(v1.1.0)* Each alarm carries a name, an optional description, a tone and a vibration pattern. The alarm screen shows them, and the stop's items when it has any. Tone fallback and the no-silent rule are in FEAT-ALARM-CUSTOMISATION (R28).
@@ -93,7 +95,7 @@ add no module dependency.
 - [ ]   - notifications denied: **block**, because there is no reliable alert channel;
 - [ ]   - alarm volume 0, or below a quarter of the alarm stream's maximum *(v1.2.1)*: **degrade with a warning**, never a block, because vibration and visual still fire (Law 14). The warning names the level ("Alarm volume is low (1 of 16)") and its Fix opens sound settings;
 - [ ]   - full-screen intent unavailable: **degrade with a warning** to a heads-up notification with looping audio and vibration.
-- [ ] Starting inside a radius shows the R4 dialog. 'Arm anyway' fires at the arrival distance (R17), which is shown.
+- [ ] Starting inside a radius shows the R4 dialog. 'Arm anyway' fires at the arrival distance (R17), which is shown. *(v1.2.2)* The check runs per alarm, per stop. When one arming covers several stops (FEAT-ERRAND-TRIP), one dialog lists every stop already inside a radius, each with how far inside it is and its own arrival distance; one 'Arm anyway' applies to every listed stop, and 'Change distance' arms nothing.
 - [ ] **Arrival:** the foreground service rings on USAGE_ALARM, **looping until dismissed**, with the Law 14 vibration **repeating until dismissal** and a full-screen or heads-up visual.
 - [ ] **R3 (location lost near destination):** a distinct alert with the same looping audio, repeating vibration and visual. Never the arrival ring.
 - [ ] **R25 (restart):** with a trip armed, a **FLAG_INSISTENT** 'Trip alarm interrupted' notification (naming up to 5 armed stops from TripBootRecord, v1.1.0) rings **before unlock**, looping, with repeating vibration and a visual, including under DND set to 'alarms allowed' and on the lock screen.
@@ -180,3 +182,5 @@ Result: passes (KC-166).
 *Revision 1.2.0 (2026-12-10): the mode is preselected from the commute mode, the hints are visible, and mid-trip mode changes follow DOM-TRIP Invariant 18 (EVD-062; ADR-0014; FEAT-COMMUTE-MODE). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).*
 
 *Revision 1.2.1 (2026-12-15): the pre-flight volume warning covers a low alarm volume, below a quarter of the maximum, and not only 0 (DIV-026; KC-282). Wording and threshold only; nothing blocks. Pre-approved by the owner proxy (EVD-101).*
+
+*Revision 1.2.2 (2026-12-16, patch): from the release 1.0.0 bug bash (DIV-028, KC-295). The first alarm starts at the low end of the mode's band before a fix and follows the suggestion until touched (R22: no hidden default); a multi-stop arming asks R4 once, listing each stop with its own arrival distance. The per-alarm check, R17 and the 0.2–50 km range are unchanged. Approved by the owner proxy and Frozen (KC-304, EVD-106).*

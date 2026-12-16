@@ -2987,6 +2987,9 @@ claims:
     confidence: 85
     evidence_ids: [EVD-059]
     investigation: technical-architecture
+    notes: >
+      Revised 2026-12-16 by KC-296 and KC-303: the FOSSGIS car, bike and foot servers accept
+      roundtrip=false&source=first&destination=any. ADR-0012 v0.2.0 uses it.
   - id: KC-197
     statement: >
       maplibre-navigation-android (MIT; Maven Central
@@ -6367,6 +6370,9 @@ claims:
     status: fact
     confidence: 85
     evidence_ids: [EVD-104]
+    investigation: technical-architecture
+```
+
 ## EVD-105
 
 ```yaml
@@ -6422,6 +6428,66 @@ claims:
     status: assumption
     confidence: 60
     evidence_ids: [EVD-105]
+    investigation: technical-architecture
+```
+
+## EVD-106
+
+```yaml
+id: EVD-106
+type: decision
+source: >
+  Owner-proxy review (ADR-0001) of the release 1.0.0 bug-bash fixes on m8/bugbash (the logic
+  and layout branches merged), 2026-12-16: DIV-028 and DIV-029, the diffs from a9e616a, the
+  Frozen specs they touch, and one check of the FOSSGIS OSRM trip service with test
+  coordinates in Berlin (no user data).
+claims:
+  - id: KC-303
+    statement: >
+      The FOSSGIS OSRM trip service at routing.openstreetmap.de answers
+      source=first&roundtrip=false&destination=any with code Ok and an open path (three legs
+      for four points) on all three profiles the gateway uses: routed-car, routed-bike and
+      routed-foot. KC-296's single foot reproduction holds for car and bike too.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-106, EVD-104]
+    investigation: technical-architecture
+    notes: >
+      One check per profile on one day. If the server later answers NotImplemented, the
+      gateway returns 503 and the client falls back to the straight-line order (DOM-ROUTING
+      Invariant 2); STD-OBSERVABILITY's provider error metric would show it.
+  - id: KC-304
+    statement: >
+      DIV-028 ruled. Ratified with Frozen patches ADR-0012 v0.2.0, ADR-0011 v0.1.1,
+      FEAT-ARRIVAL-ALARM v1.2.2, FEAT-ERRAND-TRIP v0.3.0, FEAT-ROUTE-PREVIEW v1.3.0,
+      FEAT-PLACE-SEARCH v1.3.0 and FEAT-PROVIDER-GATEWAY v1.3.0, with four code changes
+      ordered: (1) the plan's line re-anchors only while no trip runs, because re-anchoring on
+      every 150 m during a trip sends the live position to the gateway on movement, which is
+      the polling ADR-0012 point 2 forbids; (2) the kept-order label says "No shorter order
+      found", because the solver is a heuristic and "already the shortest" can be false;
+      (3) the merged R4 dialog shows each stop's own arrival distance, because R4 requires the
+      arrival distance to be shown and one value cannot cover stops with different radii;
+      (4) the gateway's nearby-first cut keeps two slots for results beyond 100 km, so a city
+      searched by name is not pushed out by local namesakes. The 3x over-fetch is one Photon
+      request per search, as before: Photon's fair-use terms (KC-090) and DOM-GATEWAY
+      Invariant 1 are met, and ADR-0012's budget does not cover search. The 15 s fix refresh
+      is on-device, foreground and only with a fix already held (Laws 3 and 5 met).
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-106, EVD-104]
+    investigation: technical-architecture
+  - id: KC-305
+    statement: >
+      DIV-029 ruled. No Frozen spec says the errand plan is a full-height sheet: the quoted
+      text is a KDoc in ErrandFlow.kt. The half-height plan and the 560 dp portrait cap are
+      ratified as a UX-BRIEF §3.5 amendment and FEAT-ERRAND-TRIP v0.3.0. The credit rule is
+      R11 (Law 10, STD-SKINS rule 4), not Law 11, which is about identity. A full-height sheet
+      still leaves a strip of map under the status bar, so the credit must stay reachable:
+      the sheet's handle row carries a "© OpenStreetMap" button that opens the attribution
+      dialog while less than 44 dp of map shows above the sheet (code change ordered).
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-106, EVD-105]
     investigation: technical-architecture
 ```
 

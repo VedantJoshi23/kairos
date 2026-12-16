@@ -1,13 +1,13 @@
 ---
 id: FEAT-ERRAND-TRIP
 title: "Kairos — Feature: Errand Trip (Multi-Stop, Per-Stop Alarms and Checklists)"
-version: 0.2.1
+version: 0.3.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-12-10
-updated: 2026-12-11
+updated: 2026-12-16
 milestone: M6
 category: Features
 priority: High
@@ -50,7 +50,11 @@ complexity: High
 
 ## Feature: Errand Trip (Multi-Stop, Per-Stop Alarms and Checklists)
 
-> **v0.2.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
+> **v0.3.0 is Frozen** (2026-12-16, DIV-028, DIV-029, KC-304, KC-305): one R4
+> dialog per arming, a suggested order that is never longer, and the plan
+> sheet opening half-height.
+>
+> **v0.2.0 was Frozen** (2026-12-10, EVD-062, ADR-0014,
 > FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
 
 Authored under Oriveda `OV-007` (Frozen) through `PRM-FEATURE` (Draft).
@@ -138,6 +142,18 @@ add no module dependency.
 - [ ] Stops can be **added, edited, removed and reordered** before and
   during the trip. Every edit that adds or changes an alarm reruns
   pre-flight (R26) and the R4 dialog for that alarm.
+- [ ] *(v0.3.0)* **Arming several stops at once** (the plan's Start):
+  R26 pre-flight runs over every alarm, then R4 is checked per alarm, per
+  stop, and asked **once**: one dialog lists every stop already inside
+  one of its radii, each line with the stop's name, how far inside it is
+  and its own arrival distance ("Stop 2 · Pharmacy: within 500 m, rings at
+  about 150 m"). One 'Arm anyway' arms each listed stop's inside alarms
+  as PENDING_ARRIVAL (DIV-009); 'Change distance' arms nothing and returns
+  to the plan. With one affected stop the dialog reads as FEAT-ARRIVAL-ALARM's.
+- [ ] *(v0.3.0)* **The plan sheet** opens half-height (partially
+  expanded) over the map and expands on drag or with its expand button;
+  a drag down from half height closes it, as every other sheet does
+  (UX-BRIEF §3.5 amendment, DIV-029).
 - [ ] **Removing a stop** with an armed or snoozed alarm needs a confirm
   dialog: "Remove <name>? Its alarms will be turned off." Removal is the
   user editing alarms (ADR-0011 point 3). Removing the last stop with an
@@ -238,6 +254,13 @@ add no module dependency.
     unavailable)".
 
   Legs stay straight-line distances, with no ETA.
+- [ ] *(v0.3.0)* **A suggestion is never longer** (ADR-0012 v0.2.0 point
+  1). Without a fixed last stop the gateway asks for an open path. The
+  suggested order replaces the user's only when it is strictly shorter,
+  by road when the current order's road line is held, otherwise by
+  straight line. Otherwise the user's order stays, labelled "No shorter
+  order found by road", or the straight-line cause label followed by
+  ": no shorter order found" (visible and TalkBack text the same).
 - [ ] *(v0.2.1, clarified per DIV-010 ruling)* "Suggest order" during a
   trip reorders only pending and arrived stops. Removed stops aren't listed.
   Done stops stay at the front, in their relative order, keep their numbers,
@@ -359,3 +382,5 @@ add no module dependency.
 *Revision 0.2.0 (2026-12-10): the order per mode (Rail uses straight-line nearest neighbour), and mode changes raise the per-stop arrival defaults (EVD-062; ADR-0014; FEAT-COMMUTE-MODE). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).*
 
 *Revision 0.2.1 (2026-12-11, patch): clarified per DIV-010 ruling. Adds the three order labels by cause and the mid-trip handling of done stops for "Suggest order". No other change (EVD-078, KC-235).*
+
+*Revision 0.3.0 (2026-12-16): from the release 1.0.0 bug bash. R4 is asked once per arming of several stops, each stop listed with its own arrival distance (DIV-028 item 2); a suggested order is applied only when it is shorter than the user's (DIV-028 item 3, ADR-0012 v0.2.0); the plan sheet opens half-height (DIV-029). Alarm evaluation is unchanged. Approved by the owner proxy and Frozen (KC-304, KC-305, EVD-106).*

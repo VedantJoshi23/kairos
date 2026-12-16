@@ -1,13 +1,13 @@
 ---
 id: FEAT-ROUTE-PREVIEW
 title: "Kairos — Feature: Route Preview"
-version: 1.2.0
+version: 1.3.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-12-10
+updated: 2026-12-16
 milestone: M6
 category: Features
 priority: Medium
@@ -39,7 +39,10 @@ complexity: Low
 
 ## Feature: Route Preview
 
-> **v1.2.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
+> **v1.3.0 is Frozen** (2026-12-16, DIV-028, KC-304): a line that starts at "You"
+> before a trip, and a suggested order that is never longer.
+>
+> **v1.2.0 was Frozen** (2026-12-10, EVD-062, ADR-0014,
 > FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
 
 Authored under Oriveda `OV-007` (Frozen) through `PRM-FEATURE`.
@@ -80,8 +83,9 @@ add no module dependency.
 - [ ] The preview **never feeds the alarm trigger** (Law 2).
 - [ ] Offline or on failure: 'unavailable', with 'Wake me' offered.
 - [ ] *(v1.1.0)* **Multi-stop:** with 2–10 stops, `multiRoute` draws one line in the current order. A leg list shows 'You → Grocer A · 1.2 km · 6 min', and so on, plus totals. The ETA is labelled as a road estimate and never appears as an alarm promise (Law 2).
-- [ ] *(v1.1.0)* **Suggest order:** `suggestOrder` returns the OSRM trip order online. Offline, throttled or failing, it returns the straight-line nearest-neighbour order, labelled 'Straight-line order (offline)', with straight segments and no ETA. Accepting it calls `TripApi.reorderStops` through `app/`. A user order is never replaced without a tap.
+- [ ] *(v1.1.0)* **Suggest order:** `suggestOrder` returns the OSRM trip order online. Offline, throttled or failing, it returns the straight-line nearest-neighbour order, labelled 'Straight-line order (offline)', with straight segments and no ETA. Accepting it calls `TripApi.reorderStops` through `app/`. A user order is never replaced without a tap. *(v1.3.0)* A suggestion is offered only when it is strictly shorter than the current order (ADR-0012 v0.2.0 point 1); otherwise the current order stays, labelled "No shorter order found by road" or "<straight-line cause label>: no shorter order found".
 - [ ] *(v1.1.0)* Requests are sent only on a user action or a stop edit, never polled, and carry only coordinates and the mode (Law 5; ADR-0012).
+- [ ] *(v1.3.0)* **The line starts at "You" before a trip** (DIV-028 item 4). With no trip running, while a pin or the arm form is open and the app is on screen, the held fix is refreshed every 15 s, only when a fix was already taken (no new prompt, no request to the gateway; Law 3). A single-destination preview drawn from more than 150 m behind the current fix is dropped, and the user taps Route again. The plan's line re-anchors to the fix once it is more than 150 m from the line's origin (ADR-0012 v0.2.0 point 2), within the client budget. **During a trip** the line's origin moves only when the stops, the mode or the consent change, never with the fix.
 - [ ] *(v1.1.0)* Stop markers are numbered in order and differ by shape and label (STD-ACCESSIBILITY rule 3).
 
 ### 4. API Surface
@@ -143,3 +147,5 @@ Result: passes (KC-166).
 *Revision 1.1.0 (2026-12-10): multi-stop line, per-leg distance and ETA, and order suggestion with an offline fallback (EVD-058; ADR-0012). Still no guidance here: that is FEAT-TURN-BY-TURN (ADR-0013). Approved by the owner proxy with edits C1–C7 and Frozen (KC-200).*
 
 *Revision 1.2.0 (2026-12-10): profile per commute mode; Rail is a straight line with no request (EVD-062; ADR-0014). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).*
+
+*Revision 1.3.0 (2026-12-16): from the release 1.0.0 bug bash (DIV-028 items 3 and 4). The never-longer order rule, the 15 s fix refresh while a pin or the arm form is open, the dropped stale preview and the pre-trip re-anchor of the plan's line; during a trip the origin never follows the fix. Approved by the owner proxy and Frozen (KC-304, EVD-106).*

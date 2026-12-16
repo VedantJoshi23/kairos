@@ -1,13 +1,13 @@
 ---
 id: FEAT-PROVIDER-GATEWAY
 title: "Kairos — Feature: Provider Gateway"
-version: 1.2.1
+version: 1.3.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-12-14
+updated: 2026-12-16
 milestone: M6
 category: Features
 priority: High
@@ -40,7 +40,10 @@ complexity: Medium
 
 ## Feature: Provider Gateway
 
-> **v1.2.0 is Frozen** (2026-12-10, EVD-062, ADR-0014,
+> **v1.3.0 is Frozen** (2026-12-16, DIV-028, KC-304): the open-path trip call and
+> the nearby-first primary search.
+>
+> **v1.2.0 was Frozen** (2026-12-10, EVD-062, ADR-0014,
 > FEAT-COMMUTE-MODE), after owner-proxy approval with edits K1–K6 (KC-217).
 
 Authored under Oriveda `OV-007` (Frozen) through `PRM-FEATURE`.
@@ -83,9 +86,10 @@ add no module dependency.
 - [ ] Play Integrity on gateway sessions within its free quota (**flagged**). When the quota is exhausted, rate-limit-only.
 - [ ] ACRA ingest `/v1/crash`: rate-limited; payloads with location fields are rejected; reports kept 90 days.
 - [ ] Provider error rates are exported as metrics (STD-OBSERVABILITY 3).
-- [ ] *(v1.1.0)* `POST /v1/route/multi` (ADR-0012): 1–10 stops plus origin. OSRM `trip` (optimise) or `route` (fixed order). It returns the order, per-leg distance and duration, the geometry and attribution. Per-client cap **6/min**. OSRM aggregate ≤1 request/s.
+- [ ] *(v1.1.0)* `POST /v1/route/multi` (ADR-0012): 1–10 stops plus origin. OSRM `trip` (optimise) or `route` (fixed order). *(v1.3.0)* Without a fixed last stop the trip call is an open path, `source=first&roundtrip=false&destination=any` (ADR-0012 v0.2.0, KC-303). It returns the order, per-leg distance and duration, the geometry and attribution. Per-client cap **6/min**. OSRM aggregate ≤1 request/s.
 - [ ] *(v1.1.0)* `POST /v1/route/guidance` (ADR-0013): returns one normalised directions response with maneuvers, banner and voice text, from Valhalla (FOSSGIS, once KC-198 is verified) or the OSRM demo with gateway-generated English text. Per-client caps **4/min and 30/h**. The provider is swappable server-side.
 - [ ] *(v1.2.0)* `POST /v1/search` takes `boost` (RAIL/ROAD/CYCLE/WALK/NONE). For RAIL, ROAD and CYCLE it runs the primary Photon query plus one `osm_tag` boost query (limit 5, tiers per FEAT-PLACE-SEARCH v1.2.0), both cached with coarsened keys and counted against the Photon aggregate. It returns OSM key and value per result. A boost-query failure returns the primary results with `boostApplied: false`. The boost query is sent only for a settled query (after the client debounce) of ≥ 3 characters, counts as part of the same client request against the per-client search cap, and the gateway **skips** it when Photon has returned 429 or 5xx in the last 60 s or its Photon queue is non-empty, returning `boostApplied: false`; the client then ranks primary results alone, with no user-facing error. Tested.
+- [ ] *(v1.3.0)* With a bias, the primary `/v1/search` Photon query asks for 3× the client's `limit` (at most 30) and returns the results within 100 km of the coarse bias first, with the last min(2, count) places of the limit kept for results beyond 100 km, each group in Photon's order, cut to `limit` (FEAT-PLACE-SEARCH v1.3.0). Still one Photon request per search; the cache key and the per-client cap are unchanged. Without a bias nothing changes. Tested.
 - [ ] *(v1.1.0)* Neither endpoint accepts labels, notes, items or trip IDs. Unknown fields are rejected (Law 5).
 
 ### 4. API Surface
@@ -150,3 +154,5 @@ Result: passes (KC-166).
 *Revision 1.2.0 (2026-12-10): search boost query (EVD-062; ADR-0014). Approved by the owner proxy with edits K1–K6 and Frozen (KC-217).*
 
 *Revision 1.2.1 (2026-12-14): the boost query's tiers now cite FEAT-PLACE-SEARCH v1.2.0, whose corrected tier B drops the `public_transport` filters that match nothing (KC-238). No other change; approved by the owner proxy with that revision (KC-241).*
+
+*Revision 1.3.0 (2026-12-16): the open-path trip call and the nearby-first primary search, from the release 1.0.0 bug bash (DIV-028). Same providers, same request count; zero spend. Needs a gateway redeploy. Approved by the owner proxy and Frozen (KC-304, EVD-106).*
