@@ -44,7 +44,7 @@ documents:
     title: "Discovery: Data Model"
     path: knowledge/discovery/DISC-DATA-MODEL.md
     status: Frozen
-    version: 1.5.2
+    version: 1.5.3
     milestone: M1
   - id: DISC-DOMAIN-DISCOVERY
     title: "Discovery: Domain Discovery"
@@ -104,7 +104,7 @@ documents:
     title: "Location and Background Execution"
     path: knowledge/decisions/ADR-0005-location-and-background-execution.md
     status: Frozen
-    version: 1.0.0
+    version: 1.1.0
     milestone: M3
   - id: ADR-0006
     title: "On-Device Storage and Spatial Indexing"
@@ -176,13 +176,13 @@ documents:
     title: "Observability"
     path: knowledge/standards/STD-OBSERVABILITY.md
     status: Frozen
-    version: 1.0.0
+    version: 1.0.1
     milestone: M4
   - id: STD-PERFORMANCE
     title: "Performance Budgets"
     path: knowledge/standards/STD-PERFORMANCE.md
     status: Frozen
-    version: 1.1.0
+    version: 1.1.1
     milestone: M4
   - id: STD-SECURITY
     title: "Security and Public-Repo Hygiene"
@@ -284,7 +284,7 @@ documents:
     title: "Kairos — Feature: Arrival Alarm"
     path: knowledge/features/FEAT-ARRIVAL-ALARM.md
     status: Frozen
-    version: 1.2.1
+    version: 1.2.2
     milestone: M6
   - id: FEAT-LOCATION-CONSENT
     title: "Kairos — Feature: Location Disclosure, Consent & Collection Scope"

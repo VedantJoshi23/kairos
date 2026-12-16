@@ -6,7 +6,7 @@ status: Draft
 owner: Vedant Joshi
 reviewers: []
 created: 2026-11-02
-updated: 2026-12-15
+updated: 2026-12-16
 milestone: M8
 category: Decision
 priority: High
@@ -90,7 +90,7 @@ rule 1).
 | DIV-025 | `FEAT-ARRIVAL-ALARM` v1.2.0 §3 (alarms "added, edited and removed ... during the trip"; R4 per alarm); `FEAT-ALARM-CUSTOMISATION` §3 (each alarm's name, description, tone, vibration; validation on arm and edit); UX-BRIEF UX-15 (the §3.5 form in edit mode) | Mid-trip editing covers every alarm field, and a save's outcome reaches the user | UX-15 edits distances only; an added alarm takes the default content; the "Alarms not changed" check lives in the composition (lost on activity recreation or process death), can report a false failure when an alarm rings within 5 s, and judges a multi-stop save that the service applies stop by stop. No path leaves a stop unarmed (KC-281). Items 2 to 6 fixed 2026-12-15 (EVD-102); item 1 stays open. See Notes | owner-proxy review of UI increment 2 (EVD-101) | open | 2027-03-31 |  |
 | DIV-026 | `FEAT-ARRIVAL-ALARM` v1.2.0 §3 pre-flight ("alarm volume 0: degrade with a warning"); CONST-CORE Law 1 | An alarm the user relies on can be heard | Pre-flight and Settings › Alarm readiness warn only at volume 0, and the ring path never raises the alarm stream: on the owner's phone 1/16 read "Alarm volume: On" (KC-282). The spec's letter is met; Law 1's intent is not. Release-blocking. See Notes | owner-proxy review of UI increment 2 (EVD-101) | both | 2027-01-15 | 2026-12-15 |
 | DIV-027 | `DISC-USER-JOURNEYS` J1 step 3; `FEAT-LOCATION-CONSENT` §3, §7; UX-BRIEF §3.10 and UX-17 | After a decline the map shows "Location off · Enable" and the FAB shows location_disabled; readiness reflects what a trip needs | LocationStates and the FAB's DENIED state read only the Android permission, so a declined or missing consent with the permission still granted shows no chip and a normal FAB (s10); readiness passes `disclosed = true` and shows "Precise location: On" while consent is "Not agreed" (KC-283, KC-284). Release-blocking. See Notes | owner-proxy review of UI increment 2 (EVD-101) | code-fixed | 2027-01-15 | 2026-12-15 |
-| DIV-050 | `CONST-CORE` Law 1 (service death raises a loud, distinct alert); `FEAT-ARRIVAL-ALARM` v1.2.1 §3 (R25 service death: stale heartbeat raises the alert within the S3-measured bound; no automatic restart, R5); `ARCH-SYSTEM` §3 (safety path in a fresh process); `ADR-0005` | The trip service survives a crash of the map or UI, or a crash is caught and re-armed within a stated bound | `TripService`, the map and the UI share one process, so a native crash in MapLibre's render thread (SIGSEGV in `GL2Encoder::s_glDrawElements`, found in the store-screenshot bug bash, Pixel_8 emulator, versionCode 213) kills the foreground service and its heartbeat with it. The armed trip is unprotected until the 5-minute stale threshold and the next 9-minute inexact watchdog fire, then R25 rings; the user must open the app to resume (`START_NOT_STICKY`, no auto-restart). The alert is raised, so the Law's letter holds; the gap is up to about 14 minutes with no alarm armed. Part (a), the MapLibre trigger, is mitigated by a bump to 11.8.8 (KC-340); part (b), process isolation or a faster restart, is proposed and needs the owner proxy's ruling. See Notes | bug bash `m8/bugbash-crash` | open | 2027-01-31 |  |
+| DIV-050 | `CONST-CORE` Law 1 (service death raises a loud, distinct alert); `FEAT-ARRIVAL-ALARM` v1.2.1 §3 (R25 service death: stale heartbeat raises the alert within the S3-measured bound; no automatic restart, R5); `ARCH-SYSTEM` §3 (safety path in a fresh process); `ADR-0005` | The trip service survives a crash of the map or UI, or a crash is caught and re-armed within a stated bound | `TripService`, the map and the UI share one process, so a native crash in MapLibre's render thread (SIGSEGV in `GL2Encoder::s_glDrawElements`, found in the store-screenshot bug bash, Pixel_8 emulator, versionCode 213) kills the foreground service and its heartbeat with it. The armed trip is unprotected until the 5-minute stale threshold and the next 9-minute inexact watchdog fire, then R25 rings; the user must open the app to resume (`START_NOT_STICKY`, no auto-restart). The alert is raised, so the Law's letter holds; the gap is up to about 14 minutes with no alarm armed. Part (a), the MapLibre trigger, is mitigated by a bump to 11.8.8 (KC-340); part (b), process isolation or a faster restart, is proposed and needs the owner proxy's ruling. Ruled 2026-12-16 (EVD-150, KC-341): interim approved (heartbeat-pushed watchdog, 30 s / 90 s / 5 min) with exit-reason logging; FEAT-ARRIVAL-ALARM v1.2.2, ADR-0005 v1.1.0, DISC-DATA-MODEL v1.5.3, STD-PERFORMANCE v1.1.1, STD-OBSERVABILITY v1.0.1; process isolation required, in its own ADR, after release unless a release gate trips. See Notes | bug bash `m8/bugbash-crash` | spec-updated | 2027-01-31 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -999,4 +999,76 @@ DataStore ownership rules above, the DIV-020 relay redesign and a two-process in
 test) before release if the proxy judges Law 1's gap unacceptable; it is the only option that
 keeps the alarm armed through a UI crash. Option 3 is rejected. No code for (b) is written.
 Status: open until the proxy rules.
+
+**Resolution (owner proxy, ADR-0001, 2026-12-16; EVD-150, KC-341): APPROVE the interim with
+changes; process isolation REQUIRED, after the Play release, behind release gates.**
+
+*Why the interim is not optional.* DISC-TECHNICAL-ARCHITECTURE's S3 acceptance criterion is a
+detection delay of at most 10 minutes under Doze. Today's timing (5 min stale plus a 9 min
+inexact watchdog, which may itself fire late) can exceed it, so this is a Law 1 defect against
+the project's own bound, not only a slow path. The "9 min" in `SafetyTiming` is also out of date:
+for apps targeting API 31 and higher, allow-while-idle alarms are limited by a quota of 72 per
+hour in Doze and battery saver (AOSP `AlarmManagerService`, `DEFAULT_ALLOW_WHILE_IDLE_QUOTA`,
+1-hour window); the once-per-9-minutes rule now applies only to apps targeting below API 31
+(compat quota 7 per hour). Kairos targets 36, so a short watchdog is not quota-bound.
+
+*(1) The interim, with changes to the proposal.* A 2-minute watchdog that always runs while a
+trip is armed would wake the device about 30 times an hour for nothing, and a 90 s threshold read
+alone would raise false R25 alerts whenever the heartbeat coroutine is held by CPU sleep (no
+fixes in a tunnel or underground on a train), which is exactly when a rail user is relying on the
+alarm. So:
+- **Heartbeat 30 s** (was 60 s). The service still also writes one on every persisted session
+  change.
+- **The service pushes the watchdog forward.** Every heartbeat write re-sets the watchdog
+  (`setAndAllowWhileIdle`, `ELAPSED_REALTIME_WAKEUP`, the same `PendingIntent`) to now + **90 s**.
+  While the service lives the watchdog never fires, so the steady-state cost is one AlarmManager
+  call per 30 s and no wake-ups. When the process dies, the last alarm set fires 90 to 158 s after
+  the last heartbeat (an inexact alarm may be delivered up to 75% of its delay late when awake).
+- **Two readings** (DISC-DATA-MODEL v1.5.3). With **no running trip service in the receiver's
+  process** (the crash case: the receiver starts a fresh process), a heartbeat older than **90 s**
+  is STALE. With the **service running**, it is STALE only past **5 min** (a wedged service; the
+  old threshold, so that case is no worse than today). Missing, future and different-boot
+  heartbeats stay STALE in both. If the reader cannot tell, it uses 90 s.
+- **After firing:** if R25 was raised, reschedule at the 9-minute period, as today; otherwise
+  reschedule at 90 s. STD-TESTING rule 2(e) still holds.
+- **No exact alarms.** `SCHEDULE_EXACT_ALARM` is denied by default on fresh installs from
+  Android 13, and Play limits `USE_EXACT_ALARM` to alarm-clock and calendar apps; neither is
+  needed for this bound, and ADR-0005 already rejected both.
+- **Bound (provisional until S3):** R25 within **3 minutes** of the last heartbeat with the device
+  awake or in light Doze; within **10 minutes** in deep Doze or battery saver. A walker or a
+  moving train is rarely in deep Doze (motion exits it).
+- **Option 4 is approved as logging only.** On API 30+ the first start after unlock reads
+  `ActivityManager.getHistoricalProcessExitReasons` entries newer than the last one recorded and
+  logs reason, signal or status, time and whether a trip was armed (no coordinates, no tombstone,
+  never uploaded: Laws 5 and 8, STD-OBSERVABILITY v1.0.1 rule 5). It changes no alert and no copy.
+- **Option 3 stays rejected** (R5; the FGS background-start rules).
+
+*(2) Process isolation (option 1): required, after the Play release, not before, unless a gate
+trips.* It is the only option that keeps the alarm armed through a map or UI crash, and the
+exposure is wider than this bug: any uncaught Kotlin exception in Compose or the map also takes
+the service down. But it rewrites the safety path (two Hilt graphs, Room multi-instance
+invalidation, DataStore single ownership, a binder or DB-backed status, the DIV-020 guidance
+relay, a two-process instrumented harness) and changes ARCH-SYSTEM §3. Doing that just before the
+first release is a larger risk to Law 1 than a 3-minute bound that still rings. Conditions:
+- It is drafted as its own ADR (next free ADR number; it amends ARCH-SYSTEM §3) before the Play
+  release (it is a Draft until the proxy approves it), and built as the first safety slice
+  after the release. That ADR tracks option 1 from then on.
+- **Release gates.** Option 1 moves before the release if any of these holds: (a) the reporter's
+  steps still crash on the Pixel_8 emulator with MapLibre 11.8.8 (host and software GPU, several
+  minutes of follow mode); (b) any process crash during an armed trip reproduces on a real
+  device of the STD-TESTING rule 8 matrix; (c) the interim bound is not met on the real-device
+  run (R25 later than 3 minutes awake or 10 minutes in deep Doze); (d) closed testing shows a
+  crash rate in Play vitals for a build with a trip running that the lead judges material.
+- Until then the gap is a recorded known bound, not a silent path: Law 1 holds.
+
+*(3) Spec patches, written and Frozen with this ruling:* FEAT-ARRIVAL-ALARM v1.2.2 (R25 service
+death bound, crash edge case), ADR-0005 v1.1.0 (DIV-050 amendment: watchdog pushed by the
+heartbeat, verified platform limits), DISC-DATA-MODEL v1.5.3 (provisional thresholds, two
+readings, SafetyLogEntry kind `exit`), STD-PERFORMANCE v1.1.1 (R25 latency row), STD-OBSERVABILITY
+v1.0.1 (rule 5 process exits). ARCH-SYSTEM is unchanged until the isolation ADR.
+
+*Authorised work (within the owner's bug-bash go-ahead):* the items in KC-341. Part (a), the
+11.8.8 bump, is approved as is, subject to its own verification. Status: spec-updated; becomes
+`both` when the interim code lands and its tests pass and the isolation ADR exists as a Draft;
+the due date (2027-01-31) applies to both.
 

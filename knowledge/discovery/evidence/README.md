@@ -6320,6 +6320,57 @@ claims:
     investigation: user-journeys
 ```
 
+## EVD-150
+
+Numbered EVD-150, KC-340 and KC-341 because parallel bug-bash branches add entries; the lead
+renumbers on merge.
+
+```yaml
+id: EVD-150
+type: decision
+source: >
+  Store-screenshot bug bash, bug 1 (High), release versionCode 213: SIGSEGV in MapLibre's render
+  thread (MapRenderer::render, GL2Encoder::s_glDrawElements) on "Start guidance", Pixel_8
+  emulator, host and software GPU; not reproduced on a Nothing A142. The implementer's DIV-050
+  analysis on branch m8/bugbash-crash (commit 3cbc7b6), and the owner-proxy ruling of
+  2026-12-16. Platform limits checked the same day against the Android AlarmManager reference
+  and alarm-scheduling guide (developer.android.com) and AOSP AlarmManagerService (main).
+claims:
+  - id: KC-340
+    statement: >
+      The crash matches maplibre-native#2905 (a null buffer in the emulator's gfxstream GL
+      encoder while the camera moves or rotates with symbol layers drawn; 11.5.0 to 11.8.0) and
+      #2592. Upstream added an emulator workaround in 11.8.4 (#3310), and a third-party bisect
+      found 11.8.4 and 11.8.8 survive. Kairos moves MapLibre from 11.8.0 to 11.8.8 with no camera
+      or layer change. Not confirmed against the reporter's trace, which is not on the build VM;
+      it must be verified by repeating the reporter's steps.
+    status: inference
+    confidence: 75
+    evidence_ids: [EVD-150]
+    investigation: technical-debt
+  - id: KC-341
+    statement: >
+      Owner-proxy ruling on DIV-050. TripService shares one process with the map and UI, so any
+      crash there stops the service; R25 then rang only after up to about 14 minutes (5 min stale
+      plus a 9 min inexact watchdog), which can exceed S3's own 10-minute acceptance bound. For
+      targetSdk 31 and higher, allow-while-idle alarms are limited by a quota of 72 per hour, not
+      once per 9 minutes (now the pre-31 compat rule, 7 per hour), and an inexact alarm may be
+      delivered up to 75 percent of its delay late (capped at one hour). Approved interim:
+      heartbeat 30 s; each heartbeat re-sets the watchdog to fire 90 s later, so it never fires
+      while the service lives; with no running service in the receiving process a heartbeat over
+      90 s is stale, with a running service over 5 min; after raising R25 the watchdog returns to
+      9 minutes. Provisional bound: R25 within 3 minutes awake or in light Doze, 10 minutes in deep
+      Doze or battery saver. Exit reasons from ApplicationExitInfo are logged on device only.
+      Exact alarms and automatic restart stay rejected. A trip-service process of its own is
+      required, as its own ADR drafted before the Play release and built after it, unless a release
+      gate in the DIV-050 note trips. Frozen with the ruling: FEAT-ARRIVAL-ALARM v1.2.2, ADR-0005
+      v1.1.0, DISC-DATA-MODEL v1.5.3, STD-PERFORMANCE v1.1.1, STD-OBSERVABILITY v1.0.1.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-150]
+    investigation: technical-architecture
+```
+
 ## Open Questions and Gaps (per OV-000 gap detection)
 
 Ranked by how much they block downstream work.

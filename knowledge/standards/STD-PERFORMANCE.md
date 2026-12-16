@@ -1,13 +1,13 @@
 ---
 id: STD-PERFORMANCE
 title: "Performance Budgets"
-version: 1.1.0
+version: 1.1.1
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-12-10
+updated: 2026-12-16
 milestone: M4
 category: Standard
 priority: High
@@ -55,7 +55,7 @@ on a **mid-range** and a **low-end** reference device named at M8 start.
 | Alarm decision → audible ring and vibration started | ≤ 2 s | ≤ 2 s | S3 / instrumented test |
 | Trip session battery (far mode) | ≤ 3% per hour | ≤ 5% per hour | Battery Historian, S3 |
 | Trip session with turn-by-turn guidance active *(v1.1.0)* | ≤ 6%/hour | ≤ 8%/hour | Battery Historian on the N2 device run |
-| R25 detection latency | **Measured known bound** (heartbeat threshold plus `setAndAllowWhileIdle` deferral under Doze, roughly 9+ min). Not a promised target | same | S3 |
+| R25 detection latency | **Measured known bound**. *(v1.1.1, DIV-050)* Provisional until S3: ≤ 3 min from the last heartbeat with the device awake or in light Doze; ≤ 10 min in deep Doze or battery saver (S3's acceptance criterion) | same | S3; instrumented kill test |
 
 1. Every 3D skin declares its 2D fallback and is tested against the
    low-end threshold (C1).
@@ -89,3 +89,8 @@ amended: no contradiction. Result: passes.
   with turn-by-turn guidance active (ADR-0013; FEAT-TURN-BY-TURN).
   Provisional until measured. Approved by the owner proxy (edit C2,
   KC-200).
+- **v1.1.1 (2026-12-16):** patch. The R25 detection latency row gets a provisional
+  bound (3 min awake or light Doze, 10 min deep Doze) in place of "roughly 9+ min",
+  which a crash could exceed (5 min stale plus a 9 min watchdog). Implements the
+  owner-proxy ruling on DIV-050 (EVD-150). Approved by the owner proxy (ADR-0001)
+  and Frozen (KC-341).
