@@ -75,7 +75,9 @@ class GatewayRouting(
         val suggested = order.map { sent[it] }
         // The road line for the suggested order comes with it: drawing that order asks nothing more.
         remember(profile, origin, suggested.map { stops[it] }, ok, mode)
-        return if (shorterThanCurrent(profile, origin, stops, suggested, ok, last)) {
+        val fixedElsewhere = last != null && last != stops.lastIndex
+        val currentRoadM = memo.get(profile, origin, stops)?.legs?.sumOf { it.distanceM }
+        return if (fixedElsewhere || shorterThanCurrent(currentRoadM, origin, stops, suggested, ok.legs.sumOf { it.distanceM })) {
             OrderSuggestion(suggested, RouteSource.ROAD, ROAD_ORDER_LABEL, cause = null)
         } else {
             OrderSuggestion(stops.indices.toList(), RouteSource.ROAD, KEPT_ORDER_LABEL, cause = null)
@@ -84,17 +86,13 @@ class GatewayRouting(
 
     /**
      * A suggestion never lengthens the path (DIV-028): it stands only when it is shorter than the caller's own
-     * order, by road when that line is known (the plan draws it), else in a straight line. A fixed last stop that
-     * is not already last has no order to keep, so the suggestion stands.
+     * order, by road when that line is known ([currentRoadM], the plan draws it), else in a straight line. A fixed
+     * last stop that is not already last has no order to keep; the caller skips this check then.
      */
-    private fun shorterThanCurrent(profile: String, origin: LatLng?, stops: List<LatLng>, suggested: List<Int>, ok: MultiRouteAnswer.Ok, last: Int?): Boolean {
-        val current = stops.indices.toList()
-        if (suggested == current || (last != null && last != stops.lastIndex)) return true
-        val currentRoadM = memo.get(profile, origin, stops)?.legs?.sumOf { it.distanceM }
-        return when {
-            currentRoadM != null -> ok.legs.sumOf { it.distanceM } < currentRoadM
-            else -> StraightLineOrder.pathLengthM(origin, suggested.map { stops[it] }) < StraightLineOrder.pathLengthM(origin, stops)
-        }
+    private fun shorterThanCurrent(currentRoadM: Double?, origin: LatLng?, stops: List<LatLng>, suggested: List<Int>, suggestedRoadM: Double): Boolean = when {
+        suggested == stops.indices.toList() -> true
+        currentRoadM != null -> suggestedRoadM < currentRoadM
+        else -> StraightLineOrder.pathLengthM(origin, suggested.map { stops[it] }) < StraightLineOrder.pathLengthM(origin, stops)
     }
 
     override suspend fun multiRoute(origin: LatLng?, orderedStops: List<LatLng>, mode: RouteMode): MultiRoute {
