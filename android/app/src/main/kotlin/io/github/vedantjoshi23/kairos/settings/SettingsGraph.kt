@@ -74,6 +74,8 @@ class SettingsDeps(
     val versionCode: Int,
     val isDebug: Boolean,
     val reduceMotion: Boolean = false,
+    /** "Show the tour" (FEAT-GUIDED-TOUR): asks the map to start the tour and returns to it. */
+    val onShowTour: () -> Unit = {},
 )
 
 /** Settings routes (UX-BRIEF §3 navigation). */

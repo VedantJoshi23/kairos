@@ -222,6 +222,7 @@ internal fun SettingsScreen(deps: SettingsDeps, onBack: () -> Unit, onNavigate: 
                 onClick = {},
             ),
         )
+        TourSettingRow(tripActive, deps.onShowTour)
         SettingRow(
             headline = "Map data and credits",
             leading = KairosIcons.Map,

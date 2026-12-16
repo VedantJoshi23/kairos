@@ -66,7 +66,7 @@ private val cardShape @Composable get() = MaterialTheme.shapes.large
 
 /** First run only: one line of what Kairos does, over the live map, never a wall (J1; §3.1). */
 @Composable
-fun WelcomeCard(onDismiss: () -> Unit) {
+fun WelcomeCard(onDismiss: () -> Unit, onTour: () -> Unit = {}) {
     ChromeSurface(shape = cardShape, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp)) {
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -81,7 +81,11 @@ fun WelcomeCard(onDismiss: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Got it") }
+            // Got it, then Show me around (UX-BRIEF §3.1; FEAT-GUIDED-TOUR §3). The tour is opt-in, never a wall (J1).
+            Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onDismiss) { Text("Got it") }
+                FilledTonalButton(onClick = onTour) { Text("Show me around") }
+            }
         }
     }
 }

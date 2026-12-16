@@ -49,7 +49,10 @@ import io.github.vedantjoshi23.kairos.core.config.BootstrapClient
 import io.github.vedantjoshi23.kairos.core.designsystem.ChromeSurface
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosTheme
 import io.github.vedantjoshi23.kairos.core.designsystem.ThemeMode
+import io.github.vedantjoshi23.kairos.core.designsystem.TourKeys
+import io.github.vedantjoshi23.kairos.core.designsystem.TourTargets
 import io.github.vedantjoshi23.kairos.core.designsystem.systemAnimationsOff
+import io.github.vedantjoshi23.kairos.core.designsystem.tourTarget
 import io.github.vedantjoshi23.kairos.core.kernel.Geo
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.location.api.ConsentApi
@@ -96,6 +99,7 @@ import io.github.vedantjoshi23.kairos.settings.SettingsRoutes
 import io.github.vedantjoshi23.kairos.settings.settingsGraph
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -131,6 +135,9 @@ class MainActivity : ComponentActivity() {
     private val settings by lazy { MapSettings(applicationContext) }
 
     private val crashSheet = CrashSheetState()
+
+    /** Settings › "Show the tour": set by Settings, taken by the map when it is back in front (FEAT-GUIDED-TOUR). */
+    private val tourRequests = MutableStateFlow(false)
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -195,6 +202,10 @@ class MainActivity : ComponentActivity() {
                             versionCode = BuildConfig.VERSION_CODE,
                             isDebug = BuildConfig.DEBUG,
                             reduceMotion = reduced,
+                            onShowTour = {
+                                tourRequests.value = true
+                                nav.popBackStack("map", false)
+                            },
                         )
                     }
                     NavHost(
@@ -446,6 +457,19 @@ class MainActivity : ComponentActivity() {
 
         BackHandler(enabled = destination != null && !tripActive) { destination = null }
 
+        // FEAT-GUIDED-TOUR: opt-in only. A trip, search, a pin or a dialog ends it; a request from Settings starts it.
+        val tourTargets = remember { TourTargets() }
+        var tourIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+        val tourBlocked = tripActive || searchOpen || destination != null || showDisclosure || showCredits || arming || confirmEndFromNotification
+        LaunchedEffect(tourBlocked, tourIndex) { if (tourBlocked) tourIndex = null }
+        val tourRequested by tourRequests.collectAsState()
+        LaunchedEffect(tourRequested) {
+            if (!tourRequested) return@LaunchedEffect
+            tourRequests.value = false
+            searchOpen = false
+            if (!tripActive) tourIndex = 0
+        }
+
         // A pin from a long-press or a search result. The pin card opens in the bottom slot: keep the pin above it.
         fun dropPin(at: LatLng, label: String) {
             searchOpen = false
@@ -512,6 +536,9 @@ class MainActivity : ComponentActivity() {
         // During a trip (slice S1) it searches in the trip's mode, and a result is offered as a stop.
         SearchOverlayHost(
             open = searchOpen,
+            hideContent = tourShowing(tourIndex, tourTargets),
+            overlay = { tourIndex?.let { GuidedTour(it, tourTargets) { next -> tourIndex = next } } },
+            tourTargets = tourTargets,
             search = {
                 ModeSearchPanel(
                     places = places,
@@ -574,7 +601,11 @@ class MainActivity : ComponentActivity() {
                     ),
                     modeButton = {
                         val running = trip?.takeIf { tripActive }
-                        TravelModeButton(mode = running?.mode ?: commuteMode, onSelect = if (running != null) changeTripMode else chooseMode)
+                        TravelModeButton(
+                            mode = running?.mode ?: commuteMode,
+                            onSelect = if (running != null) changeTripMode else chooseMode,
+                            modifier = Modifier.tourTarget(TourKeys.MODE),
+                        )
                     },
                     // Pinned at the top. Searching hands the camera to the user; locate-me resumes following (EVD-077).
                     searchBar = { m ->
@@ -584,7 +615,7 @@ class MainActivity : ComponentActivity() {
                                 searchOpen = true
                                 following = false
                             },
-                            modifier = m,
+                            modifier = m.tourTarget(TourKeys.SEARCH),
                         )
                     },
                     banner = guide.banner,
@@ -666,7 +697,13 @@ class MainActivity : ComponentActivity() {
                                     TripSummaryCard(summary, onClose = { scope.launch { TripSummaries.close(applicationContext) } })
                                 }
                             }
-                            "welcome" -> WelcomeCard { scope.launch { settings.setWelcomeSeen() } }
+                            "welcome" -> WelcomeCard(
+                                onDismiss = { scope.launch { settings.setWelcomeSeen() } },
+                                onTour = {
+                                    scope.launch { settings.setWelcomeSeen() }
+                                    tourIndex = 0
+                                },
+                            )
                             "hint" -> PinHintCard { scope.launch { settings.setPinHintDone() } }
                             else -> Unit
                         }

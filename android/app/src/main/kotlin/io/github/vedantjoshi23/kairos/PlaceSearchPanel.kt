@@ -31,6 +31,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +54,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
+import io.github.vedantjoshi23.kairos.core.designsystem.LocalTourTargets
+import io.github.vedantjoshi23.kairos.core.designsystem.TourTargets
 import io.github.vedantjoshi23.kairos.core.designsystem.motionMs
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.places.api.Place
@@ -73,10 +76,21 @@ private val SEARCH_PANEL_MAX = 560.dp
  * covers the map and the map's chrome is hidden from TalkBack, so it reads only the panel.
  */
 @Composable
-fun SearchOverlayHost(open: Boolean, search: @Composable () -> Unit, content: @Composable () -> Unit) {
+fun SearchOverlayHost(
+    open: Boolean,
+    search: @Composable () -> Unit,
+    // The guided tour (FEAT-GUIDED-TOUR): the map's chrome is hidden from TalkBack while it runs, and it draws over everything.
+    hideContent: Boolean = false,
+    overlay: @Composable () -> Unit = {},
+    tourTargets: TourTargets? = null,
+    content: @Composable () -> Unit,
+) {
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().then(if (open) Modifier.clearAndSetSemantics { } else Modifier)) { content() }
+        Box(Modifier.fillMaxSize().then(if (open || hideContent) Modifier.clearAndSetSemantics { } else Modifier)) {
+            CompositionLocalProvider(LocalTourTargets provides tourTargets) { content() }
+        }
         AnimatedVisibility(open, enter = fadeIn(tween(motionMs(150))), exit = fadeOut(tween(motionMs(150)))) { search() }
+        overlay()
     }
 }
 
