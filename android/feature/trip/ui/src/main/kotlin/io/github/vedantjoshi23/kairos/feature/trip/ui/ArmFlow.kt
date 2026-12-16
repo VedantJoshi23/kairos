@@ -144,10 +144,11 @@ internal fun InsideDialog(flow: ArmFlow) {
     AlertDialog(
         onDismissRequest = { flow.changeDistance() },
         title = {
-            Text(
-                if (asks.size == 1) "You're already within ${DistanceFormat.radius(first.withinM)} of ${first.name}"
-                else "You're already within range of ${asks.size} stops",
-            )
+            val title = when (asks.size) {
+                1 -> "You're already within ${DistanceFormat.radius(first.withinM)} of ${first.name}"
+                else -> "You're already within range of ${asks.size} stops"
+            }
+            Text(title)
         },
         text = {
             Text(

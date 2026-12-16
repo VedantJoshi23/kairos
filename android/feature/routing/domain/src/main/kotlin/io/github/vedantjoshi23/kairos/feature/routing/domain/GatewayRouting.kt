@@ -81,8 +81,10 @@ class GatewayRouting(
         val keepable = last == null || last == stops.lastIndex
         if (keepable && suggested != current) {
             val currentRoadM = memo.get(profile, origin, stops)?.legs?.sumOf { it.distanceM }
-            val shorter = if (currentRoadM != null) ok.legs.sumOf { it.distanceM } < currentRoadM
-            else StraightLineOrder.pathLengthM(origin, suggested.map { stops[it] }) < StraightLineOrder.pathLengthM(origin, stops)
+            val shorter = when {
+                currentRoadM != null -> ok.legs.sumOf { it.distanceM } < currentRoadM
+                else -> StraightLineOrder.pathLengthM(origin, suggested.map { stops[it] }) < StraightLineOrder.pathLengthM(origin, stops)
+            }
             if (!shorter) return OrderSuggestion(current, RouteSource.ROAD, KEPT_ORDER_LABEL, cause = null)
         }
         return OrderSuggestion(suggested, RouteSource.ROAD, ROAD_ORDER_LABEL, cause = null)
