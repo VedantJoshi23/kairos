@@ -6295,6 +6295,31 @@ claims:
 | `technical-debt` | KC-035 (inference) | **Frozen** as DISC-TECHNICAL-DEBT v1.0.0 (KC-129). |
 | `recommendations` | KC-106–108, KC-129, KC-130 (fact) | **Frozen** as DISC-RECOMMENDATIONS v1.0.0 (KC-129). **M1 complete.** |
 
+## EVD-103
+
+```yaml
+id: EVD-103
+type: decision
+source: >
+  Owner request of 2026-12-16 ("a user walkthrough for the first time users, to familiarize
+  them with the app; like an animated tooltip, or decide and design it yourself"; then "plan it
+  out, then develop it with the help of a lower model"), and the owner-proxy review of
+  FEAT-GUIDED-TOUR v0.1.0 the same day.
+claims:
+  - id: KC-294
+    statement: >
+      The owner proxy approved FEAT-GUIDED-TOUR with edits 1 to 8 (step 5 copy, "N of M" count,
+      slot ownership, tap consumption, reduced motion from LocalReducedMotion, the later demo
+      button order, Settings-only re-entry, more edge cases), and it is Frozen at v1.0.0. An
+      opt-in tour, started only from the welcome card or Settings, keeps DISC-USER-JOURNEYS J1,
+      FEAT-LOCATION-CONSENT §3 and UX-14 intact, with no revision and no DIV entry. The owner's
+      request is the ADR-0001 rule 6 go-ahead for this feature only; a sonnet subagent implements it.
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-103]
+    investigation: user-journeys
+```
+
 ## Open Questions and Gaps (per OV-000 gap detection)
 
 Ranked by how much they block downstream work.

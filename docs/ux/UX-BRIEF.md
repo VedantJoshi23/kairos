@@ -255,6 +255,7 @@ DISC-USER-JOURNEYS J1 (Frozen) says the app "opens straight onto the map … no 
   - body (bodyMedium, at most 3 lines): "Drop a pin, choose a distance, and rest. Kairos rings when you're close, whatever the route or delays.";
   - actions (right-aligned): "Got it" (TextButton). Once FEAT-DEMO-TRIP ships, add "Watch a demo" (FilledTonalButton), which runs `DemoTripApi.play()`.
 - The map stays fully interactive behind it, with no scrim. Long-pressing the map dismisses the card and proceeds as normal. Dismissing sets `welcomeSeen = true`.
+- *(2026-12-16, FEAT-GUIDED-TOUR v1.0.0)* The welcome card also offers **"Show me around"**, an opt-in spotlight tour; Settings › About has "Show the tour". It is not an onboarding wall (KC-294).
 - After the welcome card, the **pin hint** (§3.2) takes the slot until the first trip is armed.
 
 ### 3.2 Home map
