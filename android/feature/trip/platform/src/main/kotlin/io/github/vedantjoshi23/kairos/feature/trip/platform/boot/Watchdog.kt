@@ -10,7 +10,6 @@ import android.provider.Settings
 import io.github.vedantjoshi23.kairos.feature.trip.data.bootrecord.BootRecordStore
 import io.github.vedantjoshi23.kairos.feature.trip.domain.BootVerdict
 import io.github.vedantjoshi23.kairos.feature.trip.domain.HeartbeatPolicy
-import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
 import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.InterruptedNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +39,16 @@ object SafetyTiming {
      * minutes rule applies only below API 31), so 9 minutes is a choice, not a platform floor.
      */
     const val WATCHDOG_PERIOD_MS = 9 * 60_000L
+}
+
+/**
+ * Whether the trip service is running in this process. TripService sets it; the receiver reads it
+ * without importing the service (module rule R4: the boot path stays small). In memory, so a
+ * receiver in a process without the service sees false, which is the 90 s reading.
+ */
+object ServiceLiveness {
+    @Volatile
+    var running: Boolean = false
 }
 
 object BootCount {
@@ -84,7 +93,7 @@ internal fun evaluateAndAlert(context: Context, afterBoot: Boolean, done: () -> 
             val record = BootRecordStore.read(appContext)
             // This process's view of the service: true or false when the app process is the one that
             // holds TripService.active; unknown is treated as "no service" (the 90 s reading).
-            val serviceRunning: Boolean? = TripService.active.value
+            val serviceRunning: Boolean? = ServiceLiveness.running
             val verdict = if (afterBoot && record?.armed == true) {
                 BootVerdict.DIFFERENT_BOOT
             } else {

@@ -58,6 +58,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.notifySafely
 import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.serviceIntent
 import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.BootCount
 import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.SafetyTiming
+import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.ServiceLiveness
 import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.Watchdog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -183,6 +184,7 @@ class TripService : LifecycleService() {
         if (session != null) {
             session = null
             _active.value = false
+            ServiceLiveness.running = false
             _status.value = null
         }
         super.onDestroy()
@@ -372,6 +374,7 @@ class TripService : LifecycleService() {
     private fun begin(s: TripSession, effects: List<TripEffect>) {
         session = s
         _active.value = true
+        ServiceLiveness.running = true
         ServiceCompat.startForeground(this, FOREGROUND_ID, ongoing(s), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         // A fresh watchdog period for this trip: one left armed by an interrupted trip never fires
         // mid-trip on its old schedule, and that trip's alert is superseded by this one (QA F1).
@@ -490,6 +493,7 @@ class TripService : LifecycleService() {
         CoroutineScope(Dispatchers.IO + NonCancellable).launch { runCatching { TripSummaryStore.set(app, summary) } }
         session = null
         _active.value = false
+        ServiceLiveness.running = false
         _status.value = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
