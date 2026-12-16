@@ -22,7 +22,6 @@ import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
@@ -316,36 +315,6 @@ fun KairosMap(
     FitAboveChrome(mapView, camera as? CameraRequest.Fit, topPaddingDp, bottomPaddingPx, animate)
 }
 
-/** How long a [CameraRequest.Fit] with `settle` follows the chrome's size. */
-internal const val FIT_SETTLE_WINDOW_MS = 5_000L
-
-private fun fitPoints(map: MapLibreMap, mapHeight: Int, request: CameraRequest.Fit, top: Double, bottom: Double, density: Float, animate: Boolean) {
-    if (request.points.size < 2) return
-    val bounds = LatLngBounds.Builder().apply { request.points.forEach { include(LatLng(it.first, it.second)) } }.build()
-    val pad = (64 * density).toInt()
-    val update = CameraUpdateFactory.newLatLngBounds(bounds, pad, (top + pad).toInt(), pad, (max(bottom, request.reserveBottomPx.coerceAtMost(mapHeight / 2).toDouble()) + pad).toInt())
-    move(map, update, animate, 600)
-}
-
-/**
- * Fits again when the top bar or the bottom slot changes size after a settling [CameraRequest.Fit]: the trip card and
- * the guidance banner appear after the fit is asked for, and the first fit was made without them.
- */
-@Composable
-private fun FitAboveChrome(mapView: MapView, request: CameraRequest.Fit?, topPaddingDp: Int, bottomPaddingPx: Int, animate: Boolean) {
-    val requestedAt = remember(request?.id) { android.os.SystemClock.uptimeMillis() }
-    val first = remember(request?.id) { topPaddingDp to bottomPaddingPx }
-    LaunchedEffect(request?.id, topPaddingDp, bottomPaddingPx) {
-        val r = request?.takeIf { it.settle } ?: return@LaunchedEffect
-        if (first == (topPaddingDp to bottomPaddingPx)) return@LaunchedEffect
-        if (android.os.SystemClock.uptimeMillis() - requestedAt > FIT_SETTLE_WINDOW_MS) return@LaunchedEffect
-        mapView.getMapAsync { map ->
-            val density = mapView.resources.displayMetrics.density
-            fitPoints(map, mapView.height, r, topPaddingDp * density.toDouble(), bottomPaddingPx.toDouble(), density, animate)
-        }
-    }
-}
-
 /**
  * Moves the camera so [request]'s point sits above the bottom slot, if the slot covers it.
  * Keyed on the slot's height too, so a card that is still opening (or grows) is followed for
@@ -379,7 +348,7 @@ private fun RevealAboveSlot(mapView: MapView, request: CameraRequest.Reveal?, to
 }
 
 /** Reduced motion jumps instead of flying (STD-ACCESSIBILITY rule 4). */
-private fun move(map: MapLibreMap, update: org.maplibre.android.camera.CameraUpdate, animate: Boolean, ms: Int) {
+internal fun move(map: MapLibreMap, update: org.maplibre.android.camera.CameraUpdate, animate: Boolean, ms: Int) {
     if (animate) map.easeCamera(update, ms) else map.moveCamera(update)
 }
 

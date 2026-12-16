@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -136,6 +137,7 @@ internal fun rememberFormSheetExpansion(): FormSheetExpansion = rememberSaveable
  * / "Show map" button at the end, on the same 48 dp row. It also tells the map where the sheet's top edge is
  * ([cover]), so the map's credit can ride above the sheet (Law 11 attribution).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SheetHandle(cover: SheetCover?, expansion: FormSheetExpansion? = null) {
     val view = LocalView.current

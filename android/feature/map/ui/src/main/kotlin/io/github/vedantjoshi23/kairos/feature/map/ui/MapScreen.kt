@@ -224,6 +224,10 @@ internal class ChromeMetrics(initialHeightPx: Float) {
     /** The camera's top padding in dp: the top bar's bottom edge and a small gap, never under 72 (the bar alone). */
     fun mapTopPaddingDp(density: Density): Int = with(density) { (topBarBottomPx.toDp().value + 8f).toInt().coerceAtLeast(72) }
 
+    /** True when a sheet covering [sheetCoverPx] leaves the credit room (44 dp) between the top bar and its top edge. */
+    fun creditLifted(sheetCoverPx: Int, density: Density): Boolean =
+        sheetCoverPx > 0 && rootHeightPx - sheetCoverPx - topBarBottomPx >= with(density) { 44.dp.toPx() }
+
     fun mapBottomPaddingPx(): Int = (rootHeightPx - bottomTopPx).toInt().coerceAtLeast(0)
 
     // Centres the "i" on the 28 dp pill. 13 dp, measured on device: the 21 dp icon plus

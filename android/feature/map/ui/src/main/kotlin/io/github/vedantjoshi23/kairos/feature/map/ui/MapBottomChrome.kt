@@ -86,8 +86,7 @@ internal fun MapBottomChrome(
     val density = LocalDensity.current
     // A bottom sheet is a window above this one. While map shows above it, the credit rides on top of the sheet and the
     // rest of the chrome (card, rail, chips) stays behind it; a sheet that leaves no room (full height) lifts nothing.
-    val room = metrics.rootHeightPx - sheetCoverPx - metrics.topBarBottomPx
-    val lifted = sheetCoverPx > 0 && room >= with(density) { LIFT_ROOM_DP.dp.toPx() }
+    val lifted = metrics.creditLifted(sheetCoverPx, density)
     val bottomPad = if (lifted) with(density) { sheetCoverPx.toDp() } + 8.dp else 12.dp
     val inset = if (lifted) Modifier else Modifier.navigationBarsPadding()
     Box(Modifier.fillMaxSize().then(inset).displayCutoutPadding().padding(start = 16.dp, end = 16.dp, bottom = bottomPad)) {
@@ -119,9 +118,6 @@ internal fun MapBottomChrome(
         if (landscape && !lifted) RightRail(rail, Modifier.align(Alignment.BottomEnd))
     }
 }
-
-/** The room the credit needs between the top bar and the sheet's top edge to be lifted there. */
-private const val LIFT_ROOM_DP = 44
 
 /** The landscape slot width: at most 480 dp, and always leaving room for the rail (56 dp + gaps). */
 private fun landscapeSlotWidth(screenWidthDp: Int): Dp = (screenWidthDp - 120).coerceIn(280, LANDSCAPE_SLOT_MAX.value.toInt()).dp
