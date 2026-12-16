@@ -53,10 +53,28 @@ object PlaceRows {
 
     /**
      * One row per result the user can't tell apart: the same name and detail (case and outer
-     * spaces ignored) show once, in the first (best-ranked) position. Ranking is untouched
-     * (DOM-PLACES Invariant 4 applies to distinct places; DIV-016).
+     * spaces ignored) show once, in the first (best-ranked) position. So do rows with the same
+     * name and the same kind of place within [MERGE_M] of a kept row, whatever their detail (a
+     * station's stop positions, platforms and entrances read as one; DIV-028). Ranking is
+     * untouched (DOM-PLACES Invariant 4 applies to distinct places; DIV-016).
      */
-    fun dedupe(places: List<Place>): List<Place> = places.distinctBy { it.name.trim().lowercase() to it.detail?.trim()?.lowercase() }
+    fun dedupe(places: List<Place>): List<Place> {
+        val kept = mutableListOf<Place>()
+        val seen = HashSet<Pair<String, String?>>()
+        for (p in places) {
+            if (!seen.add(p.name.trim().lowercase() to p.detail?.trim()?.lowercase())) continue
+            val repeat = kept.any {
+                it.name.trim().equals(p.name.trim(), ignoreCase = true) &&
+                    category(it.osmKey, it.osmValue) == category(p.osmKey, p.osmValue) &&
+                    Geo.distanceMeters(it.position, p.position) <= MERGE_M
+            }
+            if (!repeat) kept += p
+        }
+        return kept
+    }
+
+    /** Same-named results of one kind this close are one row (DIV-028). */
+    const val MERGE_M = 500.0
 
     /** What a place is, in words, for telling same-named rows apart: null for a plain pin. */
     fun kindLabel(osmKey: String?, osmValue: String?): String? = when (category(osmKey, osmValue)) {

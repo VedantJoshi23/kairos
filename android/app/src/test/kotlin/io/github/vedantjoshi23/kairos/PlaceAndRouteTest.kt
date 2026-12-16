@@ -48,4 +48,15 @@ class PlaceAndRouteTest {
         assertEquals(ConfigResolver.Source.FETCHED, resolver.resolve(config, null).source)
         assertEquals("https://${Bootstrap.API_HOST}/", config.apiBaseUrl)
     }
+
+    /** Bug 9: the opening country view is no bias; the held fix is, until the user moves the map. */
+    @Test fun theSearchBiasIsTheMovedMapElseTheFix() {
+        val mumbai = LatLng(19.08, 72.88)
+        val delhi = LatLng(28.61, 77.21)
+        assertEquals(mumbai, searchBias(LatLng(22.0, 79.0), mumbai))
+        assertEquals(mumbai, searchBias(null, mumbai))
+        assertEquals(delhi, searchBias(delhi, mumbai))
+        assertNull(searchBias(LatLng(22.0, 79.0), null))
+        assertNull(searchBias(null, null))
+    }
 }

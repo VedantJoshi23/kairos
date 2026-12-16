@@ -11,6 +11,9 @@ object GuidanceText {
     const val PAUSED_START = "Reroute paused. Guidance can't start right now. Your alarms are still armed."
     const val ARRIVED_DISTANCE = "Arrived"
 
+    /** Mid-sentence use of a provider's instruction ("Then turn left"): its first letter is lowercased. */
+    fun lowerFirst(instruction: String): String = instruction.replaceFirstChar { it.lowercaseChar() }
+
     fun arriving(label: String): String = "Arriving at $label"
 
     fun noRoad(label: String): String = "No road route to $label"

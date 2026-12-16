@@ -90,6 +90,15 @@ class LayoutReworkTest {
         assertEquals(listOf(station, road1, otherTown), PlaceRows.dedupe(listOf(station, road1, road2, otherTown)))
     }
 
+    /** Bug 9 (DIV-028): a station's stop positions and entrances read as one row, whatever their detail; a far one stays. */
+    @Test fun sameNamedPlacesOfOneKindNearEachOtherShowOnce() {
+        val station = Place("Andheri", "Andheri West, Mumbai", a, "railway", "station")
+        val stop = Place("Andheri", "Mumbai", LatLng(a.lat + 0.001, a.lon), "railway", "stop")
+        val entrance = Place("Andheri", "Andheri East, Mumbai", LatLng(a.lat, a.lon + 0.002), "railway", "station")
+        val punjab = Place("Andheri", "Punjab", LatLng(30.9, 75.8), "railway", "station")
+        assertEquals(listOf(station, punjab), PlaceRows.dedupe(listOf(station, stop, entrance, punjab)))
+    }
+
     @Test fun sameNamedStationsSayWhatTheyAreAndWhereBeforeFallingBackToDistance() {
         val west = Place("Andheri", "Andheri West, Mumbai", a, "railway", "station")
         val east = Place("Andheri", "Andheri East, Mumbai", b, "railway", "station")

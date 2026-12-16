@@ -64,7 +64,7 @@ class BoostSearchTest {
             assertEquals(Providers.BOOST_TAGS.getValue(Boost.RAIL), boost.url.parameters.getAll("osm_tag"))
             assertTrue("railway:stop" in boost.url.parameters.getAll("osm_tag")!!)
             assertTrue(boost.url.parameters.getAll("osm_tag")!!.none { it.startsWith("public_transport") }, "v1.2.0: no public_transport filter")
-            assertEquals("8", p.requests.single { !it.isBoost() }.url.parameters["limit"])
+            assertEquals("24", p.requests.single { !it.isBoost() }.url.parameters["limit"], "a biased search over-fetches 3x, then keeps the near ones first")
         }
     }
 

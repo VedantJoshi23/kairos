@@ -22,6 +22,18 @@ class PoliciesTest {
         assertFalse(RadiusPolicy.isValid(50_001.0))
     }
 
+    /** No fix yet: the first alarm starts inside the mode's band, never at a hidden 10 km (R22). */
+    @Test
+    fun initialRadiusWithoutAFixStaysInTheModesBand() {
+        TravelMode.entries.forEach { m ->
+            val (lo, hi) = RadiusPolicy.suggestionRangeM(m)
+            assertEquals(lo, RadiusPolicy.initialFor(null, m))
+            assertTrue(RadiusPolicy.initialFor(null, m) in lo..hi)
+        }
+        assertEquals(RadiusPolicy.MIN_M, RadiusPolicy.initialFor(null, null))
+        assertEquals(RadiusPolicy.suggest(1_400.0, TravelMode.WALK), RadiusPolicy.initialFor(1_400.0, TravelMode.WALK))
+    }
+
     @Test
     fun suggestionScalesWithModeAndStaysOutsideTheStart() {
         assertEquals(10_000.0, RadiusPolicy.suggest(400_000.0, TravelMode.RAIL))

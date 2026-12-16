@@ -56,7 +56,7 @@ class GuidanceControllerTest {
         assertEquals("300 m", b.distanceText)
         assertEquals("Turn left onto Park Road", b.primary)
         assertEquals("Park Road", b.secondary)
-        assertEquals("Then You have arrived at your destination", b.then)
+        assertEquals("Then you have arrived at your destination", b.then)
         assertEquals(-90, b.icon.turnDegrees)
         assertTrue(b.canSkipStop)
         assertEquals("Turn left onto Park Road. Park Road", b.announcement)

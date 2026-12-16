@@ -60,11 +60,11 @@ class MultiRouteTest {
         assertEquals(Attribution.OSRM, answer.attribution)
         assertEquals(Attribution.FIX_THE_MAP, answer.fixTheMapUrl)
         val (trip, route) = osrm.requests.map { it.url }
-        // Coarsened to 4 decimals, lon,lat order, the origin first; a round trip from the first point.
+        // Coarsened to 4 decimals, lon,lat order, the origin first; an open path from the first point.
         assertEquals("/routed-foot/trip/v1/driving/72.8258,18.922;72.8347,18.9398;72.8311,18.9322;72.82,18.93", trip.encodedPath)
         assertEquals("first", trip.parameters["source"])
-        assertEquals("true", trip.parameters["roundtrip"])
-        assertNull(trip.parameters["destination"])
+        assertEquals("false", trip.parameters["roundtrip"])
+        assertEquals("any", trip.parameters["destination"])
         // The route visits stop 2, 0, 1 and never returns to the start (KC-196).
         assertEquals("/routed-foot/route/v1/driving/72.8258,18.922;72.82,18.93;72.8347,18.9398;72.8311,18.9322", route.encodedPath)
         assertEquals("false", route.parameters["steps"])

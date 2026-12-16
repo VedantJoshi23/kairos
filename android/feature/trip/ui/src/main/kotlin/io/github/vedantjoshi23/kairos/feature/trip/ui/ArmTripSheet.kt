@@ -139,7 +139,13 @@ fun ArmTripSheet(
 ) {
     var mode by remember { mutableStateOf(initialMode) }
     val suggestion = context.tripDistanceM?.let { d -> mode?.let { roundTo(RadiusPolicy.suggest(d, it), 100.0) } }
-    val alarms = remember { mutableStateListOf(AlarmDraft(0, suggestion ?: 10_000.0)) }
+    val initial = roundTo(RadiusPolicy.initialFor(context.tripDistanceM, mode), 100.0)
+    val alarms = remember { mutableStateListOf(AlarmDraft(0, initial)) }
+    // An untouched first alarm follows the suggestion as the trip distance (or the mode) becomes known; an edit ends that.
+    var firstTouched by remember { mutableStateOf(false) }
+    LaunchedEffect(initial) {
+        if (!firstTouched && alarms.size == 1 && alarms[0].meters != initial) alarms[0] = alarms[0].copy(meters = initial)
+    }
     var nextId by remember { mutableStateOf(1) }
     var findings by remember { mutableStateOf<List<PreflightFinding>>(emptyList()) }
     var startAnyway by remember { mutableStateOf(false) }
@@ -277,10 +283,16 @@ fun ArmTripSheet(
                             ?: (draft.content.tone as? ToneRef.Bundled)?.tone?.label ?: BundledTone.FALLBACK.label,
                         vibrationLabel = (draft.content.vibration ?: context.alarmDefaults.vibration).label,
                         removable = alarms.size >= 2,
-                        onChange = { m -> alarms[i] = draft.copy(meters = m) },
+                        onChange = { m ->
+                            if (i == 0) firstTouched = true
+                            alarms[i] = draft.copy(meters = m)
+                        },
                         onEdit = { editing = i },
                         onCustomise = { customising = i },
-                        onRemove = { alarms.removeAt(i) },
+                        onRemove = {
+                            firstTouched = true
+                            alarms.removeAt(i)
+                        },
                     )
                     val hintMode = mode
                     if (i == 0 && hintMode != null) {
@@ -361,7 +373,10 @@ fun ArmTripSheet(
                 initialM = current.meters,
                 onDismiss = { editing = null },
                 onConfirm = { m ->
-                    if (i < alarms.size) alarms[i] = alarms[i].copy(meters = m)
+                    if (i < alarms.size) {
+                        if (i == 0) firstTouched = true
+                        alarms[i] = alarms[i].copy(meters = m)
+                    }
                     editing = null
                 },
             )

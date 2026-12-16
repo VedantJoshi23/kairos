@@ -42,7 +42,10 @@ class RouteLineTest {
         val origin = PathOrigin()
         assertEquals(null, origin.of(null, followsFix = false))
         assertEquals(you, origin.of(you, followsFix = false), "the first fix sets it")
-        assertEquals(you, origin.of(ankleshwar, followsFix = false), "later fixes don't move it")
+        val nearby = LatLng(you.lat + 0.0005, you.lon) // about 55 m
+        assertEquals(you, origin.of(nearby, followsFix = false), "a small move doesn't ask again")
+        assertEquals(ankleshwar, origin.of(ankleshwar, followsFix = false), "a move past the tolerance anchors the line at You again (bug 7)")
+        assertEquals(ankleshwar, origin.of(null, followsFix = false), "no fix keeps the held origin")
         assertEquals(ankleshwar, PathOrigin().of(ankleshwar, followsFix = true))
     }
 

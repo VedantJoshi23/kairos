@@ -61,4 +61,15 @@ class ParsersTest {
         assertEquals(listOf(LegDto(1000.0, 800.0), LegDto(2000.0, 1600.0), LegDto(3000.0, 2400.0)), route.legs)
         assertEquals(listOf(18.922, 72.8258), route.geometry.first())
     }
+
+    /** Bug 9: Photon's own bias is weak, so results near the (coarse) bias come first, each group in Photon's order. */
+    @Test fun nearResultsComeFirstAndTheAnswerIsCutToTheLimit() {
+        val toronto = PlaceDto("Iskcon", "Toronto", 43.65, -79.38)
+        val belagavi = PlaceDto("ISKCON", "Belagavi", 15.85, 74.5)
+        val juhu = PlaceDto("ISKCON Juhu Temple", "Mumbai", 19.1, 72.83)
+        val mumbai = PlaceDto("ISKCON", "Mumbai", 19.08, 72.88)
+        val answer = listOf(toronto, mumbai, belagavi, juhu)
+        assertEquals(listOf(mumbai, juhu, toronto), localFirst(answer, Point(19.08, 72.88), 3))
+        assertEquals(listOf(toronto, mumbai), localFirst(answer, null, 2), "no bias: Photon's order stands")
+    }
 }

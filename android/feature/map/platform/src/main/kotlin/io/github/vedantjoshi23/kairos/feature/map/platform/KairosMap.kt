@@ -131,6 +131,10 @@ sealed interface CameraRequest {
 /** How long a [CameraRequest.Reveal] follows the bottom slot's height while its card opens. */
 private const val REVEAL_WINDOW_MS = 1_500L
 
+/** Where the map opens (India, zoom 4); the app tells it apart from a place the user chose (search bias, bug 9). */
+const val DEFAULT_LAT = 22.0
+const val DEFAULT_LON = 79.0
+
 @Composable
 fun KairosMap(
     styleJson: String,
@@ -191,7 +195,7 @@ fun KairosMap(
             map.uiSettings.isAttributionEnabled = true
             map.uiSettings.isLogoEnabled = false
             map.uiSettings.isCompassEnabled = false
-            map.cameraPosition = CameraPosition.Builder().target(LatLng(22.0, 79.0)).zoom(4.0).build()
+            map.cameraPosition = CameraPosition.Builder().target(LatLng(DEFAULT_LAT, DEFAULT_LON)).zoom(4.0).build()
             map.addOnMapLongClickListener { p ->
                 currentLongPress.value(p.latitude, p.longitude)
                 true

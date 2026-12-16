@@ -67,7 +67,8 @@ class Providers(private val config: GatewayConfig, private val upstream: Upstrea
         searchCache.get(key)?.let { return Outcome.Ok(it) }
         val params = buildList {
             add("q" to q)
-            add("limit" to limit.toString())
+            // Photon's own bias is weak (a Toronto "Iskcon" outranks Juhu): ask for more, then put the near ones first.
+            add("limit" to (if (bias == null) limit else (limit * OVERFETCH).coerceAtMost(MAX_OVERFETCH)).toString())
             lang?.let { add("lang" to it) }
             bias?.let {
                 add("lat" to it.lat.plain())
@@ -75,7 +76,7 @@ class Providers(private val config: GatewayConfig, private val upstream: Upstrea
             }
         }
         return when (val f = fetch(photon, "${config.photonUrl.trimEnd('/')}/api", params)) {
-            is Fetch.Body -> parsePhoton(f.text)?.let { Outcome.Ok(it.also { r -> searchCache.put(key, r) }) } ?: Outcome.Unavailable
+            is Fetch.Body -> parsePhoton(f.text)?.let { Outcome.Ok(localFirst(it, bias, limit).also { r -> searchCache.put(key, r) }) } ?: Outcome.Unavailable
             else -> f.asFailure()
         }
     }
@@ -160,14 +161,15 @@ class Providers(private val config: GatewayConfig, private val upstream: Upstrea
     /**
      * The order of visit from OSRM `trip` (ADR-0012 point 1): indexes into [points] (already
      * coarsened), starting with 0, the source. With [fixedLast], the last point stays last
-     * (`roundtrip=false&destination=last`); without, the trip is a round trip and the caller
-     * drops the closing leg by never routing it (KC-196).
+     * (`roundtrip=false&destination=last`); without, an open path that ends wherever is shortest
+     * (`roundtrip=false&destination=any`, DIV-028). A round trip optimises the loop, so dropping
+     * its closing leg could leave a path longer than the user's own order (KC-196, revised).
      */
     suspend fun trip(points: List<Point>, profile: String, fixedLast: Boolean): Outcome<List<Int>> {
         val key = (listOf(profile, fixedLast) + points.flatMap { listOf(it.lat, it.lon) }).joinToString("|")
         tripCache.get(key)?.let { return Outcome.Ok(it) }
         val url = config.osrmTripUrlTemplate.replace("{profile}", profile) + lonLats(points)
-        val shape = if (fixedLast) listOf("roundtrip" to "false", "destination" to "last") else listOf("roundtrip" to "true")
+        val shape = if (fixedLast) listOf("roundtrip" to "false", "destination" to "last") else listOf("roundtrip" to "false", "destination" to "any")
         val params = listOf("source" to "first") + shape + listOf("overview" to "false", "steps" to "false")
         val text = when (val f = fetch(osrm, url, params)) {
             is Fetch.Body -> f.text
@@ -197,6 +199,13 @@ class Providers(private val config: GatewayConfig, private val upstream: Upstrea
     }
 
     companion object {
+        /** With a bias the primary search asks Photon for this many times [limit] results, to re-order and cut (bug 9). */
+        const val OVERFETCH = 3
+        const val MAX_OVERFETCH = 30
+
+        /** A result within this distance of the (coarse) bias counts as local. */
+        const val LOCAL_RADIUS_M = 100_000.0
+
         const val PHOTON = "photon"
         const val NOMINATIM = "nominatim"
         const val OSRM = "osrm"
@@ -339,4 +348,25 @@ internal fun <T> thin(points: List<T>, max: Int): List<T> {
     val interior = points.size - 2
     val step = (interior + max - 3) / (max - 2)
     return listOf(points.first()) + points.subList(1, points.size - 1).filterIndexed { i, _ -> i % step == 0 } + points.last()
+}
+
+/**
+ * Photon's answer with the results near [bias] (within [Providers.LOCAL_RADIUS_M]) first, each group in
+ * Photon's own order, cut to [limit]. With no bias, Photon's order stands. Nothing is dropped unless the
+ * answer is longer than [limit] (the client asked for that many).
+ */
+internal fun localFirst(places: List<PlaceDto>, bias: Point?, limit: Int): List<PlaceDto> {
+    if (bias == null) return places.take(limit)
+    val (near, far) = places.partition { distanceM(bias.lat, bias.lon, it.lat, it.lon) <= Providers.LOCAL_RADIUS_M }
+    return (near + far).take(limit)
+}
+
+private fun distanceM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+    val r = 6_371_000.0
+    val p1 = Math.toRadians(lat1)
+    val p2 = Math.toRadians(lat2)
+    val dp = p2 - p1
+    val dl = Math.toRadians(lon2 - lon1)
+    val h = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2)
+    return 2 * r * Math.asin(Math.sqrt(h))
 }

@@ -98,6 +98,7 @@ import io.github.vedantjoshi23.kairos.settings.SettingsRoutes
 import io.github.vedantjoshi23.kairos.settings.settingsGraph
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
@@ -436,6 +437,20 @@ class MainActivity : ComponentActivity() {
             if (!tripActive && simulating) simulator.stop()
         }
 
+        // The held fix goes stale when the user moves while a pin or the arm form is open (bug 7): the pin card's
+        // distance, the preview and the trip's start all read it. With a fix already taken, refresh it quietly while
+        // the app is on screen and a pin (or the form) is up, and once more as the form opens. No trip, no new prompt.
+        val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+        LaunchedEffect(destination != null, arming, tripActive, me != null) {
+            if (tripActive || me == null || (destination == null && !arming)) return@LaunchedEffect
+            while (true) {
+                if (lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+                    findFix(location, ctx)?.let { me = it }
+                }
+                delay(PIN_FIX_REFRESH_MS)
+            }
+        }
+
         // While a trip or a simulation runs, keep the "You" marker moving. The camera follows only
         // during a trip, and only until the user pans, so a new pin can be planned (EVD-077).
         LaunchedEffect(tripActive, simulating) {
@@ -480,6 +495,8 @@ class MainActivity : ComponentActivity() {
         val route = remember { RouteRunner(scope, routing, isCurrent = { destination == it }, onState = { routeState = it }, onFit = { camera = it }) }
         // B1: a new pin, the same pin dropped again, or a new mode drops the shown or pending preview.
         LaunchedEffect(destination, pinDrops, commuteMode) { route.reset() }
+        // Bug 7: a preview made from where the user was no longer starts at "You" once the fix has moved on.
+        LaunchedEffect(me?.position) { route.movedTo(me?.position) }
         fun previewRoute(to: LatLng) {
             val mode = (commuteMode ?: TravelMode.WALK).routeMode()
             me?.position?.let { route.run(it, to, mode) } ?: withLocation { locateOnce { route.run(it.position, to, mode) } }
@@ -539,7 +556,7 @@ class MainActivity : ComponentActivity() {
                     places = places,
                     mode = runningTrip?.mode ?: commuteMode,
                     onModeChange = if (runningTrip != null) changeTripMode else chooseMode,
-                    bias = { viewportCentre ?: me?.position },
+                    bias = { searchBias(viewportCentre, me?.position) },
                     walkFrom = { me?.position },
                     onPick = { place ->
                         if (tripActive) {
@@ -829,5 +846,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val DEFAULT_SKIN = "terrain-sepia"
         const val PIN_LABEL = "Dropped pin"
+
+        /** How often the held fix is refreshed while a pin or the arm form is open (bug 7). */
+        const val PIN_FIX_REFRESH_MS = 15_000L
     }
 }

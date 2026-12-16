@@ -78,19 +78,20 @@ data class StopDraft(
 internal data class InsideStop(val index: Int, val name: String, val radiiM: List<Double>, val withinM: Double, val distanceM: Double, val mode: TravelMode)
 
 /**
- * Arming one or more stops (FEAT-ERRAND-TRIP §3): R26 pre-flight over every alarm, then the R4
- * dialog for each stop already inside one of its radii, one stop at a time. "Arm anyway" arms
- * that stop's inside alarms as PENDING_ARRIVAL (DIV-009); "Change distance" arms nothing.
+ * Arming one or more stops (FEAT-ERRAND-TRIP §3): R26 pre-flight over every alarm, then one R4
+ * dialog listing every stop already inside one of its radii (the check stays per alarm, per
+ * FEAT-ARRIVAL-ALARM; only the asking is merged, DIV-028). "Arm anyway" arms each listed stop's
+ * inside alarms as PENDING_ARRIVAL (DIV-009); "Change distance" arms nothing.
  */
 @Stable
 internal class ArmFlow(private val contextOf: () -> PlanContext) {
     private val context: PlanContext get() = contextOf()
 
     val gate = PreflightGate()
-    var asking by mutableStateOf<InsideStop?>(null)
+
+    /** The stops the dialog is about; empty when it is not showing. */
+    var asking by mutableStateOf<List<InsideStop>>(emptyList())
         private set
-    private var queue: List<InsideStop> = emptyList()
-    private var modes = mutableMapOf<Int, List<AlarmTriggerMode>>()
     private var pending: List<StopDraft> = emptyList()
     private var onArmed: (List<StopPlan>) -> Unit = {}
 
@@ -101,30 +102,27 @@ internal class ArmFlow(private val contextOf: () -> PlanContext) {
         if (!gate.pass(result)) return
         pending = stops
         onArmed = armed
-        modes = mutableMapOf()
-        queue = stops.mapIndexedNotNull { i, s ->
+        val inside = stops.mapIndexedNotNull { i, s ->
             val distance = context.distanceToM(s.lat, s.lon) ?: return@mapIndexedNotNull null
-            val inside = ArrivalPolicy.radiiAlreadyInside(distance, s.alarms.map { it.meters })
-            if (inside.isEmpty()) null else InsideStop(i, s.displayName(i + 1), s.alarms.map { it.meters }, inside.max(), distance, mode)
+            val within = ArrivalPolicy.radiiAlreadyInside(distance, s.alarms.map { it.meters })
+            if (within.isEmpty()) null else InsideStop(i, s.displayName(i + 1), s.alarms.map { it.meters }, within.max(), distance, mode)
         }
-        next()
+        if (inside.isEmpty()) arm(emptyMap()) else asking = inside
     }
 
     fun armAnyway() {
-        val ask = asking ?: return
-        modes[ask.index] = ArrivalPolicy.triggerModesForArmAnyway(ask.distanceM, ask.radiiM)
-        next()
+        val ask = asking
+        if (ask.isEmpty()) return
+        asking = emptyList()
+        arm(ask.associate { it.index to ArrivalPolicy.triggerModesForArmAnyway(it.distanceM, it.radiiM) })
     }
 
     fun changeDistance() {
-        asking = null
-        queue = emptyList()
+        asking = emptyList()
     }
 
-    private fun next() {
-        asking = queue.firstOrNull()
-        queue = queue.drop(1)
-        if (asking == null) onArmed(pending.mapIndexed { i, s -> s.toPlan(context, modes[i].orEmpty()) })
+    private fun arm(modes: Map<Int, List<AlarmTriggerMode>>) {
+        onArmed(pending.mapIndexed { i, s -> s.toPlan(context, modes[i].orEmpty()) })
     }
 
     /** R26 with R28: names of alarms whose resolved tone can't be opened now (a warning, never a block). */
@@ -137,17 +135,24 @@ internal class ArmFlow(private val contextOf: () -> PlanContext) {
     }
 }
 
-/** The R4 dialog for one stop (FEAT-ARRIVAL-ALARM §3; UX-BRIEF §3.5 copy, with the stop's name). */
+/** The one R4 dialog (FEAT-ARRIVAL-ALARM §3; UX-BRIEF §3.5 copy, with each stop's name). */
 @Composable
 internal fun InsideDialog(flow: ArmFlow) {
-    val ask = flow.asking ?: return
+    val asks = flow.asking
+    val first = asks.maxByOrNull { it.withinM } ?: return
+    val arrival = DistanceFormat.radius(asks.maxOf { ArrivalPolicy.forRadii(it.mode, it.radiiM) })
     AlertDialog(
         onDismissRequest = { flow.changeDistance() },
-        title = { Text("You're already within ${DistanceFormat.radius(ask.withinM)} of ${ask.name}") },
+        title = {
+            Text(
+                if (asks.size == 1) "You're already within ${DistanceFormat.radius(first.withinM)} of ${first.name}"
+                else "You're already within range of ${asks.size} stops",
+            )
+        },
         text = {
             Text(
-                "Change the distance, or arm anyway. It will then ring when you're about " +
-                    "${DistanceFormat.radius(ArrivalPolicy.forRadii(ask.mode, ask.radiiM))} away.",
+                (if (asks.size == 1) "" else asks.joinToString("\n", postfix = "\n\n") { "${it.name}: within ${DistanceFormat.radius(it.withinM)}" }) +
+                    "Change the distance, or arm anyway. It will then ring when you're about $arrival away.",
             )
         },
         confirmButton = { TextButton(onClick = { flow.armAnyway() }) { Text("Arm anyway") } },

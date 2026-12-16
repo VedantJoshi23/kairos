@@ -32,6 +32,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -217,5 +219,31 @@ class CommuteModeSemanticsTest {
         val road = rule.onNode(hasText("Road") and isSelectable()).getUnclippedBoundsInRoot()
         assertNotEquals("2 x 2 at large font", walk.top, road.top)
         rule.onNodeWithText("For cycling: suggestions stay within 0.5–3 km.").assertExists()
+    }
+
+    /** Bug 2: before the first fix the form starts at the mode's band, never 10 km; an untouched alarm then adopts the suggestion. */
+    @Test
+    fun untouchedFirstAlarmFollowsTheSuggestionOnceTheDistanceIsKnown() {
+        var distance by mutableStateOf<Double?>(null)
+        show { ArmTripSheet("Dropped pin", armContext(distance), initialMode = TravelMode.RAIL, onModeChange = {}, onStart = { _, _, _, _ -> }, onFix = {}, onCancel = {}) }
+        rule.onNodeWithText("2 km").assertExists()
+        rule.onAllNodesWithText("10 km").assertCountEquals(0)
+        distance = 80_000.0
+        rule.waitForIdle()
+        rule.onNodeWithText("8 km").assertExists()
+    }
+
+    @Test
+    fun anEditedFirstAlarmIsNeverOverwrittenByTheSuggestion() {
+        var distance by mutableStateOf<Double?>(null)
+        show { ArmTripSheet("Dropped pin", armContext(distance), initialMode = TravelMode.RAIL, onModeChange = {}, onStart = { _, _, _, _ -> }, onFix = {}, onCancel = {}) }
+        rule.onNodeWithContentDescription("Type a distance for alarm 1").performScrollTo().performClick()
+        rule.onNodeWithText("Distance in km").performTextClearance()
+        rule.onNodeWithText("Distance in km").performTextInput("3")
+        rule.onNodeWithText("Done").performClick()
+        rule.onNodeWithText("3 km").assertExists()
+        distance = 80_000.0
+        rule.waitForIdle()
+        rule.onNodeWithText("3 km").assertExists()
     }
 }

@@ -25,8 +25,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosIcons
 import io.github.vedantjoshi23.kairos.core.designsystem.tabular
+import io.github.vedantjoshi23.kairos.core.kernel.Geo
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.map.platform.CameraRequest
+import io.github.vedantjoshi23.kairos.feature.map.platform.DEFAULT_LAT
+import io.github.vedantjoshi23.kairos.feature.map.platform.DEFAULT_LON
 import io.github.vedantjoshi23.kairos.feature.map.platform.Overlay
 import io.github.vedantjoshi23.kairos.feature.places.api.SearchBoost
 import io.github.vedantjoshi23.kairos.feature.routing.api.MultiRoute
@@ -105,11 +108,25 @@ class RouteRunner(
 
     /** Drops any preview in flight: the mode or the pin changed (B1). */
     fun reset() {
+        from = null
         generation++
         onState(RouteState.Idle)
     }
 
+    /** Where the shown or pending preview starts; null when there is none. */
+    private var from: LatLng? = null
+
+    /** The fix moved: a preview drawn from further back than [PathOrigin.REANCHOR_M] no longer starts at "You", so it is dropped (bug 7). */
+    fun movedTo(now: LatLng?) {
+        val start = from ?: return
+        if (now != null && Geo.distanceMeters(start, now) > PathOrigin.REANCHOR_M) {
+            from = null
+            reset()
+        }
+    }
+
     fun run(from: LatLng, to: LatLng, mode: RouteMode) {
+        this.from = from
         val mine = ++generation
         onState(RouteState.Loading)
         scope.launch {
@@ -130,6 +147,19 @@ fun lineOverlays(routeLine: List<LatLng>, errandRoute: MultiRoute?, routeIsRoad:
     routeLine.isNotEmpty() -> routeLine.mapIndexed { i, p -> Overlay("route-$i", if (routeIsRoad) Overlay.Kind.ROAD_PATH else Overlay.Kind.PATH, p.lat, p.lon, "") }
     else -> pathOverlays(errandRoute)
 }
+
+/**
+ * The search bias (FEAT-PLACE-SEARCH §2): the viewport centre once the user has moved the map,
+ * else the held fix. The map opens on a country-wide view, and that centre says nothing about
+ * where the user is, so it is not a bias (bug 9). With neither, no bias. The gateway coarsens
+ * it before it leaves the module (Law 5).
+ */
+fun searchBias(viewportCentre: LatLng?, me: LatLng?): LatLng? {
+    val moved = viewportCentre?.takeUnless { Geo.distanceMeters(it, LatLng(DEFAULT_LAT, DEFAULT_LON)) < DEFAULT_CAMERA_EPSILON_M }
+    return moved ?: me
+}
+
+private const val DEFAULT_CAMERA_EPSILON_M = 2_000.0
 
 /**
  * The commute mode as BC6's search boost (FEAT-COMMUTE-MODE §2: the mapping lives in app/).

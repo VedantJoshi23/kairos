@@ -199,6 +199,22 @@ class ErrandPlanSemanticsTest {
         assertEquals(listOf(AlarmTriggerMode.RADIUS), plans[2].alarms.map { it.triggerMode })
     }
 
+    /** One dialog for every stop already inside (DIV-028), one decision. */
+    @Test
+    fun severalStopsInsideAskOnceAndArmAnywayCoversAll() {
+        val started = mutableListOf<Pair<TravelMode, List<StopPlan>>>()
+        show { Plan(abc().toMutableList(), context = context(mapOf(19.01 to 200.0, 19.02 to 300.0, 19.03 to 5_000.0)), started = started) }
+        rule.onNodeWithContentDescription("Start trip with 3 stops").performClick()
+        rule.onNodeWithText("You're already within range of 2 stops").assertExists()
+        rule.onAllNodesWithText("Arm anyway").assertCountEquals(1)
+        rule.onNodeWithText("Arm anyway").performClick()
+        rule.waitForIdle()
+        val plans = started.single().second
+        assertEquals(listOf(AlarmTriggerMode.PENDING_ARRIVAL), plans[0].alarms.map { it.triggerMode })
+        assertEquals(listOf(AlarmTriggerMode.PENDING_ARRIVAL), plans[1].alarms.map { it.triggerMode })
+        assertEquals(listOf(AlarmTriggerMode.RADIUS), plans[2].alarms.map { it.triggerMode })
+    }
+
     @Test
     fun changeDistanceArmsNothing() {
         val started = mutableListOf<Pair<TravelMode, List<StopPlan>>>()

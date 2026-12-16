@@ -61,7 +61,7 @@ class GuidanceSession(route: GuidanceRoute, val routeStops: List<GuidanceStop>) 
         val between = steps.getOrNull(stepIndex + 1) ?: return null
         val after = steps.getOrNull(stepIndex + 2)
         val close = between.points.size >= 2 && RouteLine(between.points).lengthM <= THEN_WITHIN_M
-        return if (after != null && after.leg == between.leg && close) "Then ${after.maneuver.instruction}" else null
+        return if (after != null && after.leg == between.leg && close) "Then ${GuidanceText.lowerFirst(after.maneuver.instruction)}" else null
     }
 
     private companion object {

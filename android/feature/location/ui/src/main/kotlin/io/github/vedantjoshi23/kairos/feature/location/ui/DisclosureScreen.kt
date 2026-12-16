@@ -95,7 +95,7 @@ fun DisclosureScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
                     }
                 }
                 Text(
-                    "Your location history stays on this phone. You can withdraw this consent at any time in Settings › Privacy.",
+                    "Your location history stays on this device. You can withdraw this consent at any time in Settings › Privacy.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

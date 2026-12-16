@@ -72,9 +72,20 @@ class GatewayRouting(
         if (profile == null || ok == null || order == null) {
             return StraightLineOrder.suggestion(origin, stops, causeOf(mode, answer), fixedLast)
         }
+        val suggested = order.map { sent[it] }
         // The road line for the suggested order comes with it: drawing that order asks nothing more.
-        remember(profile, origin, order.map { stops[sent[it]] }, ok, mode)
-        return OrderSuggestion(order.map { sent[it] }, RouteSource.ROAD, ROAD_ORDER_LABEL, cause = null)
+        remember(profile, origin, suggested.map { stops[it] }, ok, mode)
+        // A suggestion never lengthens the path (DIV-028): keep the caller's order unless the suggestion is shorter,
+        // by road when that line is known (the plan draws it), else in a straight line.
+        val current = stops.indices.toList()
+        val keepable = last == null || last == stops.lastIndex
+        if (keepable && suggested != current) {
+            val currentRoadM = memo.get(profile, origin, stops)?.legs?.sumOf { it.distanceM }
+            val shorter = if (currentRoadM != null) ok.legs.sumOf { it.distanceM } < currentRoadM
+            else StraightLineOrder.pathLengthM(origin, suggested.map { stops[it] }) < StraightLineOrder.pathLengthM(origin, stops)
+            if (!shorter) return OrderSuggestion(current, RouteSource.ROAD, KEPT_ORDER_LABEL, cause = null)
+        }
+        return OrderSuggestion(suggested, RouteSource.ROAD, ROAD_ORDER_LABEL, cause = null)
     }
 
     override suspend fun multiRoute(origin: LatLng?, orderedStops: List<LatLng>, mode: RouteMode): MultiRoute {
@@ -117,6 +128,9 @@ class GatewayRouting(
 
         /** A road order (FEAT-ROUTE-PREVIEW v1.1.0 §3): a suggestion, never an alarm promise. */
         const val ROAD_ORDER_LABEL = "Suggested order by road"
+
+        /** The suggestion was no shorter than the user's own order, so that order stays (DIV-028). */
+        const val KEPT_ORDER_LABEL = "Your order is already the shortest by road"
 
         /** The straight line when the road router was asked and could not answer (DIV-010 ruling). */
         const val UNAVAILABLE_LINE_LABEL = "Straight line (road route unavailable)"

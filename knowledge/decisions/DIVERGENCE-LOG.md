@@ -90,6 +90,7 @@ rule 1).
 | DIV-025 | `FEAT-ARRIVAL-ALARM` v1.2.0 §3 (alarms "added, edited and removed ... during the trip"; R4 per alarm); `FEAT-ALARM-CUSTOMISATION` §3 (each alarm's name, description, tone, vibration; validation on arm and edit); UX-BRIEF UX-15 (the §3.5 form in edit mode) | Mid-trip editing covers every alarm field, and a save's outcome reaches the user | UX-15 edits distances only; an added alarm takes the default content; the "Alarms not changed" check lives in the composition (lost on activity recreation or process death), can report a false failure when an alarm rings within 5 s, and judges a multi-stop save that the service applies stop by stop. No path leaves a stop unarmed (KC-281). Items 2 to 6 fixed 2026-12-15 (EVD-102); item 1 stays open. See Notes | owner-proxy review of UI increment 2 (EVD-101) | open | 2027-03-31 |  |
 | DIV-026 | `FEAT-ARRIVAL-ALARM` v1.2.0 §3 pre-flight ("alarm volume 0: degrade with a warning"); CONST-CORE Law 1 | An alarm the user relies on can be heard | Pre-flight and Settings › Alarm readiness warn only at volume 0, and the ring path never raises the alarm stream: on the owner's phone 1/16 read "Alarm volume: On" (KC-282). The spec's letter is met; Law 1's intent is not. Release-blocking. See Notes | owner-proxy review of UI increment 2 (EVD-101) | both | 2027-01-15 | 2026-12-15 |
 | DIV-027 | `DISC-USER-JOURNEYS` J1 step 3; `FEAT-LOCATION-CONSENT` §3, §7; UX-BRIEF §3.10 and UX-17 | After a decline the map shows "Location off · Enable" and the FAB shows location_disabled; readiness reflects what a trip needs | LocationStates and the FAB's DENIED state read only the Android permission, so a declined or missing consent with the permission still granted shows no chip and a normal FAB (s10); readiness passes `disclosed = true` and shows "Precise location: On" while consent is "Not agreed" (KC-283, KC-284). Release-blocking. See Notes | owner-proxy review of UI increment 2 (EVD-101) | code-fixed | 2027-01-15 | 2026-12-15 |
+| DIV-028 | `FEAT-ARRIVAL-ALARM` v1.2.1 §3 (R4 "per alarm", R22 no hidden default); `FEAT-ERRAND-TRIP` §3 (R4 for each stop); `FEAT-ROUTE-PREVIEW` v1.1.0 §3 (Suggest order, route origin); `ADR-0012` point 1 and `KC-196` (open-ended trip needs `roundtrip=true`); `FEAT-PLACE-SEARCH` v1.2.1 §2, §3 (bias is the viewport centre; identical rows collapse); `DOM-ROUTING` Invariant 2 | The arm form starts at a trip-scaled suggestion; R4 asks once per stop; a suggested order is a better order; the line starts at "You"; search is biased to where the user is | Bugs from release 1.0.0 QA (EVD-104, KC-295 to KC-297): (1) the form started at 10 km with no fix and never adopted the suggestion; (2) the errand R4 dialog came once per stop; (3) "Suggest order" could lengthen the path (gateway round trip); (4) the drawn line and pin-card distance kept the first fix; (5) search was unbiased at start and Photon's bias is weak; same-named station rows were not merged; (6) guidance "Then Turn left." and "this phone" copy. Proposed spec patches (owner proxy to ratify): ADR-0012 point 1 and KC-196 revised to the open path (`roundtrip=false&destination=any`), plus a "never longer than the user's order" rule with the label "Your order is already the shortest by road"; FEAT-ERRAND-TRIP states that R4 is checked per alarm and asked once for all affected stops; FEAT-PLACE-SEARCH adds a local-first gateway order and the merge of same-named, same-kind rows within 500 m. The gateway change needs a redeploy. See Notes | `m8/bugbash-logic` | code-fixed | 2027-01-31 | 2026-12-16 |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -916,3 +917,44 @@ Opened by the owner-proxy review of UI increment 2 (2026-12-15, EVD-101, KC-283,
 
 Closes `code-fixed` when items 1 to 5 are in CI and QA-PLAN 16.4 passes, including (e): decline
 the disclosure with the Android permission already granted, and the chip shows.
+
+#### DIV-028
+
+Opened by the release 1.0.0 QA bug bash (2026-12-16, EVD-104). Items and their fixes:
+
+1. **Arm form default (R22).** `RadiusPolicy.initialFor` gives the mode's band floor with no fix
+   (0.2 km with no mode chosen), never 10 km. The form keeps a "touched" flag for the first alarm:
+   untouched, it follows the suggestion when the distance or mode changes; touched (typed, slider,
+   removed), it never moves. Tests: `PoliciesTest`, `CommuteModeSemanticsTest`.
+2. **R4 for an errand.** The check stays per alarm and per stop (FEAT-ARRIVAL-ALARM §3, FEAT-ERRAND-TRIP
+   §3); only the asking is merged. `ArmFlow` collects every stop already inside a radius and
+   `InsideDialog` shows them once, with one "Arm anyway" (each listed stop's inside alarms become
+   PENDING_ARRIVAL, DIV-009) or one "Change distance". One stop reads as before. Test:
+   `ErrandPlanSemanticsTest`. If the owner proxy rules that each stop must be confirmed on its own,
+   revert to the queue (the previous behaviour is in git history).
+3. **Suggest order.** Cause: the gateway's trip call optimised a closed loop and dropped the
+   closing leg (KC-296), so the open path could be longer than the user's order; the straight-line
+   fallback could do the same. Fixes: (a) gateway uses `roundtrip=false&destination=any` when no
+   stop is fixed last (REDEPLOY NEEDED); (b) the client keeps the user's order, labelled "Your order is
+   already the shortest by road" (or "..., your order is already the shortest" for the straight-line
+   fallback), unless the suggestion is shorter: by road when the current order's line is in the
+   memo (the plan draws it, so no extra request), else by straight line; a fixed last stop that
+   is not already last is not guarded. Tests: `MultiRoutingTest`, `MultiRouteTest`. Not reproduced:
+   the reported 2 to 5 km legs between pins a few hundred metres apart; the gateway's foot legs
+   for such pins are 490 to 922 m, so that part may be a car-profile run or far-off origin, and is
+   not explained by this change.
+4. **Stale origin.** `PathOrigin` re-anchors when the fix is more than 150 m from the held origin
+   (RouteMemo's tolerance; the client budget still bounds requests); a preview drawn from further
+   back than that is dropped (`RouteRunner.movedTo`); with a fix already taken, the fix is refreshed
+   every 15 s while a pin or the arm form is open, the app is on screen and no trip is running, so the pin card's
+   distance and the trip's start read the live position. No new prompt (Law 3).
+5. **Search.** Client: the bias is the moved map's centre, else the held fix; the opening country view
+   is no bias (`searchBias`). Gateway: a biased search asks Photon for 3x the limit (max 30), puts results
+   within 100 km of the coarse bias first (Photon's order within each group) and cuts to the limit
+   (REDEPLOY NEEDED). Rows of the same name and kind within 500 m collapse whatever their detail
+   (`PlaceRows.dedupe`). Not done: a persisted last-known location as a bias before the first fix
+   (Law 5 stores nothing the user did not choose); with neither a moved map nor a fix, search is unbiased.
+6. **Copy.** "Then" is followed by the instruction with its first letter lowercased; the disclosure
+   says "stays on this device" (UX-BRIEF §3.5 text updated; `DisclosureVersion` unchanged, no purpose changed).
+
+Closes `code-fixed` when the items are in CI and the gateway is redeployed; the device checks remain.

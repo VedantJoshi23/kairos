@@ -41,9 +41,27 @@ object StraightLineOrder {
         return out
     }
 
-    /** The straight-line suggestion for [cause], labelled by it (DIV-010 ruling). R1's fallback calls this with ROAD_UNAVAILABLE. */
-    fun suggestion(origin: LatLng?, stops: List<LatLng>, cause: StraightLineCause, fixedLast: Int? = null): OrderSuggestion =
-        OrderSuggestion(order(origin, stops, fixedLast), RouteSource.STRAIGHT_LINE, cause.label, cause)
+    /**
+     * The straight-line suggestion for [cause], labelled by it (DIV-010 ruling). R1's fallback calls this with
+     * ROAD_UNAVAILABLE. A suggestion never lengthens the path (DIV-028): when nearest neighbour is no shorter
+     * than the order the caller already has, that order stays and the label says so.
+     */
+    fun suggestion(origin: LatLng?, stops: List<LatLng>, cause: StraightLineCause, fixedLast: Int? = null): OrderSuggestion {
+        val suggested = order(origin, stops, fixedLast)
+        val current = stops.indices.toList()
+        val keepable = fixedLast == null || fixedLast == stops.lastIndex || stops.size < 2
+        if (keepable && suggested != current && pathLengthM(origin, suggested.map { stops[it] }) >= pathLengthM(origin, stops)) {
+            return OrderSuggestion(current, RouteSource.STRAIGHT_LINE, "${cause.label}: $KEPT_SUFFIX", cause)
+        }
+        return OrderSuggestion(suggested, RouteSource.STRAIGHT_LINE, cause.label, cause)
+    }
+
+    /** The open path's straight-line length: the origin, if any, then each stop in turn. */
+    fun pathLengthM(origin: LatLng?, ordered: List<LatLng>): Double =
+        (listOfNotNull(origin) + ordered).zipWithNext { a, b -> Geo.distanceMeters(a, b) }.sum()
+
+    /** Appended to a label when the user's own order is already as short as the suggestion (DIV-028). */
+    const val KEPT_SUFFIX = "your order is already the shortest"
 
     /** The cause with no gateway answer: Rail always, otherwise no network (DIV-010 ruling). */
     fun causeWithoutGateway(mode: RouteMode): StraightLineCause =

@@ -20,6 +20,17 @@ object RadiusPolicy {
         return max(MIN_M, min(scaled, tripDistanceM * 0.5))
     }
 
+    /**
+     * The first alarm's starting distance. With the trip distance known it is [suggest]; before the first
+     * fix it is the low end of the mode's band (never a hidden 10 km, R22), or [MIN_M] while no mode is
+     * chosen. The arm form swaps it for the trip-scaled value once the distance is known, if untouched.
+     */
+    fun initialFor(tripDistanceM: Double?, mode: TravelMode?): Double = when {
+        mode == null -> MIN_M
+        tripDistanceM == null -> suggestionRangeM(mode).first
+        else -> suggest(tripDistanceM, mode)
+    }
+
     /** The band a suggestion is scaled into, per mode (also shown in the mode hint, FEAT-COMMUTE-MODE §3). */
     fun suggestionRangeM(mode: TravelMode): Pair<Double, Double> = when (mode) {
         TravelMode.WALK -> 200.0 to 1_000.0

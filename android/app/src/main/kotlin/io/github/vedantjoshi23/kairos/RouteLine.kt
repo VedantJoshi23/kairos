@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.github.vedantjoshi23.kairos.core.kernel.Geo
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.location.api.ConsentApi
 import io.github.vedantjoshi23.kairos.feature.location.api.ConsentKind
@@ -58,17 +59,25 @@ fun wantsRoadRoute(stops: List<PathStop>, mode: RouteMode, hasFix: Boolean): Boo
 /**
  * Where a road line starts (ADR-0012 point 2: a route request goes out on a user action or a
  * stop edit, never polled). The origin is the fix held when the stops, their order, the mode
- * or the consent last changed, or the first fix after that; later fixes don't move it, so a
- * walk along the line asks nothing. A straight line (Rail, or no consent) has no request to
- * save and follows the fix.
+ * or the consent last changed, or the first fix after that. A walk along the line asks nothing,
+ * but once the fix is more than [REANCHOR_M] from the held origin (the same tolerance as
+ * `RouteMemo`) the origin moves to it, so the line starts at "You" again (bug 7); the client's
+ * request budget bounds how often that can ask. A straight line (Rail, or no consent) has no
+ * request to save and follows the fix.
  */
 class PathOrigin {
     private var held: LatLng? = null
 
     fun of(me: LatLng?, followsFix: Boolean): LatLng? {
         if (followsFix) return me
-        if (held == null) held = me
+        val h = held
+        if (h == null || (me != null && Geo.distanceMeters(h, me) > REANCHOR_M)) held = me ?: h
         return held
+    }
+
+    companion object {
+        /** How far the fix may drift from the held origin before the line is drawn from "You" again. */
+        const val REANCHOR_M = 150.0
     }
 }
 

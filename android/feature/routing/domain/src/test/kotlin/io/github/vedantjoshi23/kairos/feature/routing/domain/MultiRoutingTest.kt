@@ -70,6 +70,46 @@ class MultiRoutingTest {
         assertEquals(GatewayRouting.roadLabel(RouteMode.WALK), line.label)
     }
 
+    /** DIV-028: a suggestion that is no shorter than the order already drawn never replaces it. */
+    @Test fun aRoadOrderLongerThanTheDrawnOneIsNotSuggested() = runBlocking<Unit> {
+        // The current order a, b, c is drawn first: legs of 1, 2 and 3 km (the fake's 6 km). The "optimised" order is
+        // answered with longer legs, so the user's order stays.
+        val port = FakePort { call ->
+            val n = call.stops.size + (if (call.origin == null) 0 else 1) - 1
+            val scale = if (call.optimise) 2.0 else 1.0
+            MultiRouteAnswer.Ok(if (call.optimise) listOf(2, 0, 1) else null, List(n) { RouteLeg(scale * 1_000.0 * (it + 1), 600.0) }, roadLine, "Route by OSRM")
+        }
+        val r = routing(port)
+        r.multiRoute(you, listOf(a, b, c), RouteMode.WALK)
+        val s = r.suggestOrder(you, listOf(a, b, c), RouteMode.WALK)
+        assertEquals(listOf(0, 1, 2), s.order)
+        assertEquals(GatewayRouting.KEPT_ORDER_LABEL, s.label)
+        assertNull(s.cause)
+    }
+
+    @Test fun aShorterRoadOrderIsStillSuggested() = runBlocking<Unit> {
+        val port = FakePort { call ->
+            val n = call.stops.size + (if (call.origin == null) 0 else 1) - 1
+            val scale = if (call.optimise) 0.5 else 1.0
+            MultiRouteAnswer.Ok(if (call.optimise) listOf(2, 0, 1) else null, List(n) { RouteLeg(scale * 1_000.0 * (it + 1), 600.0) }, roadLine, "Route by OSRM")
+        }
+        val r = routing(port)
+        r.multiRoute(you, listOf(a, b, c), RouteMode.WALK)
+        assertEquals(listOf(2, 0, 1), r.suggestOrder(you, listOf(a, b, c), RouteMode.WALK).order)
+    }
+
+    @Test fun theStraightLineOrderNeverLengthensThePath() {
+        // Stops on a line at 1, 2 and 3 km from the origin, already in the best order: it stays.
+        val km = { x: Double -> LatLng(0.0, x / 111.195) }
+        val stops = listOf(km(1.0), km(2.0), km(3.0))
+        val s = StraightLineOrder.suggestion(km(0.0), stops, StraightLineCause.OFFLINE)
+        assertEquals(listOf(0, 1, 2), s.order)
+        // Whatever the order, the result is never longer than the order passed in.
+        val worse = listOf(km(2.0), km(1.0), km(3.0))
+        val kept = StraightLineOrder.suggestion(km(1.4), worse, StraightLineCause.OFFLINE)
+        assertTrue(StraightLineOrder.pathLengthM(km(1.4), kept.order.map { worse[it] }) <= StraightLineOrder.pathLengthM(km(1.4), worse))
+    }
+
     @Test fun aFixedLastStopIsSentLastAndMappedBack() = runBlocking<Unit> {
         // The caller fixes stop 0 last; the port sees [b, c, a] and answers "c, b, then a".
         val port = FakePort(okFor(listOf(1, 0, 2)))

@@ -6320,6 +6320,56 @@ claims:
     investigation: user-journeys
 ```
 
+## EVD-104
+
+```yaml
+id: EVD-104
+type: observation
+source: >
+  Store-screenshot QA of release build 1.0.0 (versionCode 213) on a Pixel_8 emulator (API 37), a
+  7-inch tablet emulator (API 36) and a Nothing A142 (Android 17), reported 2026-12-16; the logic
+  bugs (2, 3, 7, 8, 9 and the copy half of 13) fixed on m8/bugbash-logic. The route
+  reproduction ran against the live gateway on localhost:8787 and the FOSSGIS OSRM demo with test
+  coordinates only.
+claims:
+  - id: KC-295
+    statement: >
+      The arm form started the first alarm at a hidden 10 km while the trip distance was unknown
+      (before the first fix) and never adopted the trip-scaled suggestion afterwards, against the
+      mode's own band (Walk 0.2 to 1 km) and R22's "no hidden default". It now starts at the low
+      end of the mode's band (0.2 km with no mode) and an untouched first alarm follows the
+      suggestion once the distance is known; an edited one never changes.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-104]
+    investigation: hidden-business-rules
+  - id: KC-296
+    statement: >
+      Gateway "Suggest order" without a fixed last stop used OSRM trip with roundtrip=true, which
+      optimises the closed loop; dropping the closing leg could leave a longer open path than the
+      user's own order (test coordinates: suggested 9.27 km against 9.08 km as given and 7.76 km
+      for the best order). The FOSSGIS routed-foot trip service does accept
+      source=first&roundtrip=false&destination=any and returned a 6.62 km open path for the same
+      pins. This revises KC-196, which said an open-ended trip needs roundtrip=true.
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-104]
+    investigation: technical-architecture
+    notes: >
+      A single reproduction on one demo server and one set of pins; the server's behaviour may
+      change. The client guard does not rely on it.
+  - id: KC-297
+    statement: >
+      Photon's location bias is too weak to put the user's region first (for "ISKCON" with a
+      Mumbai bias, Toronto still ranked second); the opening map view is the country-wide default
+      (22, 79), so the viewport centre is no bias until the user moves the map. The held fix is
+      the fallback.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-104]
+    investigation: technical-architecture
+```
+
 ## Open Questions and Gaps (per OV-000 gap detection)
 
 Ranked by how much they block downstream work.

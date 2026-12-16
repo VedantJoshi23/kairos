@@ -462,7 +462,7 @@ This is a full-screen route. It is not a dialog, and tapping outside or using th
   - `local_parking`: "**Parking**, to remember where you parked, when you use it."
   - `explore`: "**Exploration map**, to reveal places you visit, if you turn it on."
 - **Callout card** (secondaryContainer, medium shape, 16 dp padding, bodyMedium, leading `info`): "During a trip you start, Kairos collects location even when the app is closed or not in use, until the trip ends. It never collects location in the background otherwise."
-- bodyMedium, onSurfaceVariant: "Your location history stays on this phone. You can withdraw this consent at any time in Settings › Privacy."
+- bodyMedium, onSurfaceVariant: "Your location history stays on this device. You can withdraw this consent at any time in Settings › Privacy."
 - **Sticky bottom:**
   - "Continue": filled, full width, 56 dp.
   - "Not now": a TextButton, full width, 48 dp.
