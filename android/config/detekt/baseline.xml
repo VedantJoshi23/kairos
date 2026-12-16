@@ -24,7 +24,7 @@
     <ID>LongMethod:SettingsPages.kt$@Composable internal fun CrashReportsScreen(onBack: () -&gt; Unit)</ID>
     <ID>LongMethod:SettingsScreen.kt$@Composable internal fun SettingsScreen(deps: SettingsDeps, onBack: () -&gt; Unit, onNavigate: (String) -&gt; Unit)</ID>
     <ID>LongParameterList:AlarmActivity.kt$AlarmActivity.Companion$( context: Context, kind: AlertKind, alarmId: String?, radiusM: Double? = null, distanceM: Double? = null, title: String? = null, description: String? = null, )</ID>
-    <ID>LongParameterList:Heartbeat.kt$HeartbeatPolicy$( record: TripBootRecord?, nowWallMs: Long, nowElapsedMs: Long, currentBootCount: Int?, staleThresholdMs: Long, futureToleranceMs: Long, )</ID>
+    <ID>LongParameterList:Heartbeat.kt$HeartbeatPolicy$( record: TripBootRecord?, nowWallMs: Long, nowElapsedMs: Long, currentBootCount: Int?, serviceRunning: Boolean?, staleThresholdMs: Long, wedgedThresholdMs: Long, futureToleranceMs: Long, )</ID>
     <ID>LongParameterList:LegacyTripSession.kt$LegacyTripSession.Companion$( tripId: TripId, destination: Destination, mode: TravelMode, alarms: List&lt;Pair&lt;AlarmId, Double&gt;&gt;, nowElapsedMs: Long, contents: Map&lt;AlarmId, AlarmContent&gt; = emptyMap(), )</ID>
     <ID>LongParameterList:SettingsGraph.kt$SettingsDeps$( val settings: MapSettings, val consent: ConsentApi, val catalog: List&lt;SkinMeta&gt;, val defaultSkin: String, val prefers2D: Boolean, val tripActive: StateFlow&lt;Boolean&gt;, val versionName: String, val versionCode: Int, val isDebug: Boolean, val reduceMotion: Boolean = false, )</ID>
     <ID>LongParameterList:SkinPicker.kt$(x: Float, y: Float, width: Float, height: Float, side: Color, top: Color?)</ID>
@@ -43,7 +43,7 @@
     <ID>ReturnCount:ArmTripSheet.kt$fun pressStart()</ID>
     <ID>ReturnCount:BootstrapConfig.kt$ConfigResolver$fun isAcceptable(config: BootstrapConfig): Boolean</ID>
     <ID>ReturnCount:DistanceFormat.kt$DistanceFormat$fun remaining(meters: Double): String</ID>
-    <ID>ReturnCount:Heartbeat.kt$HeartbeatPolicy$fun evaluate( record: TripBootRecord?, nowWallMs: Long, nowElapsedMs: Long, currentBootCount: Int?, staleThresholdMs: Long, futureToleranceMs: Long, ): BootVerdict</ID>
+    <ID>ReturnCount:Heartbeat.kt$HeartbeatPolicy$fun evaluate( record: TripBootRecord?, nowWallMs: Long, nowElapsedMs: Long, currentBootCount: Int?, serviceRunning: Boolean?, staleThresholdMs: Long, wedgedThresholdMs: Long, futureToleranceMs: Long, ): BootVerdict</ID>
     <ID>ReturnCount:LegacyTripSession.kt$LegacyTripSession$fun dismiss(alarmId: AlarmId): List&lt;TripEffect&gt;</ID>
     <ID>ReturnCount:LegacyTripSession.kt$LegacyTripSession$fun snooze(alarmId: AlarmId, nowElapsedMs: Long): List&lt;TripEffect&gt;</ID>
     <ID>ReturnCount:LegacyTripSession.kt$LegacyTripSession$private fun locationLostNearDestination(nowElapsedMs: Long): Boolean</ID>
