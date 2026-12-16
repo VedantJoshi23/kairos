@@ -162,7 +162,10 @@ internal fun SheetHandle(cover: SheetCover?, expansion: FormSheetExpansion? = nu
                     .clearAndSetSemantics {
                         contentDescription = "Map credits"
                         role = Role.Button
-                        onClick { cover.onShowCredits(); true }
+                        onClick {
+                            cover.onShowCredits()
+                            true
+                        }
                     },
             ) { Text("© OpenStreetMap", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
