@@ -320,7 +320,7 @@ class ErrandPlanSemanticsTest {
         rule.onNodeWithText("Add another alarm").performScrollTo().performClick()
         rule.onNodeWithText("Add another alarm").performScrollTo().assertIsNotEnabled()
         rule.onNodeWithText("Up to 3 alarms per stop").assertExists()
-        rule.onNodeWithContentDescription("Start trip with alarms at 10 km, 2 km and 1 km").assertExists()
+        rule.onNodeWithContentDescription("Start trip with alarms at 2 km, 1 km and 500 m").assertExists()
     }
 
     @Test

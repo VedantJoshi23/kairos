@@ -441,8 +441,9 @@ class MainActivity : ComponentActivity() {
         // distance, the preview and the trip's start all read it. With a fix already taken, refresh it quietly while
         // the app is on screen and a pin (or the form) is up, and once more as the form opens. No trip, no new prompt.
         val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
-        LaunchedEffect(destination != null, arming, tripActive, me != null) {
-            if (tripActive || me == null || (destination == null && !arming)) return@LaunchedEffect
+        val wantsFreshFix = !tripActive && me != null && (destination != null || arming)
+        LaunchedEffect(wantsFreshFix) {
+            if (!wantsFreshFix) return@LaunchedEffect
             while (true) {
                 if (lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
                     findFix(location, ctx)?.let { me = it }
