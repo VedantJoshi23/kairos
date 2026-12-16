@@ -2,6 +2,7 @@
 """Skin lint (STD-SKINS rules 1-4; ADR-0003). Fails on:
 - any layer drawing the `boundary` source-layer (Law 12: no boundary lines at any level);
 - a vector source without attribution, or a style that disables attribution (R11);
+- a water_name label layer without the filter that drops raw "water N" placeholder names (bug-bash item 13);
 - a missing or malformed meta.json, or a missing LICENSES.md.
 """
 import json
@@ -17,6 +18,8 @@ def lint(skin: pathlib.Path) -> list[str]:
     for layer in style.get("layers", []):
         if layer.get("source-layer") == "boundary":
             errors.append(f"{skin.name}: layer '{layer.get('id')}' draws the boundary layer (Law 12)")
+        if layer.get("source-layer") == "water_name" and "water " not in json.dumps(layer.get("filter", "")):
+            errors.append(f"{skin.name}: layer '{layer.get('id')}' labels water_name without the raw-name filter")
     for name, src in style.get("sources", {}).items():
         if src.get("type") == "vector" and not src.get("attribution"):
             errors.append(f"{skin.name}: source '{name}' has no attribution (R11)")

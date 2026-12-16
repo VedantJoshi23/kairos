@@ -103,6 +103,11 @@ sealed interface CameraRequest {
     data class Fit(
         val points: List<Pair<Double, Double>>,
         val reserveBottomPx: Int = 0,
+        /**
+         * Re-fits as the top bar or the bottom slot settles, for [FIT_SETTLE_WINDOW_MS] after the request: a trip's
+         * card or a guidance banner arrives after the request, and must not end up covering the points.
+         */
+        val settle: Boolean = false,
         override val id: Long = System.nanoTime(),
     ) : CameraRequest
 
@@ -292,13 +297,7 @@ fun KairosMap(
                         .build()
                     move(map, CameraUpdateFactory.newCameraPosition(position), animate, 600)
                 }
-                is CameraRequest.Fit -> {
-                    if (request.points.size < 2) return@getMapAsync
-                    val bounds = LatLngBounds.Builder().apply { request.points.forEach { include(LatLng(it.first, it.second)) } }.build()
-                    val pad = (64 * density).toInt()
-                    val update = CameraUpdateFactory.newLatLngBounds(bounds, pad, (top + pad).toInt(), pad, (max(bottom, request.reserveBottomPx.coerceAtMost(mapView.height / 2).toDouble()) + pad).toInt())
-                    move(map, update, animate, 600)
-                }
+                is CameraRequest.Fit -> fitPoints(map, mapView.height, request, top, bottom, density, animate)
                 is CameraRequest.ZoomAtLeast -> {
                     val cam = map.cameraPosition
                     if (cam.zoom < request.zoom) move(map, CameraUpdateFactory.zoomTo(request.zoom), animate, 500)
@@ -314,6 +313,37 @@ fun KairosMap(
         }
     }
     RevealAboveSlot(mapView, camera as? CameraRequest.Reveal, topPaddingDp, bottomPaddingPx, animate)
+    FitAboveChrome(mapView, camera as? CameraRequest.Fit, topPaddingDp, bottomPaddingPx, animate)
+}
+
+/** How long a [CameraRequest.Fit] with `settle` follows the chrome's size. */
+internal const val FIT_SETTLE_WINDOW_MS = 5_000L
+
+private fun fitPoints(map: MapLibreMap, mapHeight: Int, request: CameraRequest.Fit, top: Double, bottom: Double, density: Float, animate: Boolean) {
+    if (request.points.size < 2) return
+    val bounds = LatLngBounds.Builder().apply { request.points.forEach { include(LatLng(it.first, it.second)) } }.build()
+    val pad = (64 * density).toInt()
+    val update = CameraUpdateFactory.newLatLngBounds(bounds, pad, (top + pad).toInt(), pad, (max(bottom, request.reserveBottomPx.coerceAtMost(mapHeight / 2).toDouble()) + pad).toInt())
+    move(map, update, animate, 600)
+}
+
+/**
+ * Fits again when the top bar or the bottom slot changes size after a settling [CameraRequest.Fit]: the trip card and
+ * the guidance banner appear after the fit is asked for, and the first fit was made without them.
+ */
+@Composable
+private fun FitAboveChrome(mapView: MapView, request: CameraRequest.Fit?, topPaddingDp: Int, bottomPaddingPx: Int, animate: Boolean) {
+    val requestedAt = remember(request?.id) { android.os.SystemClock.uptimeMillis() }
+    val first = remember(request?.id) { topPaddingDp to bottomPaddingPx }
+    LaunchedEffect(request?.id, topPaddingDp, bottomPaddingPx) {
+        val r = request?.takeIf { it.settle } ?: return@LaunchedEffect
+        if (first == (topPaddingDp to bottomPaddingPx)) return@LaunchedEffect
+        if (android.os.SystemClock.uptimeMillis() - requestedAt > FIT_SETTLE_WINDOW_MS) return@LaunchedEffect
+        mapView.getMapAsync { map ->
+            val density = mapView.resources.displayMetrics.density
+            fitPoints(map, mapView.height, r, topPaddingDp * density.toDouble(), bottomPaddingPx.toDouble(), density, animate)
+        }
+    }
 }
 
 /**

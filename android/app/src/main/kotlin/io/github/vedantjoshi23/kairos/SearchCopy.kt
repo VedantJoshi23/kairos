@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -83,11 +82,14 @@ fun MapSearchBar(mode: TravelMode?, onClick: () -> Unit, modifier: Modifier = Mo
 
 /**
  * Bottom sheets in landscape are width-capped (layout rework): at most 480 dp, centred, so a
- * form never spans a wide screen. In portrait the Material default applies.
+ * form never spans a wide screen. In portrait it is 560 dp, the width of the home map's bottom slot.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun sheetMaxWidth(): Dp =
-    if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) LANDSCAPE_SHEET_MAX else BottomSheetDefaults.SheetMaxWidth
+    if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) LANDSCAPE_SHEET_MAX else PORTRAIT_SHEET_MAX
 
 private val LANDSCAPE_SHEET_MAX = 480.dp
+
+/** The same width as the home map's bottom slot, so the pin card and the sheets line up on a tablet. */
+private val PORTRAIT_SHEET_MAX = io.github.vedantjoshi23.kairos.feature.map.ui.SHEET_MAX_WIDTH_DP.dp
