@@ -96,7 +96,8 @@ internal fun TourBubble(step: TourStep, index: Int, count: Int, hole: Rect, scre
     val direction = LocalLayoutDirection.current
     var size by remember { mutableStateOf(IntSize.Zero) }
     val enter = remember(index) { Animatable(0f) }
-    LaunchedEffect(index) { enter.animateTo(1f, tween(motionMs(200))) }
+    val enterMs = motionMs(200)
+    LaunchedEffect(index) { enter.animateTo(1f, tween(enterMs)) }
     val width = minOf(MaxBubbleWidth, with(density) { screen.width.toDp() } - ScreenMargin * 2)
     val place = with(density) {
         val metrics = BubbleMetrics(ScreenMargin.toPx(), RoomBelow.toPx(), ArrowHeight.toPx(), ArrowInset.toPx())

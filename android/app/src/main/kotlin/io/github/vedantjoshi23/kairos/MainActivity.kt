@@ -50,7 +50,6 @@ import io.github.vedantjoshi23.kairos.core.designsystem.ChromeSurface
 import io.github.vedantjoshi23.kairos.core.designsystem.KairosTheme
 import io.github.vedantjoshi23.kairos.core.designsystem.ThemeMode
 import io.github.vedantjoshi23.kairos.core.designsystem.TourKeys
-import io.github.vedantjoshi23.kairos.core.designsystem.TourTargets
 import io.github.vedantjoshi23.kairos.core.designsystem.systemAnimationsOff
 import io.github.vedantjoshi23.kairos.core.designsystem.tourTarget
 import io.github.vedantjoshi23.kairos.core.kernel.Geo
@@ -202,11 +201,12 @@ class MainActivity : ComponentActivity() {
                             versionCode = BuildConfig.VERSION_CODE,
                             isDebug = BuildConfig.DEBUG,
                             reduceMotion = reduced,
+                        ).apply {
                             onShowTour = {
                                 tourRequests.value = true
                                 nav.popBackStack("map", false)
-                            },
-                        )
+                            }
+                        }
                     }
                     NavHost(
                         navController = nav,
@@ -458,17 +458,12 @@ class MainActivity : ComponentActivity() {
         BackHandler(enabled = destination != null && !tripActive) { destination = null }
 
         // FEAT-GUIDED-TOUR: opt-in only. A trip, search, a pin or a dialog ends it; a request from Settings starts it.
-        val tourTargets = remember { TourTargets() }
-        var tourIndex by rememberSaveable { mutableStateOf<Int?>(null) }
-        val tourBlocked = tripActive || searchOpen || destination != null || showDisclosure || showCredits || arming || confirmEndFromNotification
-        LaunchedEffect(tourBlocked, tourIndex) { if (tourBlocked) tourIndex = null }
-        val tourRequested by tourRequests.collectAsState()
-        LaunchedEffect(tourRequested) {
-            if (!tourRequested) return@LaunchedEffect
-            tourRequests.value = false
-            searchOpen = false
-            if (!tripActive) tourIndex = 0
-        }
+        val tour = rememberTourState(
+            blocked = tripActive || searchOpen || destination != null || showDisclosure || showCredits || arming || confirmEndFromNotification,
+            tripActive = tripActive,
+            requests = tourRequests,
+            closeSearch = { searchOpen = false },
+        )
 
         // A pin from a long-press or a search result. The pin card opens in the bottom slot: keep the pin above it.
         fun dropPin(at: LatLng, label: String) {
@@ -536,9 +531,9 @@ class MainActivity : ComponentActivity() {
         // During a trip (slice S1) it searches in the trip's mode, and a result is offered as a stop.
         SearchOverlayHost(
             open = searchOpen,
-            hideContent = tourShowing(tourIndex, tourTargets),
-            overlay = { tourIndex?.let { GuidedTour(it, tourTargets) { next -> tourIndex = next } } },
-            tourTargets = tourTargets,
+            hideContent = tour.showing,
+            overlay = { tour.Overlay() },
+            tourTargets = tour.targets,
             search = {
                 ModeSearchPanel(
                     places = places,
@@ -701,7 +696,7 @@ class MainActivity : ComponentActivity() {
                                 onDismiss = { scope.launch { settings.setWelcomeSeen() } },
                                 onTour = {
                                     scope.launch { settings.setWelcomeSeen() }
-                                    tourIndex = 0
+                                    tour.index = 0
                                 },
                             )
                             "hint" -> PinHintCard { scope.launch { settings.setPinHintDone() } }
