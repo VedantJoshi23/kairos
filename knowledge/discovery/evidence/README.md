@@ -6783,7 +6783,7 @@ source: >
   in the session scratchpad (b1 to b3 for bug 17, c2 for bug 19, d1 and e1 for bugs 20 and 21); a
   read of MainActivity, ArmTripSheet, RadiusPolicy, PlaceSearchPanel, PlaceSearch and the gateway's
   Providers and Gateway; a live POST to /v1/search with public test coordinates (Berlin) and the
-  word "cafe". CI run CI_RUN on the fixing commits.
+  word "cafe". CI run 49994969543 (every job green, bugs 17, 19 to 21 and DIV-031 C1 to C4 at 468447b) and run 49995866255 (bug 18, 2aa7294).
 claims:
   - id: KC-320
     statement: >
