@@ -94,7 +94,8 @@ rule 1).
 | DIV-029 | As filed: `FEAT-ERRAND-TRIP` §3 ("Each is a full-height modal sheet like the arm form"); `UX-BRIEF` §3.2 (landscape sheets 480 dp, portrait unstated), §3.5. Corrected by the proxy: the quoted sentence is a KDoc in `ErrandFlow.kt`, not FEAT-ERRAND-TRIP; the credit rule is R11 (`DISC-HIDDEN-BUSINESS-RULES`, Law 10) and `STD-SKINS` rule 4 | The errand plan is a full-height modal sheet; portrait sheet width is the Material default (640 dp) | The plan opens half-height (partially expanded) so the map and its credit stay in view (bug-bash item 12); portrait sheets and the home bottom slot share a 560 dp cap so a tablet shows one width (item 11). Numbered from 040 to avoid collisions with a parallel agent. **Owner-proxy ruling 2026-12-16 (KC-305):** both ratified (UX-BRIEF §3.5 amendment, FEAT-ERRAND-TRIP v0.3.0); the credit must stay reachable at full height, so one code change is ordered (L1 in Notes) and the row stays open until it is in CI. See Notes | `m8/bugbash-layout` | code-fixed | 2027-01-15 | 2026-12-16 |
 | DIV-030 | `CONST-CORE` Law 1 (service death raises a loud, distinct alert); `FEAT-ARRIVAL-ALARM` v1.2.1 §3 (R25 service death: stale heartbeat raises the alert within the S3-measured bound; no automatic restart, R5); `ARCH-SYSTEM` §3 (safety path in a fresh process); `ADR-0005` | The trip service survives a crash of the map or UI, or a crash is caught and re-armed within a stated bound | `TripService`, the map and the UI share one process, so a native crash in MapLibre's render thread (SIGSEGV in `GL2Encoder::s_glDrawElements`, found in the store-screenshot bug bash, Pixel_8 emulator, versionCode 213) kills the foreground service and its heartbeat with it. The armed trip is unprotected until the 5-minute stale threshold and the next 9-minute inexact watchdog fire, then R25 rings; the user must open the app to resume (`START_NOT_STICKY`, no auto-restart). The alert is raised, so the Law's letter holds; the gap is up to about 14 minutes with no alarm armed. Part (a), the MapLibre trigger, is mitigated by a bump to 11.8.8 (KC-308); part (b), process isolation or a faster restart, is proposed and needs the owner proxy's ruling. Ruled 2026-12-16 (EVD-108, KC-309): interim approved (heartbeat-pushed watchdog, 30 s / 90 s / 5 min) with exit-reason logging; FEAT-ARRIVAL-ALARM v1.2.3, ADR-0005 v1.1.0, DISC-DATA-MODEL v1.5.3, STD-PERFORMANCE v1.1.1, STD-OBSERVABILITY v1.0.1; process isolation required, in its own ADR, after release unless a release gate trips. Code and tests landed (EVD-109, KC-310); isolation ADR-0015 is a Draft. See Notes | bug bash `m8/bugbash-crash` | both | 2027-01-31 |  |
 | DIV-031 | `FEAT-ARRIVAL-ALARM` v1.2.3 §3 (R25: a stale heartbeat raises the alert; "Open Kairos to resume" from the alert is the resume path); `CONST-CORE` Law 1 | After a crash during an armed trip the alert is immediate and the app offers to resume however it is reopened | A JVM exception on the main thread (bug 14, `IllegalStateException: Calling getLayer when a newer style is loading`) ended the process and the trip service with it. R25 waited for the watchdog (90 s in this branch, 9 to 14 minutes in the reporter's older build); reopening the app by its icon showed only the crash-report sheet, because the one resume path was the R25 notification's `EXTRA_RESUME`. Interim code, proposed for the owner proxy's ruling: the uncaught-exception handler raises R25 at once when the service runs in the crashing process (`CrashAlert`), and every launch offers "Resume your trip?" when a boot record is armed and no service runs (`ResumeOffer`), ahead of the crash sheet; nothing starts without the user's tap (R5). The map cause is fixed separately (style generations, `StyleGate`). **Owner-proxy ruling 2026-12-17 (KC-315, EVD-111):** both additions ratified as FEAT-ARRIVAL-ALARM v1.2.4 (Frozen); code changes C1 to C4 ordered; ADR-0015 gate (b) not tripped (emulator only), QA-PLAN 17.5 to run on the owner's phone before release (KC-316). Becomes `both` when C1 to C4 are in CI. See Notes | bug bash `m8/bugbash` (QA, foldable) | both | 2027-01-31 | 2026-12-17 |
-| DIV-032 | `UX-BRIEF` trip-card camera rule ("during a trip the map follows 'You' until the user pans"; locate-me resumes following) | At trip start the follow camera is on from the first fix | Bug 19 (QA, tablet; reproduced on the 2560x1600 emulator, versionCode 245): `MainActivity` sets `following = tripActive` as the trip starts, and the first fix replaces the start `CameraRequest.Fit` ("You" and the destination) with `Center(You, minZoom 13)`, so the destination is off-screen and the user must pan. Code change: a trip started from the arm or plan form with a known position keeps the start framing (`holdStartFrame`); following begins when the user taps the locate button (it reads "Follow my location"). A restored trip still follows from the start. Proposed for the owner proxy: UX-BRIEF's camera rule gains "at trip start both ends are framed and following waits for locate-me" | `m8/bugbash` (QA, tablet) | code-fixed | 2027-01-31 |  |
+| DIV-032 | `UX-BRIEF` trip-card camera rule ("during a trip the map follows 'You' until the user pans"; locate-me resumes following) | At trip start the follow camera is on from the first fix | Bug 19 (QA, tablet; reproduced on the 2560x1600 emulator, versionCode 245): `MainActivity` sets `following = tripActive` as the trip starts, and the first fix replaces the start `CameraRequest.Fit` ("You" and the destination) with `Center(You, minZoom 13)`, so the destination is off-screen and the user must pan. Code change: a trip started from the arm or plan form with a known position keeps the start framing (`holdStartFrame`); following begins when the user taps the locate button (it reads "Follow my location"). A restored trip still follows from the start. Proposed for the owner proxy: UX-BRIEF's camera rule gains "at trip start both ends are framed and following waits for locate-me". **Owner-proxy ruling 2026-12-17 (KC-327, EVD-114):** the hold is not ratified; it also breaks FEAT-TURN-BY-TURN v0.3.0 (Frozen), because "Start guidance" right after the start does not follow. UX-BRIEF §3.5, §3.6 and UX-08 amended to a **follow-fit** ("You" and the next stop kept in view, moving only when needed); code changes T1 to T5 ordered (Notes). Becomes `both` when T1 to T5 are in CI; QA-PLAN 16.13 on a device | `m8/bugbash` (QA, tablet) | spec-updated | 2027-01-31 |  |
+| DIV-033 | `FEAT-PLACE-SEARCH` v1.3.0 §3 (nearby first, two far slots); `FEAT-PROVIDER-GATEWAY` v1.3.0 §3 (boost query) | With a bias, results near the user come first; a far place keeps at most the two far slots | Bug 21 finding (KC-324): the boost query's extras are not under the nearby-first rule, and the client's ranker lifts them into tier A, so a Berlin-biased Road search listed two bus stops in the Netherlands and England above the Berlin results. **Owner-proxy ruling 2026-12-17 (KC-328, EVD-114):** with a bias and a nearby primary result, far extras are dropped; FEAT-PROVIDER-GATEWAY v1.4.0 and FEAT-PLACE-SEARCH v1.4.0 (Frozen); gateway change G1 ordered (Notes). Becomes `both` when G1 is in CI and the gateway is redeployed with it | `m8/bugbash` (QA) | spec-updated | 2027-01-31 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -1287,7 +1288,7 @@ trips gate (b).
   recreation or a Recents relaunch resumes without a tap and `onStart` suppresses the offer.
 - **Recorded as FEAT-ARRIVAL-ALARM v1.2.4 (Frozen):** §3 R25 (service death) and Resume, §7 edge case,
   revision note. No other spec changes: ADR-0015 and its gates stand (the interim stays the interim).
-- **Bug 17:** confirmed as intended (KC-317).
+- **Bug 17:** confirmed as intended (KC-317). *Superseded (2026-12-17, KC-320, KC-321): the owner gave the trip as about 7.3 km, so 10 km was a defect; it does not reproduce on build 245 (2 km in Road and Rail), and tests pin it. Bug 17 is fixed on 245, to be confirmed by the reporter (QA-PLAN 16.15). KC-317 is marked superseded by KC-320.*
 
 **Code changes ordered (each with a test):**
 
@@ -1314,3 +1315,102 @@ trips gate (b).
 
 Status `spec-updated`; `both` when C1 to C4 are in CI (they are: run 49994969543, every job green, 2026-12-17; EVD-113, KC-325). QA-PLAN 17.5 on the owner's phone is still
 required before the Play release.
+
+#### DIV-032
+
+Found by the QA reporter on a 10-inch tablet (bug 19). Evidence EVD-113 (KC-322).
+
+**Owner-proxy ruling, 2026-12-17 (Opus 5.5 owner proxy under ADR-0001; EVD-114, KC-327).**
+
+The cause is right: `following = tripActive` turned the follow camera on at the start, and the first
+fix replaced the start `Fit` with `Center(You, minZoom 13)`. The fix (`holdStartFrame`) is not
+ratified, for three reasons.
+
+- **It breaks a Frozen spec.** While `holdStartFrame` holds, `following` is false and
+  `guide.follow(...)` is never asked, so "Start guidance" right after the start (the usual order)
+  shows the banner but the camera does not follow until locate-me is tapped. FEAT-TURN-BY-TURN v0.3.0
+  §3 (Map) requires the guidance camera to follow; panning, not the start, pauses it.
+- **The held frame goes stale for the user it is meant for.** A walker or a rail passenger glances at
+  the phone and taps nothing. A fixed frame of the start point and the stop is right at the start
+  and wrong later: a road or rail line that bends leaves the box, and near the stop the frame is still
+  the whole trip, so the user never sees the approach.
+- **Locate-me brings bug 19 back.** Tapping it gives `Center(You, 15)`, which loses the destination
+  again on a tablet.
+
+A follow-fit keeps the UX-BRIEF promise ("the map follows You") and fixes the bug: the camera frames
+"You" and the next stop together and moves only when needed. KC-233 holds (any pan hands the camera
+to the user). UX-BRIEF §3.5, §3.6 and UX-08 are amended. No Frozen spec changes: DOM-MAP's follow mode
+is the guidance camera and stays so.
+
+**Code changes ordered (each with a test):**
+
+- **T1. Remove `holdStartFrame`.** The trip-start `LaunchedEffect` sets `following = tripActive` as
+  before, for a started and a restored trip.
+- **T2. Trip follow-fit as a pure function.** `TripCamera.request(you: LatLng, nextStop: LatLng?,
+  guidance: CameraRequest?, force: Boolean): CameraRequest` in `app/` returns `guidance` when it is not
+  null; else, with a next stop, `CameraRequest.Fit(listOf(you, nextStop), maxZoom = 16.0, onlyIfNeeded =
+  !force)`; else `Center(you, minZoom = 13.0)`. The next stop is `activeTripPathStops(trip).firstOrNull()`,
+  the stop the trip widget names. The fix collector calls it with `guide.follow(fix.position)` and
+  `force = false`. The two trip-start sites (arm form and plan form) use the same `Fit` (You and the
+  next stop, `settle = true`, `force = true`); with no fix they keep `Center(stop, 12.0)`. JVM test:
+  guidance wins; with a stop it is a `Fit` of the two points with the cap; without one it is the
+  `Center`; `force` clears `onlyIfNeeded`.
+- **T3. `CameraRequest.Fit` gains `maxZoom: Double? = null` and `onlyIfNeeded: Boolean = false`.**
+  In `fitPoints`, compute the target with `map.getCameraForLatLngBounds(bounds, padding)` (the same
+  `FitPadding`); cap its zoom at `maxZoom` (same target point). With `onlyIfNeeded`, skip the move when
+  every point projects inside the padded visible rectangle and the current zoom is at least the target
+  zoom minus 1.0. Put the skip test in a pure function, `FitNeed.needed(allInside: Boolean,
+  currentZoom: Double, targetZoom: Double): Boolean`, with a JVM table test (inside and close: skip;
+  a point outside: move; frame more than one level too wide: move). Reduced motion jumps, as now.
+- **T4. Locate-me during a trip.** When not following, it sets `following = true` and requests
+  `TripCamera.request(you, nextStop, guide.follow(you), force = true)` in place of `Center(you, 15.0)`.
+  Its labels stay "Follow my location" and "Stop following".
+- **T5. "Start guidance" follows.** A `LaunchedEffect(guide.state.running)` in `MainActivity` sets
+  `following = true` when guidance starts running during a trip, so the guidance camera takes over
+  even after a pan. Stopping guidance leaves `following` as it is (the follow-fit returns on the next
+  fix). Covered by a pure helper (`followAfterGuidance(running, tripActive, following)`) with a JVM
+  test.
+
+The framing on a tablet is checked on a device: QA-PLAN 16.13. Status `spec-updated`; `both` when T1
+to T5 are in CI.
+
+#### DIV-033
+
+Found from bug 21 (KC-324, EVD-113). The reporter's own no-mode and Rail runs are unknown, so bug 21
+as filed stays unconfirmed (KC-324 is an assumption); this row is the Road boost finding.
+
+**Cause.** `Gateway.search` returns `primary + fresh`, where `fresh` is the boost query's extras less
+those that repeat a primary result. The nearby-first rule (`localFirst`, FEAT-PLACE-SEARCH v1.3.0)
+orders only the primary answer. Photon's bias is weak, so a boost query for a word such as "cafe"
+with an `osm_tag` filter for bus stops returns matching stops anywhere, and `ModeRanker` puts tier A
+first, ahead of every local result of the unboosted query.
+
+**Owner-proxy ruling, 2026-12-17 (Opus 5.5 owner proxy under ADR-0001; EVD-114, KC-328).** The boost
+exists to lift the mode's places near the user, so the extras follow the primary answer's locality:
+with a bias, when any primary result lies within 100 km of the coarse bias, extras beyond 100 km are
+dropped; when none does, the user searched for somewhere far, and the extras stand (a Rail search for
+a distant city keeps its stations). Without a bias nothing changes (DIV-028 (c)). Re-ranking the
+extras by the nearby-first order would not help, because the client's tiers re-sort them; dropping is
+the change that works. KC-213 (boost, not filter) and DOM-PLACES Invariant 4 hold: the unboosted
+results are never removed, and the primary's two far slots still carry a distant match. Recorded as
+FEAT-PROVIDER-GATEWAY v1.4.0 and FEAT-PLACE-SEARCH v1.4.0 (Frozen). No app change.
+
+**Gateway change ordered:**
+
+- **G1.** In `Providers.kt`, beside `localFirst`, add
+  `internal fun nearbyExtras(primary: List<PlaceDto>, extras: List<PlaceDto>, bias: Point?): List<PlaceDto>`:
+  with `bias == null`, or with no primary place within `LOCAL_RADIUS_M` of `bias`, it returns `extras`
+  unchanged; otherwise it returns the extras within `LOCAL_RADIUS_M`, in their order. In
+  `Gateway.search`, apply it to `fresh` (after the `samePlace` filter) with the coarse `bias`:
+  `val fresh = nearbyExtras(o.value, (extra as? BoostOutcome.Applied)?.places.orEmpty().filter { e -> o.value.none { it.samePlace(e) } }, bias)`. `primaryCount` stays `o.value.size`; `boostApplied`
+  stays `extra is BoostOutcome.Applied`; the boost cache is untouched. Tests in `BoostSearchTest`
+  (fixtures, no network): a Berlin bias with Berlin primary results and extras in Berlin, the
+  Netherlands and England returns only the Berlin extra; an all-far primary (Hamburg from a Berlin
+  bias) keeps the far station extras; no bias keeps every extra; `primaryCount` and `boostApplied`
+  are unchanged in each.
+- **Deploy.** The gateway must be rebuilt and redeployed with G1 (a new `kairos-gateway` image), and
+  checked over HTTPS as in EVD-112: "cafe" in Road biased to Berlin lists no extra beyond 100 km.
+  Same providers and request count; zero spend (Law 7).
+
+The device check is QA-PLAN 16.14. Status `spec-updated`; `both` when G1 is in CI and the redeployed
+gateway passes the HTTPS check.

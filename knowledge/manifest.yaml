@@ -320,13 +320,13 @@ documents:
     title: "Kairos — Feature: Provider Gateway"
     path: knowledge/features/FEAT-PROVIDER-GATEWAY.md
     status: Frozen
-    version: 1.3.0
+    version: 1.4.0
     milestone: M6
   - id: FEAT-PLACE-SEARCH
     title: "Kairos — Feature: Place Search (Online + Offline)"
     path: knowledge/features/FEAT-PLACE-SEARCH.md
     status: Frozen
-    version: 1.3.0
+    version: 1.4.0
     milestone: M6
   - id: FEAT-ROUTE-PREVIEW
     title: "Kairos — Feature: Route Preview"

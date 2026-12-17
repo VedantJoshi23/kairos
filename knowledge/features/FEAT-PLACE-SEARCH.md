@@ -1,13 +1,13 @@
 ---
 id: FEAT-PLACE-SEARCH
 title: "Kairos — Feature: Place Search (Online + Offline)"
-version: 1.3.0
+version: 1.4.0
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-12-16
+updated: 2026-12-17
 milestone: M6
 category: Features
 priority: Medium
@@ -37,7 +37,9 @@ complexity: Medium
 
 ## Feature: Place Search (Online + Offline)
 
-> **v1.3.0 is Frozen** (2026-12-16, DIV-028, KC-297, KC-304): the bias is the
+> **v1.4.0 is Frozen** (2026-12-17, DIV-033, KC-328): with a bias, boost-query
+> extras far from it are dropped when the search found something nearby.
+> **v1.3.0 was Frozen** (2026-12-16, DIV-028, KC-297, KC-304): the bias is the
 > moved map or the held fix, the gateway puts nearby results first, and
 > same-named places of one kind within 500 m show once.
 > **v1.2.2 was Frozen** (2026-12-15, EVD-091), after owner-proxy approval
@@ -141,6 +143,7 @@ add no module dependency.
     repeat the station (often several per station), so they never rank
     above it.
 - [ ] *(v1.3.0)* **Nearby first (online):** with a bias, the gateway asks Photon for 3× the client's limit (at most 30) in the same single request, puts results within 100 km of the coarse bias first and the rest after, each group in Photon's order, and cuts to the limit. When Photon returned any result beyond 100 km, the last min(2, their count) places of the limit go to those far results in Photon's order, so a well-known distant place (a city searched by name) is never pushed out by local namesakes. With no bias, Photon's order and the limit stand. This is the primary query's order before the client's ranker; DOM-PLACES Invariant 4 applies to the ranker unchanged (FEAT-PROVIDER-GATEWAY v1.3.0).
+- [ ] *(v1.4.0)* **Nearby boost extras (online).** The nearby-first rule reaches the boost query's extras: with a bias, when any primary result lies within 100 km of the coarse bias, the gateway drops the extras beyond 100 km; when none does, the extras stand, so a Rail search for a distant city's station still lifts its stations. With no bias nothing changes (DIV-028 (c)). The ranker, its tiers and DOM-PLACES Invariant 4 are unchanged: the extras are additions, never results of the unboosted query (FEAT-PROVIDER-GATEWAY v1.4.0; DIV-033).
 - [ ] *(v1.1.0)* **Online:** the gateway adds the boost query for RAIL, ROAD and CYCLE (FEAT-PROVIDER-GATEWAY v1.2.0; v1.2.1 cites the v1.2.0 tiers). If that query fails, the primary results are ranked alone.
 - [ ] *(v1.1.0)* **Offline:** `places.db` stores osmKey and osmValue per entry, mapped at index time from the pack's POI class and subclass (for example railway/station → railway=station; bus/bus_stop → highway=bus_stop; KC-216). The same ranker runs. Codex entries are in no tier. *(v1.2.0)* entrance/subway_entrance → railway=subway_entrance and entrance/train_station_entrance → railway=train_station_entrance; railway=platform, railway=stop, building=train_station and amenity=bicycle_repair_station are not in the pack's POI layer, so they are boosted online only; taxi is not mapped, because its key is ambiguous (KC-238).
 - [ ] *(v1.1.0)* **Tests (JVM, table-driven):**
@@ -154,6 +157,8 @@ add no module dependency.
     400 m, kept apart at 600 m and across categories); the bias choice
     (moved map, held fix, none); the gateway's nearby-first order with
     the two far slots, and no reorder without a bias;
+  - *(v1.4.0)* in the gateway, far boost extras dropped beside a nearby
+    primary result, kept beside an all-far one, and kept without a bias;
   - WALK distance tiering with a fake clock and position;
   - online and offline parity on the same fixture.
 
@@ -234,3 +239,5 @@ Result: passes (KC-166).
 *Revision 1.2.2 (2026-12-15, patch): during a trip the place card offers 'Add as stop N' and Close instead of 'Route', so the map never shows a second road line beside the trip's own (DIV-018). The card with no trip running is unchanged. Approved by the owner proxy and Frozen (KC-254, EVD-091).*
 
 *Revision 1.3.0 (2026-12-16): from the release 1.0.0 bug bash (DIV-028 item 5; KC-297). The bias is the moved map's centre, else the held fix, else none; the gateway over-fetches 3× (at most 30) in one Photon request and puts results within 100 km first, keeping two slots for distant results; same-named rows of one category within 500 m show once. Tiers, the ranker, the 10-row cap and DOM-PLACES Invariant 4 are unchanged. Approved by the owner proxy and Frozen (KC-304, EVD-106).*
+
+*Revision 1.4.0 (2026-12-17): from the QA bug bash (bug 21, KC-324; DIV-033). With a bias and a nearby primary result, the gateway drops boost-query extras beyond 100 km, so far stops that match the words no longer rank above local results (two bus stops in the Netherlands and England above Berlin results in Road). Tiers, the ranker, the 10-row cap and DOM-PLACES Invariant 4 are unchanged. Approved by the owner proxy and Frozen (KC-328, EVD-114).*

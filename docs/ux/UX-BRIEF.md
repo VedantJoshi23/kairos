@@ -385,6 +385,7 @@ The sheet expands to fill the screen up to `statusBars + 24 dp`. The body scroll
   - confirm: "Arm anyway";
   - dismiss: "Change distance".
 - **On success:** the sheet closes, the `Confirm` haptic fires, the trip card enters, and the camera fits "You" and the destination with 64 dp padding (or jumps, under reduced motion).
+  > **Amended by the owner proxy (2026-12-17, bug 19; DIV-032, KC-327).** The start framing is the trip follow-fit of §3.6: "You" and the **next stop** (the destination, or an errand's next stop), with the proportional fit padding (bug 16) and at most zoom 16. With no fix yet it centres the stop at zoom 12, and the first fix brings in the follow-fit.
 - **Failure to start the service:** replace the `Toast` with an error-coloured snackbar, "Couldn't start the trip. Try again.", with a "Details" action that shows the recorded text.
 
 ### 3.6 Active-trip state
@@ -409,6 +410,7 @@ The sheet expands to fill the screen up to `statusBars + 24 dp`. The body scroll
   - **End-trip confirm dialog:** title "End this trip?"; text "Your armed alarms will be turned off."; confirm "End trip"; dismiss "Keep trip".
 - **Debug builds only** (`BuildConfig.DEBUG`): a 32 dp row below, "Developer · simulate", which expands to `AssistChip`s for 30, 100 and 300 km/h and "Stop". This is the KC-176 simulator, unchanged. **Release builds show nothing.**
 - **Camera:** during a trip the map follows "You" until the user pans. The locate-me FAB then shows fill 0, and tapping it resumes following.
+  > **Amended by the owner proxy (2026-12-17, bug 19; DIV-032, KC-327).** "Follows You" means a **follow-fit**: the camera keeps "You" and the next stop in view together and moves only when one of them would leave the visible area, or when the frame is more than one zoom level wider than the fit (so it closes in as you approach), never past zoom 16. A glance always shows where you are against where you are going, for a walker or a rail passenger alike, with no tap. Following starts with the trip, from the start frame (no hold), and for a restored trip. Any pan, pinch or search hands the camera to the user (KC-233); locate-me ("Follow my location") resumes the follow-fit at once. While turn-by-turn guidance runs, its bearing-and-tilt follow camera replaces the follow-fit (FEAT-TURN-BY-TURN §3, DOM-MAP v1.1.0), and "Start guidance" turns following on even after a pan. When guidance stops, the follow-fit returns. Under reduced motion every move jumps.
 - **The FGS notification** (TripService) stays the reliable surface when the app is closed. Restyle it:
   - small icon `ic_stat_kairos`, colour amber;
   - title "Trip to <label>";
@@ -629,7 +631,7 @@ As a traveller on a trip, I want to see at a glance that I'm protected and how f
 - No ETA or time estimate appears anywhere (dump: no "min" or "ETA" text).
 - "End trip" opens the confirm dialog. "Keep trip" leaves the trip running; "End trip" ends it and removes the card.
 - The developer simulator row exists only in debug builds. A dump of a release build has no "Developer" or "km/h" text.
-- The map follows "You" until the user pans, and the FAB resumes following.
+- The map follows "You" until the user pans, and the FAB resumes following. *(DIV-032)* At trip start and on every later glance "You" and the next stop are both on screen, on a phone and on a 2560 x 1600 tablet in both orientations; "Start guidance" switches to the guidance follow camera.
 
 ### UX-09 · Alarm screen (P0) · Spec touch: FEAT-ARRIVAL-ALARM §3, STD-ACCESSIBILITY rule 1 (looks only)
 

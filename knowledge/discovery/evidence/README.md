@@ -6733,6 +6733,7 @@ claims:
     confidence: 85
     evidence_ids: [EVD-111, EVD-110]
     investigation: technical-architecture
+    superseded_by: KC-320
 ```
 
 ## EVD-112
@@ -6804,7 +6805,7 @@ claims:
       remembered radius, AlarmDefaults carries only tone and vibration). The reporter's release 213
       built the first alarm once, before the trip distance was known. Tests now pin 7.3 km at 2 km
       for Road and Rail, for a switch of mode, and in the policy.
-    status: hypothesis
+    status: inference
     confidence: 60
     evidence_ids: [EVD-113]
     investigation: technical-architecture
@@ -6844,7 +6845,7 @@ claims:
       (seen on the emulator: two bus stops in the Netherlands and England above Berlin results).
       A unit test pins the equal bias. No gateway change is made; a boost query that is restricted
       to the bias's region would be a gateway change for the lead to decide.
-    status: hypothesis
+    status: assumption
     confidence: 55
     evidence_ids: [EVD-113]
     investigation: technical-architecture
@@ -6873,6 +6874,64 @@ claims:
     status: fact
     confidence: 80
     evidence_ids: [EVD-113]
+    investigation: technical-architecture
+```
+
+## EVD-114
+
+```yaml
+id: EVD-114
+type: decision
+source: >
+  Owner-proxy review (ADR-0001) on m8/bugbash, 2026-12-17, of DIV-032 (bug 19) and the bug 21
+  finding (KC-324): MainActivity (holdStartFrame, the fix collector, locate-me, the trip-start
+  sites), GuidanceUi (follow, rememberGuidanceUi), KairosMap and KairosMapFit (CameraRequest.Fit,
+  fitPoints, the gesture-only pan callback), RouteLine (activeTripPathStops), the gateway's
+  Gateway.search, Providers.searchBoost and localFirst, and the client's ModeRanker, at f1ead79;
+  UX-BRIEF §3.5, §3.6 and UX-08; FEAT-TURN-BY-TURN v0.3.0; DOM-MAP v1.1.0; FEAT-PLACE-SEARCH v1.3.0;
+  FEAT-PROVIDER-GATEWAY v1.3.0; DOM-PLACES Invariant 4; KC-213; KC-233; KC-317 and KC-320.
+claims:
+  - id: KC-327
+    statement: >
+      DIV-032 ruled: the start-frame hold is not ratified. While it holds, following is false and
+      the guidance follow camera is never asked, so "Start guidance" right after a trip starts does
+      not follow, against FEAT-TURN-BY-TURN v0.3.0 §3 (Frozen); a fixed start frame goes stale for a
+      user who only glances, and locate-me's Center at zoom 15 loses the destination again on a
+      tablet. Ruled instead: a trip follow-fit that keeps "You" and the next stop in view, moves only
+      when a point would leave the visible area or the frame is more than one zoom level too wide,
+      and never zooms past 16; it starts with the trip and on restore, any user gesture hands the
+      camera over (KC-233), locate-me resumes it, and running guidance replaces it and turns
+      following on. Recorded as UX-BRIEF amendments to §3.5, §3.6 and UX-08; code changes T1 to T5
+      ordered (DIV-032 Notes).
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-114, EVD-113]
+    investigation: technical-architecture
+  - id: KC-328
+    statement: >
+      DIV-033 ruled: with a bias, when any primary search result lies within 100 km of the coarse
+      bias, the gateway drops boost-query extras beyond 100 km; when none does, or with no bias, the
+      extras stand. The extras are additions, so KC-213 and DOM-PLACES Invariant 4 hold. Dropping
+      is needed rather than re-ordering, because the client's ModeRanker puts tier A first whatever
+      the gateway's order. Recorded as FEAT-PROVIDER-GATEWAY v1.4.0 and FEAT-PLACE-SEARCH v1.4.0
+      (Frozen); gateway change G1 ordered; it needs a gateway redeploy at zero spend.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-114, EVD-113]
+    investigation: technical-architecture
+    notes: >
+      Residual risk: a Rail search for a distant station whose words also match something within
+      100 km now relies on the primary query's two far slots for the station. QA-PLAN 16.14 checks
+      it.
+  - id: KC-329
+    statement: >
+      Record tidy-up for bug 17: KC-317 is marked superseded by KC-320 (the 7.3 km owner fact); the
+      DIV-031 Notes line on bug 17 is annotated; KC-321 and KC-324 used the status "hypothesis",
+      which the evidence schema does not allow, and now read inference and assumption, by their
+      confidence. Bug 17 is fixed on build 245 subject to the reporter's recheck (QA-PLAN 16.15).
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-114, EVD-113]
     investigation: technical-architecture
 ```
 
