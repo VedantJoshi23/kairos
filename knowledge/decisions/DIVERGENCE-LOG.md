@@ -1244,9 +1244,7 @@ v1.2.3 §3, which names the notification as the resume path. They are additions 
 earlier and the resume reachable, never later or silent. Proposed: the owner proxy rules and the
 feature spec records both (FEAT-ARRIVAL-ALARM v1.2.4). Status: `code-fixed`, spec change proposed.
 
-**ADR-0015 release gate (b).** A process crash during an armed trip has now been reported on a real
-foldable (the reporter's device). Read literally, gate (b) has tripped. What can be told: the cause
-is a Kairos UI-thread bug, not a native fault, and it is fixed here. What cannot: whether it
-reproduces on a matrix device (STD-TESTING rule 8) without the fix, and whether the owner proxy
-counts a fixed, understood bug as the gate's "reproduces". The lead decides; the safety effect of
-isolation (the trip surviving any UI crash) is unchanged by this fix.
+**ADR-0015 release gate (b).** Not tripped. The owner confirmed (2026-12-17) that bug 14 was seen on a
+foldable emulator and that no physical foldable is available; gate (b) needs a crash on a real device.
+The cause is a Kairos UI-thread bug, now fixed. QA-PLAN 17.5 repeats the style-switch-then-fold
+sequence on a real device (for example a phone with `adb shell wm size`) if one becomes available.

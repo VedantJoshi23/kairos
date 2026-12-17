@@ -6616,7 +6616,7 @@ renumbers on merge.
 id: EVD-110
 type: implementation
 source: >
-  Foldable QA bugs 14 to 17 on branch m8/bugbash: StyleGate and the pin-drop guard, CrashAlert and
+  Foldable QA bugs 14 to 17 (seen on a foldable emulator; the owner has no physical foldable, 2026-12-17, so ADR-0015 gate (b) has not tripped) on branch m8/bugbash: StyleGate and the pin-drop guard, CrashAlert and
   the launch resume offer, saved pin state, FitPadding. Tests: StyleSwitchTest, CrashDuringTripTest,
   PinRestorationTest (instrumented), ResumeOfferTest and FitPaddingTest (JVM). CI run in the final
   report of the change. The reporter's logs are not on the build VM.
