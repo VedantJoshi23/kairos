@@ -1,0 +1,16 @@
+{
+  "codename": "wayfarer",
+  "version": "0.0.1-preview",
+  "is3D": false,
+  "fallback2D": null,
+  "fontSet": [
+    "NotoSans-Regular"
+  ],
+  "iconSet": [],
+  "accents": {
+    "primary": "#CF8236",
+    "secondary": "#5EC4C9",
+    "land": "#F3E9D2"
+  },
+  "attribution": "OpenFreeMap, OpenMapTiles, OpenStreetMap contributors"
+}

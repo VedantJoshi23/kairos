@@ -1,0 +1,16 @@
+{
+  "codename": "high-contrast",
+  "version": "0.0.1-preview",
+  "is3D": false,
+  "fallback2D": null,
+  "fontSet": [
+    "NotoSans-Regular"
+  ],
+  "iconSet": [],
+  "accents": {
+    "primary": "#000000",
+    "secondary": "#1E5BC6",
+    "land": "#FFFFFF"
+  },
+  "attribution": "OpenFreeMap, OpenMapTiles, OpenStreetMap contributors"
+}

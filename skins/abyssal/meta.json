@@ -1,0 +1,16 @@
+{
+  "codename": "abyssal",
+  "version": "0.0.1-preview",
+  "is3D": false,
+  "fallback2D": null,
+  "fontSet": [
+    "NotoSans-Regular"
+  ],
+  "iconSet": [],
+  "accents": {
+    "primary": "#1FD1E0",
+    "secondary": "#FFB547",
+    "land": "#13293B"
+  },
+  "attribution": "OpenFreeMap, OpenMapTiles, OpenStreetMap contributors"
+}
