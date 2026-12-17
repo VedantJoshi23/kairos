@@ -117,8 +117,13 @@ class CrashDuringTripTest {
         var raised = 0
         var reads = 0
         val record = TripBootRecord("t", armed = true, destinationLabel = "Home", alarmStates = listOf("ARMED"), heartbeat = null)
-        val first = CrashAlert.onProcessCrash(context, serviceRunning = true, readRecord = { reads++; record }, raise = { raised++ })
-        val second = CrashAlert.onProcessCrash(context, serviceRunning = true, readRecord = { reads++; record }, raise = { raised++ })
+        val read: suspend () -> TripBootRecord? = {
+            reads++
+            record
+        }
+        val raise: (TripBootRecord) -> Unit = { raised++ }
+        val first = CrashAlert.onProcessCrash(context, serviceRunning = true, readRecord = read, raise = raise)
+        val second = CrashAlert.onProcessCrash(context, serviceRunning = true, readRecord = read, raise = raise)
         assertTrue(first)
         assertEquals(false, second)
         assertEquals("raise ran once", 1, raised)

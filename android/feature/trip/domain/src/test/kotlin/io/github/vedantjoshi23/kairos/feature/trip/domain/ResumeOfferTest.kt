@@ -24,9 +24,13 @@ class ResumeOfferTest {
 
     /** C4: the resume extra is honoured only on a fresh launch from the alert, never on a recreation or a relaunch from Recents. */
     @Test fun theResumeExtraIsHonouredOnlyOnAFreshLaunch() {
-        for (hasExtra in listOf(false, true)) for (restored in listOf(false, true)) for (fromHistory in listOf(false, true)) {
-            val expected = hasExtra && !restored && !fromHistory
-            kotlin.test.assertEquals(expected, ResumeLaunch.honour(hasExtra, restored, fromHistory), "extra=$hasExtra restored=$restored history=$fromHistory")
+        for (hasExtra in listOf(false, true)) {
+            for (restored in listOf(false, true)) {
+                for (fromHistory in listOf(false, true)) {
+                    val expected = hasExtra && !restored && !fromHistory
+                    kotlin.test.assertEquals(expected, ResumeLaunch.honour(hasExtra, restored, fromHistory), "extra=$hasExtra restored=$restored history=$fromHistory")
+                }
+            }
         }
     }
 }
