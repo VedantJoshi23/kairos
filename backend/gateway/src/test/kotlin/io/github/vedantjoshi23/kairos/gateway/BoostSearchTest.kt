@@ -32,11 +32,12 @@ class BoostSearchTest {
         block(gateway)
     }
 
-    private suspend fun ApplicationTestBuilder.search(q: String, boost: String? = "RAIL"): HttpResponse = client.post("/v1/search") {
+    private suspend fun ApplicationTestBuilder.search(q: String, boost: String? = "RAIL", bias: Pair<Double, Double>? = Secret.LAT to Secret.LON): HttpResponse = client.post("/v1/search") {
         contentType(ContentType.Application.Json)
         header(HttpHeaders.XForwardedFor, "203.0.113.7")
         val b = boost?.let { ""","boost":"$it"""" } ?: ""
-        setBody("""{"q":"$q","bias":{"lat":${Secret.LAT},"lon":${Secret.LON}}$b}""")
+        val biasJson = bias?.let { ""","bias":{"lat":${it.first},"lon":${it.second}}""" } ?: ""
+        setBody("""{"q":"$q"$biasJson$b}""")
     }
 
     private suspend fun HttpResponse.answer(): SearchResponse = GatewayJson.decodeFromString(bodyAsText())
@@ -67,6 +68,37 @@ class BoostSearchTest {
             assertEquals("24", p.requests.single { !it.isBoost() }.url.parameters["limit"], "a biased search over-fetches 3x, then keeps the near ones first")
         }
     }
+
+    private fun feature(lon: Double, lat: Double, key: String, value: String) =
+        """{"type":"Feature","geometry":{"type":"Point","coordinates":[$lon,$lat]},"properties":{"name":"Hauptbahnhof","city":"X","osm_key":"$key","osm_value":"$value"}}"""
+
+    private fun collection(vararg f: String) = """{"type":"FeatureCollection","features":[${f.joinToString(",")}]}"""
+
+    private val berlinPrimary = collection(feature(13.37, 52.52, "railway", "station"))
+    private val hamburgPrimary = collection(feature(9.99, 53.55, "railway", "station"))
+    private val farExtras = collection(
+        feature(13.40, 52.50, "railway", "stop"), // Berlin
+        feature(5.12, 52.09, "highway", "bus_stop"), // the Netherlands
+        feature(-0.12, 51.50, "highway", "bus_stop"), // England
+    )
+
+    private fun extrasFor(primary: String, bias: Pair<Double, Double>?, block: (List<Double>) -> Unit) {
+        val p = Providers4Test { req -> json(if (req.isBoost()) farExtras else primary) }
+        run(p) {
+            val a = search("hauptbahnhof", "ROAD", bias).answer()
+            block(a.results.drop(a.primaryCount).map { it.lon })
+        }
+    }
+
+    /** DIV-033: with a bias and a nearby primary result, far extras are dropped (bug 21). */
+    @Test fun aBerlinPrimaryDropsTheExtrasFromTheNetherlandsAndEngland() =
+        extrasFor(berlinPrimary, 52.52 to 13.40) { assertEquals(listOf(13.40), it) }
+
+    @Test fun anAllFarPrimaryKeepsTheExtras() =
+        extrasFor(hamburgPrimary, 52.52 to 13.40) { assertEquals(listOf(13.40, 5.12, -0.12), it) }
+
+    @Test fun noBiasKeepsEveryExtra() =
+        extrasFor(berlinPrimary, null) { assertEquals(listOf(13.40, 5.12, -0.12), it) }
 
     @Test fun eachModeFiltersByItsOwnTiers() {
         val expected = mapOf(

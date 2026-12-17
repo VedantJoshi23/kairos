@@ -97,7 +97,7 @@ class Gateway(val config: GatewayConfig, engine: HttpClientEngine, clock: Clock 
                     val extra = boost?.await()
                     if (extra == BoostOutcome.Skipped) metrics.count("search_boost_skipped_total", Providers.PHOTON)
                     if (extra == BoostOutcome.Failed) metrics.count("search_boost_failed_total", Providers.PHOTON)
-                    val fresh = (extra as? BoostOutcome.Applied)?.places.orEmpty().filter { e -> o.value.none { it.samePlace(e) } }
+                    val fresh = nearbyExtras(o.value, (extra as? BoostOutcome.Applied)?.places.orEmpty().filter { e -> o.value.none { it.samePlace(e) } }, bias)
                     ok(SearchResponse(o.value + fresh, Attribution.PHOTON, Attribution.OSM_COPYRIGHT, o.value.size, extra is BoostOutcome.Applied))
                 }
                 else -> {

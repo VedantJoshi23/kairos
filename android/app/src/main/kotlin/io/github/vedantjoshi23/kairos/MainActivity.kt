@@ -373,9 +373,6 @@ class MainActivity : ComponentActivity() {
         var arming by rememberSaveable { mutableStateOf(false) }
         var locating by remember { mutableStateOf(false) }
         var following by remember { mutableStateOf(true) }
-        // Bug 19: a trip just started from the arm or plan form shows "You" and the destination together; the follow camera
-        // would zoom onto "You" on the first fix, so following waits for the locate button (DIV-032).
-        var holdStartFrame by remember { mutableStateOf(false) }
         var mapError by remember { mutableStateOf<Throwable?>(null) }
         var showCredits by remember { mutableStateOf(false) }
         var permanentlyDenied by remember { mutableStateOf(false) }
@@ -498,14 +495,14 @@ class MainActivity : ComponentActivity() {
         // during a trip, and only until the user pans, so a new pin can be planned (EVD-077).
         LaunchedEffect(tripActive, simulating) {
             if (!tripActive && !simulating) return@LaunchedEffect
-            following = tripActive && !holdStartFrame
-            if (!tripActive) holdStartFrame = false
+            following = tripActive
             // Cancellation (trip ended, composition left) is normal, not a crash: rethrow it.
             try {
                 location.fixes(tripActive = false).collect { fix ->
                     me = fix
                     guidanceApp.feed.offer(fix)
-                    if (tripActive && following) camera = guide.follow(fix.position) ?: CameraRequest.Center(fix.position.lat, fix.position.lon, minZoom = 13.0)
+                    // DIV-032: the guidance camera, else "You" and the next stop kept in view, moving only when needed.
+                    if (tripActive && following) camera = TripCamera.request(fix.position, nextStopOf(trip), guide.follow(fix.position), force = false)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -513,6 +510,9 @@ class MainActivity : ComponentActivity() {
                 CrashGuard.record(ctx, "followFixes", e)
             }
         }
+
+        // DIV-032 T5: "Start guidance" during a trip hands the camera to the guidance follow, even after a pan.
+        LaunchedEffect(guide.state.running) { following = followAfterGuidance(guide.state.running, tripActive, following) }
 
         BackHandler(enabled = destination != null && !tripActive) { destination = null }
 
@@ -650,7 +650,7 @@ class MainActivity : ComponentActivity() {
                         when {
                             tripActive && !following -> {
                                 following = true
-                                me?.let { camera = CameraRequest.Center(it.position.lat, it.position.lon, 15.0) }
+                                me?.let { camera = TripCamera.request(it.position, nextStopOf(trip), guide.follow(it.position), force = true) }
                             }
                             tripActive -> following = false
                             else -> withLocation { locateOnce { camera = CameraRequest.Center(it.position.lat, it.position.lon, 15.0) } }
@@ -814,8 +814,7 @@ class MainActivity : ComponentActivity() {
                                 arming = false
                                 destination = null
                                 scope.launch { settings.setPinHintDone() }
-                                holdStartFrame = me != null
-                                camera = me?.let { CameraRequest.Fit(listOf(it.position.lat to it.position.lon, dest.lat to dest.lon), settle = true) }
+                                camera = me?.let { TripCamera.fit(it.position, LatLng(dest.lat, dest.lon), force = true, settle = true) }
                                     ?: CameraRequest.Center(dest.lat, dest.lon, 12.0)
                             } else {
                                 scope.launch {
@@ -845,8 +844,9 @@ class MainActivity : ComponentActivity() {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         errand.clear()
                         scope.launch { settings.setPinHintDone() }
-                        holdStartFrame = me != null
-                        camera = CameraRequest.Fit(listOfNotNull(me?.position?.let { it.lat to it.lon }) + stops.map { it.position.lat to it.position.lon }, settle = true)
+                        val first = stops.firstOrNull()?.position
+                        camera = if (me != null && first != null) TripCamera.fit(me!!.position, first, force = true, settle = true)
+                        else CameraRequest.Fit(listOfNotNull(me?.position?.let { it.lat to it.lon }) + stops.map { it.position.lat to it.position.lon }, settle = true)
                     } else {
                         scope.launch { snackbar.showSnackbar("Couldn't start the trip. Try again.", duration = SnackbarDuration.Long) }
                     }

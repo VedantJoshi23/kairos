@@ -107,6 +107,10 @@ sealed interface CameraRequest {
          * card or a guidance banner arrives after the request, and must not end up covering the points.
          */
         val settle: Boolean = false,
+        /** Caps the fit's zoom, so two near points are not zoomed in past this (a trip's follow-fit, DIV-032). */
+        val maxZoom: Double? = null,
+        /** Moves only when a point is outside the padded view or the zoom is over a level too wide ([FitNeed]). */
+        val onlyIfNeeded: Boolean = false,
         override val id: Long = System.nanoTime(),
     ) : CameraRequest
 

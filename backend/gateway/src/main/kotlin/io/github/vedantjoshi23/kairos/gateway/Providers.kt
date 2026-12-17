@@ -365,6 +365,17 @@ internal fun localFirst(places: List<PlaceDto>, bias: Point?, limit: Int): List<
     return keptNear + far.take(limit - keptNear.size)
 }
 
+/**
+ * The boost query's [extras] under the nearby-first rule (DIV-033, FEAT-PROVIDER-GATEWAY v1.4.0 §3). With a [bias] and
+ * at least one [primary] result within [Providers.LOCAL_RADIUS_M], only the extras within that radius are kept, in
+ * their order; with no bias, or when no primary result is near (the user searched for a far place), the extras stand.
+ */
+internal fun nearbyExtras(primary: List<PlaceDto>, extras: List<PlaceDto>, bias: Point?): List<PlaceDto> {
+    if (bias == null) return extras
+    fun near(p: PlaceDto) = distanceM(bias.lat, bias.lon, p.lat, p.lon) <= Providers.LOCAL_RADIUS_M
+    return if (primary.any(::near)) extras.filter(::near) else extras
+}
+
 private const val FAR_RESERVE = 2
 
 private fun distanceM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {

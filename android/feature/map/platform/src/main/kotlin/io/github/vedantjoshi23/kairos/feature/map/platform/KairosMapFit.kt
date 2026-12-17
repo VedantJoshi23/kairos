@@ -3,7 +3,9 @@ package io.github.vedantjoshi23.kairos.feature.map.platform
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import io.github.vedantjoshi23.kairos.feature.map.domain.FitNeed
 import io.github.vedantjoshi23.kairos.feature.map.domain.FitPadding
+import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
@@ -19,7 +21,22 @@ internal fun fitPoints(map: MapLibreMap, mapHeight: Int, request: CameraRequest.
     val bounds = LatLngBounds.Builder().apply { request.points.forEach { include(LatLng(it.first, it.second)) } }.build()
     // Proportional to the visible area, with a minimum box (bug 16), not a fixed 64 dp on a wide, short screen.
     val pad = FitPadding.compute(mapWidth, mapHeight, top, bottom, request.reserveBottomPx, density)
-    move(map, CameraUpdateFactory.newLatLngBounds(bounds, pad.left, pad.top, pad.right, pad.bottom), animate, 600)
+    val padding = intArrayOf(pad.left, pad.top, pad.right, pad.bottom)
+    val target = map.getCameraForLatLngBounds(bounds, padding)
+    if (target == null) {
+        move(map, CameraUpdateFactory.newLatLngBounds(bounds, pad.left, pad.top, pad.right, pad.bottom), animate, 600)
+        return
+    }
+    val zoom = request.maxZoom?.let { minOf(target.zoom, it) } ?: target.zoom
+    if (request.onlyIfNeeded) {
+        val projection = map.projection
+        val allInside = request.points.all {
+            val p = projection.toScreenLocation(LatLng(it.first, it.second))
+            p.x >= pad.left && p.x <= mapWidth - pad.right && p.y >= pad.top && p.y <= mapHeight - pad.bottom
+        }
+        if (!FitNeed.needed(allInside, map.cameraPosition.zoom, zoom)) return
+    }
+    move(map, CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(target).zoom(zoom).build()), animate, 600)
 }
 
 /**
