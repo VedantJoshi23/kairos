@@ -6971,6 +6971,29 @@ claims:
     investigation: technical-architecture
 ```
 
+## EVD-116
+
+```yaml
+id: EVD-116
+type: observation
+source: >
+  Lead's redeploy of the gateway on 2026-12-17 (owner-approved): image kairos-gateway:3a36c7e, built from the
+  kairos-gateway artifact of CI run 50000659837 (jar sha256 verified; backend tree identical to m8/bugbash
+  HEAD), same container flags as before; rollback image kairos-gateway:6a99f68 kept. Checked over HTTPS at
+  whisperingorion.duckdns.org.
+claims:
+  - id: KC-332
+    statement: >
+      The redeployed gateway answers /health with 200, and a "cafe" search with boost ROAD biased to Berlin
+      (52.52, 13.40), limit 8, returns primaryCount 8 and boostApplied true with every result, primary and
+      boost extra, within 48 km of the bias: no extra beyond 100 km, so the Netherlands and England bus stops
+      seen before (KC-324) are gone. DIV-033's closing rule is met; the device check stays QA-PLAN 16.14.
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-116, EVD-115]
+    investigation: technical-architecture
+```
+
 ## Open Questions and Gaps (per OV-000 gap detection)
 
 Ranked by how much they block downstream work.
