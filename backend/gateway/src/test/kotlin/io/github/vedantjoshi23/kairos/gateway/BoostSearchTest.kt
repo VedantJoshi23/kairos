@@ -86,6 +86,8 @@ class BoostSearchTest {
         val p = Providers4Test { req -> json(if (req.isBoost()) farExtras else primary) }
         run(p) {
             val a = search("hauptbahnhof", "ROAD", bias).answer()
+            assertEquals(1, a.primaryCount, "the primary results are never touched")
+            assertTrue(a.boostApplied)
             block(a.results.drop(a.primaryCount).map { it.lon })
         }
     }
