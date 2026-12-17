@@ -6860,6 +6860,20 @@ claims:
     confidence: 85
     evidence_ids: [EVD-113, EVD-111]
     investigation: technical-architecture
+  - id: KC-326
+    statement: >
+      Bug 18 reproduced on 245 in landscape (the tablet emulator, 2560x1600): with the arm form
+      expanded to full height, the "Dropped pin" card stays on screen at the start edge beside the
+      width-capped sheet. Cause: MapBottomChrome hid the card, rail and chips only while the credit
+      was lifted above a half-height sheet (`!lifted`), and showed them again at full height. Fix:
+      they are hidden whenever any sheet is open (`chromeHiddenBehindSheet`). In portrait at full
+      height the card sits exactly behind the 560 dp sheet and was not visible on 245. The empty
+      area below "Add another alarm" at full height is the form by design (the Start bar is pinned
+      to the bottom, proxy review P0-1; the form opens half-height and wraps), not a gap bug.
+    status: fact
+    confidence: 80
+    evidence_ids: [EVD-113]
+    investigation: technical-architecture
 ```
 
 ## Open Questions and Gaps (per OV-000 gap detection)

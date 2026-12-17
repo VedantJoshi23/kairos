@@ -85,8 +85,11 @@ internal fun MapBottomChrome(
     val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
     val density = LocalDensity.current
     // A bottom sheet is a window above this one. While map shows above it, the credit rides on top of the sheet and the
-    // rest of the chrome (card, rail, chips) stays behind it; a sheet that leaves no room (full height) lifts nothing.
+    // rest of the chrome (card, rail, chips) is hidden whenever a sheet is open; a sheet that leaves no room (full height) lifts nothing.
     val lifted = metrics.creditLifted(sheetCoverPx, density)
+    // Bug 18: while any sheet is open the card, rail and chips stay hidden, expanded or not (a tablet's capped sheet
+    // would otherwise leave them showing beside it).
+    val sheetOpen = chromeHiddenBehindSheet(sheetCoverPx)
     val bottomPad = if (lifted) with(density) { sheetCoverPx.toDp() } + 8.dp else 12.dp
     val inset = if (lifted) Modifier else Modifier.navigationBarsPadding()
     Box(Modifier.fillMaxSize().then(inset).displayCutoutPadding().padding(start = 16.dp, end = 16.dp, bottom = bottomPad)) {
@@ -103,19 +106,19 @@ internal fun MapBottomChrome(
             Column(Modifier.fillMaxWidth().onGloballyPositioned { metrics.aboveSlotPx = it.size.height.toFloat() }) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     CreditsPill(onShowCredits) { metrics.creditBottomPx = it }
-                    if (!landscape && !lifted) {
+                    if (!landscape && !sheetOpen) {
                         Spacer(Modifier.weight(1f))
                         RightRail(rail)
                     }
                 }
-                if (!lifted) {
+                if (!sheetOpen) {
                     Spacer(Modifier.height(if (landscape) 12.dp else 16.dp))
                     aboveSlot()
                 }
             }
-            if (!lifted) SlotHost(slotKey, metrics.slotMaxHeight(density), slot)
+            if (!sheetOpen) SlotHost(slotKey, metrics.slotMaxHeight(density), slot)
         }
-        if (landscape && !lifted) RightRail(rail, Modifier.align(Alignment.BottomEnd))
+        if (landscape && !sheetOpen) RightRail(rail, Modifier.align(Alignment.BottomEnd))
     }
 }
 
@@ -240,3 +243,6 @@ internal fun SkinPickerCard(skins: List<SkinMeta>, selectedId: String, onSelect:
         }
     }
 }
+
+/** Bug 18: the pin or trip card, the rail and the chips are hidden whenever a sheet covers any of the screen. */
+fun chromeHiddenBehindSheet(sheetCoverPx: Int): Boolean = sheetCoverPx > 0
