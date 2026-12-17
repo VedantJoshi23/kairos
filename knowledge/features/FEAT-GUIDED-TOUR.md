@@ -212,7 +212,7 @@ for a permission.
 
 ### 9. Definition of Done
 
-- [ ] Criteria pass, with the tests above in CI.
+- [x] Criteria pass, with the tests above in CI (run 49808894836 on a9e616a, every job green).
 - [ ] Screenshots of each step (light, dark, 200% font) and a
   reduced-motion recording on the owner's device.
 - [ ] The UX-BRIEF §3.1 and UX-14 notes point to this spec.
