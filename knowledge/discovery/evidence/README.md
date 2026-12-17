@@ -6994,6 +6994,97 @@ claims:
     investigation: technical-architecture
 ```
 
+## EVD-117
+
+```yaml
+id: EVD-117
+type: decision
+source: >
+  Owner message of 2026-12-17 setting the next phase ("fix the bugs and crashes reported by the
+  testers" and "increase the map skins catalogue, as it was the primary objective of the project"),
+  with a shared design note on game-inspired cartography (a semantic layer, a skin specification, a
+  style compiler, seven design dimensions per skin, zoom rules, an MVP of three contrasting skins,
+  and a skin studio later). The lead's feasibility answer the same day, and the owner's "start with
+  the draft". OpenFreeMap TileJSON read on 2026-12-17 (https://tiles.openfreemap.org/planet).
+  A repository check of skins/ against STD-SKINS rule 6 and STD-ACCESSIBILITY rule 3.
+claims:
+  - id: KC-333
+    statement: >
+      The owner makes growing and polishing the skin catalogue the primary objective of the next
+      phase, alongside fixing tester-reported bugs, and asked for a draft revision of
+      FEAT-SKINNED-MAP.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-117]
+    investigation: feature-inventory
+  - id: KC-338
+    statement: >
+      Lead's assessment, not owner-sourced: the shared design note is input, not a spec. About 80%
+      of it fits the current stack (MapLibre, OpenMapTiles vector tiles, bundled JSON styles). Its
+      game names and assets, district boundaries, runtime skin composition and depth or contour
+      data conflict with Laws 7, 11 and 12 and ADR-0003, or lack data, and are out of scope
+      (FEAT-SKINNED-MAP v1.1.0 section 10.8).
+    status: inference
+    confidence: 80
+    evidence_ids: [EVD-117]
+    investigation: feature-inventory
+  - id: KC-334
+    statement: >
+      OpenFreeMap's planet TileJSON lists the vector layers aerodrome_label, aeroway, boundary,
+      building, housenumber, landcover, landuse, mountain_peak, park, place, poi, transportation,
+      transportation_name, water, water_name and waterway, with maxzoom 14. It serves no contour,
+      hillshade or bathymetry layer.
+    status: fact
+    confidence: 95
+    evidence_ids: [EVD-117]
+    investigation: technical-architecture
+  - id: KC-335
+    statement: >
+      None of the four bundled skins (terrain-sepia, vertical-night, cube-3d, tactical-grid) is a
+      high-contrast variant, so STD-SKINS rule 6 and STD-ACCESSIBILITY
+      rule 3 ("one high-contrast skin variant exists") are not met. Logged as DIV-034.
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-117]
+    investigation: feature-inventory
+  - id: KC-336
+    statement: >
+      MapShifter's own skin names include "Wild Frontier" and "Neon City" (reference/image.png, its
+      App Store artwork, which says twelve worlds; the rest are not visible in reference/). The
+      design note's suggested names "Neon City" and "Frontier" therefore echo MapShifter and are
+      barred (Law 11, STD-SKINS 1). The codenames high-contrast, wayfarer and abyssal match no
+      visible MapShifter name; the full list stays unverified, so display names are checked again
+      at the owner's naming step.
+    status: fact
+    confidence: 75
+    evidence_ids: [EVD-117]
+    investigation: feature-inventory
+```
+
+## EVD-118
+
+```yaml
+id: EVD-118
+type: decision
+source: >
+  Owner-proxy review (ADR-0001) of FEAT-SKINNED-MAP v1.1.0, EVD-117 and DIV-034 on 2026-12-17.
+claims:
+  - id: KC-337
+    statement: >
+      The owner proxy approved FEAT-SKINNED-MAP v1.1.0 with edits 1 to 14 (sources moved under
+      tools/; single-name merged glyph sets; Noto Sans Bold added; the APK budget measured against
+      main; fully defined lint contrast rules; SVG-source distinctness for POI icons; one shared
+      overlay palette with no per-skin overlay colours; glow dropped by StyleFlattener, not by an
+      fps monitor; no new Settings section; picker collection semantics; both STD-PERFORMANCE
+      device columns; high-contrast moved to step 3c; the tier reason; evidence fixes), and it is
+      Frozen. Escalated to the owner: the Slice 3 implementation go-ahead (ADR-0001 rule 6) and
+      the display names of high-contrast, wayfarer and abyssal (public identity).
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-118]
+    investigation: feature-inventory
+```
+
 ## Open Questions and Gaps (per OV-000 gap detection)
 
 Ranked by how much they block downstream work.

@@ -302,7 +302,7 @@ documents:
     title: "Kairos — Feature: Skinned Map, Locate-me & Skin Switching"
     path: knowledge/features/FEAT-SKINNED-MAP.md
     status: Frozen
-    version: 1.0.1
+    version: 1.1.0
     milestone: M6
   - id: FEAT-EXPLORE-REVEAL
     title: "Kairos — Feature: Explore-to-Reveal & Journal"
