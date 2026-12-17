@@ -845,8 +845,12 @@ class MainActivity : ComponentActivity() {
                         errand.clear()
                         scope.launch { settings.setPinHintDone() }
                         val first = stops.firstOrNull()?.position
-                        camera = if (me != null && first != null) TripCamera.fit(me!!.position, first, force = true, settle = true)
-                        else CameraRequest.Fit(listOfNotNull(me?.position?.let { it.lat to it.lon }) + stops.map { it.position.lat to it.position.lon }, settle = true)
+                        val here = me?.position
+                        camera = if (here != null && first != null) {
+                            TripCamera.fit(here, first, force = true, settle = true)
+                        } else {
+                            CameraRequest.Fit(listOfNotNull(here?.let { it.lat to it.lon }) + stops.map { it.position.lat to it.position.lon }, settle = true)
+                        }
                     } else {
                         scope.launch { snackbar.showSnackbar("Couldn't start the trip. Try again.", duration = SnackbarDuration.Long) }
                     }
