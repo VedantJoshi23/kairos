@@ -6771,6 +6771,97 @@ claims:
     investigation: technical-architecture
 ```
 
+## EVD-113
+
+```yaml
+id: EVD-113
+type: observation
+source: >
+  Implementer's reproduction on the emulator (2560x1600 at 320 dpi, Android emulator, build
+  versionCode 245 at 55f3998) on m8/bugbash, 2026-12-17, with a mock location set through
+  `cmd location providers` (the emulator console is not reachable over the adb tunnel); screenshots
+  in the session scratchpad (b1 to b3 for bug 17, c2 for bug 19, d1 and e1 for bugs 20 and 21); a
+  read of MainActivity, ArmTripSheet, RadiusPolicy, PlaceSearchPanel, PlaceSearch and the gateway's
+  Providers and Gateway; a live POST to /v1/search with public test coordinates (Berlin) and the
+  word "cafe". CI run CI_RUN on the fixing commits.
+claims:
+  - id: KC-320
+    statement: >
+      Bug 17 is reopened and KC-317 is corrected (KC-317 stays as written). Owner fact, 2026-12-17:
+      the reporter's trip was about 7.3 km in a straight line, far under 100 km, so the expected
+      Road default is 2 km (10 percent of the trip is 730 m, raised to the band's 2 km, and at most
+      half the trip, 3.65 km). A 10 km default there is a defect, not RadiusPolicy's intended output.
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-113, EVD-111]
+    investigation: technical-architecture
+  - id: KC-321
+    statement: >
+      On build 245 bug 17 does not reproduce. With a fix and a dropped pin 7.5 km away, the arm form
+      shows 2 km in Road and in Rail, whether the mode was remembered or switched after opening, and
+      Walk and Cycle show a suggestion of 800 m inside their bands; no path I found gives 10 km
+      (RadiusPolicy.initialFor, the adopt-suggestion effect keyed on the initial value, no
+      remembered radius, AlarmDefaults carries only tone and vibration). The reporter's release 213
+      built the first alarm once, before the trip distance was known. Tests now pin 7.3 km at 2 km
+      for Road and Rail, for a switch of mode, and in the policy.
+    status: hypothesis
+    confidence: 60
+    evidence_ids: [EVD-113]
+    investigation: technical-architecture
+    notes: >
+      Why 213 showed 10 km is inferred, not observed; the cause could not be checked on 213 itself.
+  - id: KC-322
+    statement: >
+      Bug 19 reproduced on 245 (the tablet emulator, in landscape): after the trip starts the map
+      is centred on "You" with the destination off-screen. Cause: MainActivity sets
+      `following = tripActive` when the trip starts, and the first fix replaces the start
+      `CameraRequest.Fit` (You and the destination) with `Center(You, minZoom 13)`. Fix: a trip
+      started from the arm or plan form with a known position keeps the start framing until the
+      user taps locate (DIV-032). The framing is a map-camera effect and has no unit test; it needs
+      a device check on the CI build.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-113]
+    investigation: technical-architecture
+  - id: KC-323
+    statement: >
+      Bug 20 reproduced on 245: the search field and the results share one 560 dp column at the
+      start edge, so on a 1219 dp-wide tablet the results use under half the width. Fix: the field
+      keeps its 560 dp cap and the results span the panel, never narrower than the field. A test
+      asserts it on a 1200 dp panel.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-113]
+    investigation: technical-architecture
+  - id: KC-324
+    statement: >
+      Bug 21 does not reproduce as a client defect. The app sends the same coarsened bias with
+      no mode as in Rail (only `boost` is omitted), and the gateway's primary search and local-first
+      ranking ignore the mode: a live search for "cafe" biased to Berlin returns the same eight
+      results, Berlin first, for NONE and for RAIL. With a fix the no-mode search on the emulator
+      listed Berlin cafes. Far places appear when there is no bias (no fix and an unmoved map,
+      DIV-028 (c), by design) and, in Road, from the boost query's far extras that rank first
+      (seen on the emulator: two bus stops in the Netherlands and England above Berlin results).
+      A unit test pins the equal bias. No gateway change is made; a boost query that is restricted
+      to the bias's region would be a gateway change for the lead to decide.
+    status: hypothesis
+    confidence: 55
+    evidence_ids: [EVD-113]
+    investigation: technical-architecture
+    notes: >
+      The reporter's own no-mode and Rail runs are unknown: whether a fix existed in each decides it.
+  - id: KC-325
+    statement: >
+      DIV-031 C1 to C4 are implemented: CrashAlert runs once per process (AtomicBoolean, test-only
+      reset) and its KDoc states the 3 s bound; the resume offer needs a resumable stored trip
+      (ResumableTrip, shared with TripService.restore); EXTRA_RESUME is honoured only on a fresh
+      launch (ResumeLaunch.honour) and only the first onStart skips the offer check.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-113, EVD-111]
+    investigation: technical-architecture
+```
+
 ## Open Questions and Gaps (per OV-000 gap detection)
 
 Ranked by how much they block downstream work.

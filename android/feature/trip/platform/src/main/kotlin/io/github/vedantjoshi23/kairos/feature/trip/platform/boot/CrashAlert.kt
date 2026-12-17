@@ -37,8 +37,7 @@ object CrashAlert {
         readRecord: suspend () -> TripBootRecord? = { BootRecordStore.read(context) },
         raise: (TripBootRecord) -> Unit = { InterruptedNotifier.raise(context, it.destinationLabel, it.armedStopLabels, it.armedStopCount) },
     ): Boolean {
-        if (!ran.compareAndSet(false, true)) return false
-        if (!serviceRunning) return false
+        if (!ran.compareAndSet(false, true) || !serviceRunning) return false
         val record = runCatching { runBlocking { withTimeoutOrNull(READ_TIMEOUT_MS) { readRecord() } } }.getOrNull()
         val raised = record != null &&
             ResumeOffer.shouldOffer(record, serviceRunning = false, resumable = true) &&
