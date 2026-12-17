@@ -6,7 +6,7 @@ status: Draft
 owner: Vedant Joshi
 reviewers: []
 created: 2026-11-02
-updated: 2026-12-16
+updated: 2026-12-17
 milestone: M8
 category: Decision
 priority: High
@@ -90,10 +90,10 @@ rule 1).
 | DIV-025 | `FEAT-ARRIVAL-ALARM` v1.2.0 §3 (alarms "added, edited and removed ... during the trip"; R4 per alarm); `FEAT-ALARM-CUSTOMISATION` §3 (each alarm's name, description, tone, vibration; validation on arm and edit); UX-BRIEF UX-15 (the §3.5 form in edit mode) | Mid-trip editing covers every alarm field, and a save's outcome reaches the user | UX-15 edits distances only; an added alarm takes the default content; the "Alarms not changed" check lives in the composition (lost on activity recreation or process death), can report a false failure when an alarm rings within 5 s, and judges a multi-stop save that the service applies stop by stop. No path leaves a stop unarmed (KC-281). Items 2 to 6 fixed 2026-12-15 (EVD-102); item 1 stays open. See Notes | owner-proxy review of UI increment 2 (EVD-101) | open | 2027-03-31 |  |
 | DIV-026 | `FEAT-ARRIVAL-ALARM` v1.2.0 §3 pre-flight ("alarm volume 0: degrade with a warning"); CONST-CORE Law 1 | An alarm the user relies on can be heard | Pre-flight and Settings › Alarm readiness warn only at volume 0, and the ring path never raises the alarm stream: on the owner's phone 1/16 read "Alarm volume: On" (KC-282). The spec's letter is met; Law 1's intent is not. Release-blocking. See Notes | owner-proxy review of UI increment 2 (EVD-101) | both | 2027-01-15 | 2026-12-15 |
 | DIV-027 | `DISC-USER-JOURNEYS` J1 step 3; `FEAT-LOCATION-CONSENT` §3, §7; UX-BRIEF §3.10 and UX-17 | After a decline the map shows "Location off · Enable" and the FAB shows location_disabled; readiness reflects what a trip needs | LocationStates and the FAB's DENIED state read only the Android permission, so a declined or missing consent with the permission still granted shows no chip and a normal FAB (s10); readiness passes `disclosed = true` and shows "Precise location: On" while consent is "Not agreed" (KC-283, KC-284). Release-blocking. See Notes | owner-proxy review of UI increment 2 (EVD-101) | code-fixed | 2027-01-15 | 2026-12-15 |
-| DIV-028 | `FEAT-ARRIVAL-ALARM` v1.2.1 §3 (R4 "per alarm", R22 no hidden default); `FEAT-ERRAND-TRIP` §3 (R4 for each stop); `FEAT-ROUTE-PREVIEW` v1.1.0 §3 (Suggest order, route origin); `ADR-0012` point 1 and `KC-196` (open-ended trip needs `roundtrip=true`); `FEAT-PLACE-SEARCH` v1.2.1 §2, §3 (bias is the viewport centre; identical rows collapse); `DOM-ROUTING` Invariant 2 | The arm form starts at a trip-scaled suggestion; R4 asks once per stop; a suggested order is a better order; the line starts at "You"; search is biased to where the user is | Bugs from release 1.0.0 QA (EVD-104, KC-295 to KC-297): (1) the form started at 10 km with no fix and never adopted the suggestion; (2) the errand R4 dialog came once per stop; (3) "Suggest order" could lengthen the path (gateway round trip); (4) the drawn line and pin-card distance kept the first fix; (5) search was unbiased at start and Photon's bias is weak; same-named station rows were not merged; (6) guidance "Then Turn left." and "this phone" copy. Proposed spec patches (owner proxy to ratify): ADR-0012 point 1 and KC-196 revised to the open path (`roundtrip=false&destination=any`), plus a "never longer than the user's order" rule with the label "Your order is already the shortest by road"; FEAT-ERRAND-TRIP states that R4 is checked per alarm and asked once for all affected stops; FEAT-PLACE-SEARCH adds a local-first gateway order and the merge of same-named, same-kind rows within 500 m. The gateway change needs a redeploy. **Owner-proxy ruling 2026-12-16 (KC-304):** ratified with Frozen patches ADR-0012 v0.2.0, ADR-0011 v0.1.1, FEAT-ARRIVAL-ALARM v1.2.2, FEAT-ERRAND-TRIP v0.3.0, FEAT-ROUTE-PREVIEW v1.3.0, FEAT-PLACE-SEARCH v1.3.0 and FEAT-PROVIDER-GATEWAY v1.3.0; four code changes ordered (R1 to R4 in Notes), R1 to R4 are in CI (EVD-107, run 49824530087); the row stays open until the gateway is redeployed with R4 and the open-path trip change. See Notes | `m8/bugbash-logic` | open | 2027-01-31 |  |
+| DIV-028 | `FEAT-ARRIVAL-ALARM` v1.2.1 §3 (R4 "per alarm", R22 no hidden default); `FEAT-ERRAND-TRIP` §3 (R4 for each stop); `FEAT-ROUTE-PREVIEW` v1.1.0 §3 (Suggest order, route origin); `ADR-0012` point 1 and `KC-196` (open-ended trip needs `roundtrip=true`); `FEAT-PLACE-SEARCH` v1.2.1 §2, §3 (bias is the viewport centre; identical rows collapse); `DOM-ROUTING` Invariant 2 | The arm form starts at a trip-scaled suggestion; R4 asks once per stop; a suggested order is a better order; the line starts at "You"; search is biased to where the user is | Bugs from release 1.0.0 QA (EVD-104, KC-295 to KC-297): (1) the form started at 10 km with no fix and never adopted the suggestion; (2) the errand R4 dialog came once per stop; (3) "Suggest order" could lengthen the path (gateway round trip); (4) the drawn line and pin-card distance kept the first fix; (5) search was unbiased at start and Photon's bias is weak; same-named station rows were not merged; (6) guidance "Then Turn left." and "this phone" copy. Proposed spec patches (owner proxy to ratify): ADR-0012 point 1 and KC-196 revised to the open path (`roundtrip=false&destination=any`), plus a "never longer than the user's order" rule with the label "Your order is already the shortest by road"; FEAT-ERRAND-TRIP states that R4 is checked per alarm and asked once for all affected stops; FEAT-PLACE-SEARCH adds a local-first gateway order and the merge of same-named, same-kind rows within 500 m. The gateway change needs a redeploy. **Owner-proxy ruling 2026-12-16 (KC-304):** ratified with Frozen patches ADR-0012 v0.2.0, ADR-0011 v0.1.1, FEAT-ARRIVAL-ALARM v1.2.2, FEAT-ERRAND-TRIP v0.3.0, FEAT-ROUTE-PREVIEW v1.3.0, FEAT-PLACE-SEARCH v1.3.0 and FEAT-PROVIDER-GATEWAY v1.3.0; four code changes ordered (R1 to R4 in Notes), R1 to R4 are in CI (EVD-107, run 49824530087); the row stays open until the gateway is redeployed with R4 and the open-path trip change. **Closed 2026-12-17 (KC-319, EVD-112):** gateway image `kairos-gateway:6a99f68` (CI run 49820149256) verified over HTTPS; the device checks remain in QA-PLAN. See Notes | `m8/bugbash-logic` | both | 2027-01-31 |  |
 | DIV-029 | As filed: `FEAT-ERRAND-TRIP` §3 ("Each is a full-height modal sheet like the arm form"); `UX-BRIEF` §3.2 (landscape sheets 480 dp, portrait unstated), §3.5. Corrected by the proxy: the quoted sentence is a KDoc in `ErrandFlow.kt`, not FEAT-ERRAND-TRIP; the credit rule is R11 (`DISC-HIDDEN-BUSINESS-RULES`, Law 10) and `STD-SKINS` rule 4 | The errand plan is a full-height modal sheet; portrait sheet width is the Material default (640 dp) | The plan opens half-height (partially expanded) so the map and its credit stay in view (bug-bash item 12); portrait sheets and the home bottom slot share a 560 dp cap so a tablet shows one width (item 11). Numbered from 040 to avoid collisions with a parallel agent. **Owner-proxy ruling 2026-12-16 (KC-305):** both ratified (UX-BRIEF §3.5 amendment, FEAT-ERRAND-TRIP v0.3.0); the credit must stay reachable at full height, so one code change is ordered (L1 in Notes) and the row stays open until it is in CI. See Notes | `m8/bugbash-layout` | code-fixed | 2027-01-15 | 2026-12-16 |
 | DIV-030 | `CONST-CORE` Law 1 (service death raises a loud, distinct alert); `FEAT-ARRIVAL-ALARM` v1.2.1 §3 (R25 service death: stale heartbeat raises the alert within the S3-measured bound; no automatic restart, R5); `ARCH-SYSTEM` §3 (safety path in a fresh process); `ADR-0005` | The trip service survives a crash of the map or UI, or a crash is caught and re-armed within a stated bound | `TripService`, the map and the UI share one process, so a native crash in MapLibre's render thread (SIGSEGV in `GL2Encoder::s_glDrawElements`, found in the store-screenshot bug bash, Pixel_8 emulator, versionCode 213) kills the foreground service and its heartbeat with it. The armed trip is unprotected until the 5-minute stale threshold and the next 9-minute inexact watchdog fire, then R25 rings; the user must open the app to resume (`START_NOT_STICKY`, no auto-restart). The alert is raised, so the Law's letter holds; the gap is up to about 14 minutes with no alarm armed. Part (a), the MapLibre trigger, is mitigated by a bump to 11.8.8 (KC-308); part (b), process isolation or a faster restart, is proposed and needs the owner proxy's ruling. Ruled 2026-12-16 (EVD-108, KC-309): interim approved (heartbeat-pushed watchdog, 30 s / 90 s / 5 min) with exit-reason logging; FEAT-ARRIVAL-ALARM v1.2.3, ADR-0005 v1.1.0, DISC-DATA-MODEL v1.5.3, STD-PERFORMANCE v1.1.1, STD-OBSERVABILITY v1.0.1; process isolation required, in its own ADR, after release unless a release gate trips. Code and tests landed (EVD-109, KC-310); isolation ADR-0015 is a Draft. See Notes | bug bash `m8/bugbash-crash` | both | 2027-01-31 |  |
-| DIV-031 | `FEAT-ARRIVAL-ALARM` v1.2.3 §3 (R25: a stale heartbeat raises the alert; "Open Kairos to resume" from the alert is the resume path); `CONST-CORE` Law 1 | After a crash during an armed trip the alert is immediate and the app offers to resume however it is reopened | A JVM exception on the main thread (bug 14, `IllegalStateException: Calling getLayer when a newer style is loading`) ended the process and the trip service with it. R25 waited for the watchdog (90 s in this branch, 9 to 14 minutes in the reporter's older build); reopening the app by its icon showed only the crash-report sheet, because the one resume path was the R25 notification's `EXTRA_RESUME`. Interim code, proposed for the owner proxy's ruling: the uncaught-exception handler raises R25 at once when the service runs in the crashing process (`CrashAlert`), and every launch offers "Resume your trip?" when a boot record is armed and no service runs (`ResumeOffer`), ahead of the crash sheet; nothing starts without the user's tap (R5). The map cause is fixed separately (style generations, `StyleGate`). See Notes | bug bash `m8/bugbash` (QA, foldable) | both | 2027-01-31 |  |
+| DIV-031 | `FEAT-ARRIVAL-ALARM` v1.2.3 §3 (R25: a stale heartbeat raises the alert; "Open Kairos to resume" from the alert is the resume path); `CONST-CORE` Law 1 | After a crash during an armed trip the alert is immediate and the app offers to resume however it is reopened | A JVM exception on the main thread (bug 14, `IllegalStateException: Calling getLayer when a newer style is loading`) ended the process and the trip service with it. R25 waited for the watchdog (90 s in this branch, 9 to 14 minutes in the reporter's older build); reopening the app by its icon showed only the crash-report sheet, because the one resume path was the R25 notification's `EXTRA_RESUME`. Interim code, proposed for the owner proxy's ruling: the uncaught-exception handler raises R25 at once when the service runs in the crashing process (`CrashAlert`), and every launch offers "Resume your trip?" when a boot record is armed and no service runs (`ResumeOffer`), ahead of the crash sheet; nothing starts without the user's tap (R5). The map cause is fixed separately (style generations, `StyleGate`). **Owner-proxy ruling 2026-12-17 (KC-315, EVD-111):** both additions ratified as FEAT-ARRIVAL-ALARM v1.2.4 (Frozen); code changes C1 to C4 ordered; ADR-0015 gate (b) not tripped (emulator only), QA-PLAN 17.5 to run on the owner's phone before release (KC-316). Becomes `both` when C1 to C4 are in CI. See Notes | bug bash `m8/bugbash` (QA, foldable) | spec-updated | 2027-01-31 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -1009,6 +1009,14 @@ Closes `code-fixed` when the items are in CI and the gateway is redeployed; the 
 **Gateway redeploy:** allowed once R4 is merged and the gateway tests are green; the open-path trip
 change may go with it. No new provider, no spend (Law 7).
 
+**Closed, 2026-12-17 (KC-318, KC-319; EVD-112).** The gateway was redeployed as
+`kairos-gateway:6a99f68`, built in CI run 49820149256 from the backend tree at 6a99f68, which holds R4
+and the open-path trip change (77d8613); the backend has not changed since. The lead checked it over
+HTTPS: `/health` returns 200; a 4-pin foot `/v1/route/multi` with optimise reorders to [3,0,2,1] at
+2,814 m against 3,073 m for the given order; an ISKCON search biased to Mumbai lists the two Juhu
+results first. The closing rule is met. Status `both`: the specs were patched with the 2026-12-16
+ruling and the code is in CI and deployed. The device checks stay in QA-PLAN.
+
 Closes `code-fixed` when R1 to R4 are in CI and the gateway is redeployed; the device checks of
 items 1 to 5 (QA-PLAN) remain the owner's.
 
@@ -1247,4 +1255,61 @@ feature spec records both (FEAT-ARRIVAL-ALARM v1.2.4). Status: `code-fixed`, spe
 **ADR-0015 release gate (b).** Not tripped. The owner confirmed (2026-12-17) that bug 14 was seen on a
 foldable emulator and that no physical foldable is available; gate (b) needs a crash on a real device.
 The cause is a Kairos UI-thread bug, now fixed. QA-PLAN 17.5 repeats the style-switch-then-fold
-sequence on a real device (for example a phone with `adb shell wm size`) if one becomes available.
+sequence on a real device (for example a phone with `adb shell wm size`). *Corrected by the owner proxy
+(KC-316):* a real device is available now, the owner's Nothing A142 (Android 16, a STD-TESTING rule 8
+device), so 17.5 runs on it before the Play release; it does not wait for a foldable. A crash there
+trips gate (b).
+
+**Owner-proxy ruling, 2026-12-17 (Opus 5.5 owner proxy under ADR-0001; EVD-111, KC-315 to KC-317).**
+
+- **(a) Crash-time R25 (`CrashAlert.onProcessCrash`): ratified, with C1 and C2.** Checked for a dying
+  process: it acts only when this process holds the trip service, so a crash loop at launch with no
+  trip raises nothing. It reads only the device-protected `TripBootRecord` (direct boot is fine; the CE
+  crash report is written after it and may fail before unlock without effect). DataStore reads on its
+  own IO scope, so `runBlocking` on the main thread cannot deadlock and the 1 s timeout works. Every
+  step is in `runCatching`. A posted notification outlives the process and the system plays it, so
+  posting from the handler is sound. No double alert: R25 uses `InterruptedNotifier.ID`, the same as
+  the watchdog's (one notification), and `Watchdog.schedule` re-sets the same `PendingIntent`, which
+  replaces the pending 90 s alarm with the 9-minute repeat. Two faults: the stated bound is wrong
+  (`raise` waits up to 1.7 s in `Notifications.clearOthers` after the 1 s read, so about 3 s; still
+  under the 5 s input timeout, and the wait is what makes the alert audible on API 36, DIV-023, so it
+  stays), and two threads crashing together run it twice (a second insistent post re-alerts).
+- **(b) Launch offer ("Resume your trip?"): ratified, with C3 and C4.** R5 holds: only "Resume trip"
+  starts the service, through the same `ACTION_RESUME` as the alert. F1 holds: `resume()` clears R25
+  and `begin()` sets a fresh watchdog. Law 1 holds: the offer adds a path and removes none. UX: it
+  comes before the crash sheet, names the trip and says its alarms are off; "Not now" leaving the
+  trip interrupted, with R25 repeating and the offer back at the next start, is the safe side of
+  Law 1 and is kept. Two faults: `finish()` sets the service inactive before its asynchronous
+  `BootRecordStore.clear` lands, so returning to the map just after the last alarm is dismissed can
+  offer to resume an ended trip, and Resume then finds nothing and says nothing; and `onCreate`
+  honours `EXTRA_RESUME` on every creation of an activity whose launch intent carries it, so a
+  recreation or a Recents relaunch resumes without a tap and `onStart` suppresses the offer.
+- **Recorded as FEAT-ARRIVAL-ALARM v1.2.4 (Frozen):** §3 R25 (service death) and Resume, §7 edge case,
+  revision note. No other spec changes: ADR-0015 and its gates stand (the interim stays the interim).
+- **Bug 17:** confirmed as intended (KC-317).
+
+**Code changes ordered (each with a test):**
+
+- **C1.** `CrashAlert.onProcessCrash` runs once per process: a private `AtomicBoolean` checked with
+  `compareAndSet(false, true)` before anything else; a later call returns false and calls neither
+  `readRecord` nor `raise` nor `Watchdog.schedule`. Test (in `CrashDuringTripTest` or a new
+  instrumented test): two calls with a fake `raise`; it is called once. The flag must be resettable
+  for tests only (`@VisibleForTesting internal fun resetForTest()`).
+- **C2.** `CrashAlert` KDoc and the PR text state the real bound: "at most 1 s to read the record,
+  plus up to 1.7 s for `Notifications.clearOthers`; about 3 s in all". No behaviour change.
+- **C3.** The offer appears only when a resume would restore a trip: `ResumeOffer.shouldOffer(record,
+  serviceRunning, resumable)` with `resumable` true when `TripStore.activeTrip` exists and
+  `TripRecords.toStops(...)` has a stop with `isLive && hasActiveAlarm`, the same predicate as
+  `TripService.restore()` (move it into one shared function in `feature/trip/platform` and call it from
+  both). `InterruptedTrip.pending` returns the record only then. It changes nothing in the boot record
+  or the watchdog. JVM test in `ResumeOfferTest`: armed record, no service, `resumable = false` gives no
+  offer; `true` gives the offer.
+- **C4.** `EXTRA_RESUME` is honoured only on a fresh launch: in `onCreate`, compute
+  `resumeLaunch = savedInstanceState == null && intent.getBooleanExtra(EXTRA_RESUME, false) &&
+  (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0`; send `ACTION_RESUME` only when it
+  is true; in `onStart`, skip the offer check only on the first `onStart` after such a launch (clear the
+  flag there). As a pure function (`ResumeLaunch.honour(hasExtra, restored, fromHistory)`) with a JVM
+  truth-table test.
+
+Status `spec-updated`; `both` when C1 to C4 are in CI. QA-PLAN 17.5 on the owner's phone is still
+required before the Play release.

@@ -6667,6 +6667,110 @@ claims:
     investigation: technical-architecture
 ```
 
+## EVD-111
+
+Numbered EVD-111 and KC-315 to KC-317 because parallel bug-bash branches add entries; the lead
+renumbers on merge.
+
+```yaml
+id: EVD-111
+type: decision
+source: >
+  Owner-proxy review (ADR-0001) of DIV-031 on m8/bugbash, 2026-12-17: CrashAlert, CrashGuard,
+  ResumeOfferState, MainActivity (onCreate, onStart), TripService (begin, resume, restore,
+  finish), Watchdog, InterruptedNotifier and Notifications.clearOthers at 49147fa; FEAT-ARRIVAL-ALARM
+  v1.2.3; ADR-0015 v0.1.0; STD-TESTING rule 8; QA-PLAN 17.5; RadiusPolicy (Policies.kt). The
+  owner's statement of 2026-12-17 that bug 14 was seen on a foldable emulator and that no physical
+  foldable is available.
+claims:
+  - id: KC-315
+    statement: >
+      DIV-031 ruled. Both additions are ratified as FEAT-ARRIVAL-ALARM v1.2.4 (Frozen); they only
+      make the alert earlier and the resume easier to reach, and R5 holds. (a) CrashAlert is safe
+      in a dying process: it runs only when this process holds the trip service, reads the
+      device-protected TripBootRecord through DataStore (its own IO scope, so runBlocking on the
+      main thread cannot deadlock and the 1 s timeout works), posts R25 with the same notification
+      ID the watchdog uses (one notification, re-alerting, never two), and re-sets the same
+      PendingIntent, which replaces the pending 90 s watchdog with the 9-minute repeat, so there
+      is no second alert at 90 s. A posted notification outlives the process and the system plays
+      it, so the alert does not depend on the app surviving. Two corrections: the bound is not
+      1 s, because InterruptedNotifier.raise first waits for other notifications to clear (up to
+      1.5 s plus 0.2 s), so about 3 s in all, still under the 5 s input timeout; and nothing stops
+      it running twice when two threads crash together. (b) The launch offer meets R5 (only a tap
+      resumes), the F1 flow (resume() clears R25 and begin() sets a fresh watchdog) and Law 1 (the
+      alert is unchanged; the offer is extra). Two gaps: an offer can appear for a trip that has
+      just ended, because finish() clears the boot record asynchronously after the service reports
+      inactive, and Resume then silently finds nothing; and MainActivity honours EXTRA_RESUME on
+      every onCreate, so a recreation or a Recents relaunch of an activity first opened from the
+      R25 button resumes without a tap and suppresses the offer. Four code changes ordered (C1 to
+      C4, DIV-031 Notes).
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-111, EVD-110]
+    investigation: technical-architecture
+    notes: >
+      Not verified on a device: whether Android blocks the watchdog's background broadcast after
+      two crashes within a minute (the "bad process" rule). If it does, the crash-time R25 is what
+      still reaches the user, which is a further reason for (a).
+  - id: KC-316
+    statement: >
+      ADR-0015 release gate (b) has not tripped: it needs a process crash with a trip armed on a
+      real device of the STD-TESTING rule 8 matrix, and bug 14 was seen only on a foldable
+      emulator (owner, 2026-12-17). Correction to the record: a real device is available. The
+      owner's Nothing A142 (Android 16) is a rule 8 device, and QA-PLAN 17.5 can run on it by
+      resizing the display with adb shell wm size, so 17.5 is a check to run before the Play
+      release, not one that waits for a foldable. A crash there trips gate (b).
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-111, EVD-110]
+    investigation: technical-architecture
+  - id: KC-317
+    statement: >
+      Bug 17 confirmed as intended: RadiusPolicy.suggest gives Road 10 percent of the trip, kept
+      between 2 and 10 km and at most half the trip, so 10 km with a known location means a trip of
+      100 km or more; if the reporter's trip was shorter, the bug is reopened.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-111, EVD-110]
+    investigation: technical-architecture
+```
+
+## EVD-112
+
+```yaml
+id: EVD-112
+type: observation
+source: >
+  The lead's check of the redeployed gateway over HTTPS, 2026-12-17: image kairos-gateway:6a99f68,
+  built in CI run 49820149256 from the backend tree at 6a99f68 (no backend change since on
+  m8/bugbash; the open-path trip change, 77d8613, is in it). Test coordinates and a public place
+  name only; no user data.
+claims:
+  - id: KC-318
+    statement: >
+      The redeployed gateway carries the DIV-028 changes and they work. GET /health returns 200. A
+      4-pin foot POST /v1/route/multi with optimise returns the order [3,0,2,1] at 2,814 m, against
+      3,073 m for the given order, so the open path is shorter and not longer than the user's
+      order (ADR-0012 v0.2.0). A search for ISKCON biased to Mumbai lists the two Juhu results
+      first (FEAT-PLACE-SEARCH v1.3.0, local-first with R4's far places).
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-112]
+    investigation: technical-architecture
+    notes: >
+      One check of each on one day, reported by the lead. The device checks of DIV-028 (QA-PLAN)
+      remain.
+  - id: KC-319
+    statement: >
+      DIV-028 is closed (status both). Its rule (items in CI, R1 to R4 in CI, and the gateway
+      redeployed with R4 and the open-path trip change) is met by EVD-107 and KC-318; the specs
+      were patched and Frozen with the ruling of 2026-12-16 (KC-304).
+    status: fact
+    confidence: 90
+    evidence_ids: [EVD-112, EVD-107, EVD-106]
+    investigation: technical-architecture
+```
+
 ## Open Questions and Gaps (per OV-000 gap detection)
 
 Ranked by how much they block downstream work.

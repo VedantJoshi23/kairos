@@ -1,13 +1,13 @@
 ---
 id: FEAT-ARRIVAL-ALARM
 title: "Kairos — Feature: Arrival Alarm"
-version: 1.2.3
+version: 1.2.4
 status: Frozen
 owner: Vedant Joshi
 reviewers:
   - Owner proxy (ADR-0001)
 created: 2026-11-02
-updated: 2026-12-16
+updated: 2026-12-17
 milestone: M6
 category: Features
 priority: Critical
@@ -42,6 +42,8 @@ complexity: High
 
 ## Feature: Arrival Alarm
 
+> **v1.2.4 is Frozen** (2026-12-17, DIV-031, KC-315): a crash in the trip's process raises R25 at once, and every start of the app offers to resume an interrupted trip.
+>
 > **v1.2.2 is Frozen** (2026-12-16, DIV-028, KC-304): the first alarm's starting distance before a fix, and one R4 dialog for several stops.
 >
 > **v1.2.1 was Frozen** (2026-12-15, DIV-026, KC-282): a low alarm volume now warns. Pre-approved by the owner proxy in EVD-101.
@@ -99,8 +101,8 @@ add no module dependency.
 - [ ] **Arrival:** the foreground service rings on USAGE_ALARM, **looping until dismissed**, with the Law 14 vibration **repeating until dismissal** and a full-screen or heads-up visual.
 - [ ] **R3 (location lost near destination):** a distinct alert with the same looping audio, repeating vibration and visual. Never the arrival ring.
 - [ ] **R25 (restart):** with a trip armed, a **FLAG_INSISTENT** 'Trip alarm interrupted' notification (naming up to 5 armed stops from TripBootRecord, v1.1.0) rings **before unlock**, looping, with repeating vibration and a visual, including under DND set to 'alarms allowed' and on the lock screen.
-- [ ] **R25 (service death):** a stale heartbeat (DISC-DATA-MODEL v1.2.0 fail-safe reading; *(v1.2.3)* the two readings of v1.5.3) raises the same alert within the S3-measured bound. *(v1.2.2, DIV-030)* Until S3 reports, the bound is provisional: **within 3 minutes of the last heartbeat** with the device awake or in light Doze, and **within 10 minutes** in deep Doze or battery saver (S3's acceptance criterion). This covers a crash anywhere in the app's process (map, UI or service) while the service shares it.
-- [ ] **Resume:** resuming after R25 always takes a user action in the foreground. There is no automatic restart (R5). TripResumed is published then.
+- [ ] **R25 (service death):** a stale heartbeat (DISC-DATA-MODEL v1.2.0 fail-safe reading; *(v1.2.3)* the two readings of v1.5.3) raises the same alert within the S3-measured bound. *(v1.2.2, DIV-030)* Until S3 reports, the bound is provisional: **within 3 minutes of the last heartbeat** with the device awake or in light Doze, and **within 10 minutes** in deep Doze or battery saver (S3's acceptance criterion). This covers a crash anywhere in the app's process (map, UI or service) while the service shares it. *(v1.2.4, DIV-031)* When that process ends on an uncaught JVM exception while it runs the trip service, the crash handler raises the same alert at once, before the process ends, and re-sets the watchdog to the repeat period, so the alert keeps repeating until the trip is resumed or ended. The step reads only the device-protected TripBootRecord, runs at most once per process, never throws, and is bounded (at most 1 s to read the record, plus the existing wait for the app's other notifications to clear; about 3 s in all). It comes before the crash report is written. The stale-heartbeat watchdog stays the backstop for every crash it cannot cover (a native crash, a kill, a hang).
+- [ ] **Resume:** resuming after R25 always takes a user action in the foreground. There is no automatic restart (R5). TripResumed is published then. *(v1.2.4, DIV-031)* Besides 'Open Kairos to resume' on the R25 alert, every start of the app while the TripBootRecord is armed, no trip service runs and the stored trip still has a stop with an active alarm (what a resume would restore) shows a **'Resume your trip?'** dialog, ahead of the crash-report sheet. It names the destination or the armed stops and says the alarms are off until the trip resumes. 'Resume trip' resumes it; 'Not now' leaves it interrupted (R25 keeps repeating) and the offer returns at the next start. A relaunch from Recents or an activity recreation never resumes by itself; only a fresh launch from the R25 alert's own button, or a tap on the offer, does.
 - [ ] **Snooze** (DOM-TRIP Invariant 12): a fixed **2 minutes**, not user-extendable in the MVP. The same alert re-rings when it ends, regardless of distance. A snoozed alarm stays armed for R2, R24 and R25. A restart during snooze raises R25.
 - [ ] Dismissing one alarm leaves the others armed. The session ends only after the last one is dismissed or the user ends the trip (R2).
 - [ ] 3 hours without progress raises a notification prompt. It never auto-ends a trip with an armed alarm (R24).
@@ -141,6 +143,7 @@ add no module dependency.
 - Overnight OS update: R25 before unlock.
 - Precise permission revoked mid-trip: R25.
 - *(v1.2.3)* The map or UI crashes during a trip (DIV-030): the process and the trip service stop with it; R25 rings within the R25 (service death) bound, and resuming takes a user action (R5). On API 30+ the next start records the exit reason in the safety log (STD-OBSERVABILITY rule 5).
+- *(v1.2.4)* A JVM exception during a trip (DIV-031, bug 14: a map style used after a newer one began loading): R25 is raised from the crash handler at once; reopening the app by its icon offers 'Resume your trip?' before the crash report.
 - A restart during snooze: R25.
 - Force-stop: a known limit (TD6). The next launch reports the interrupted trip.
 - Starting a real trip during a demo ends the demo first (FEAT-DEMO-TRIP).
@@ -186,3 +189,5 @@ Result: passes (KC-166).
 
 *Revision 1.2.2 (2026-12-16, patch): from the release 1.0.0 bug bash (DIV-028, KC-295). The first alarm starts at the low end of the mode's band before a fix and follows the suggestion until touched (R22: no hidden default); a multi-stop arming asks R4 once, listing each stop with its own arrival distance. The per-alarm check, R17 and the 0.2–50 km range are unchanged. Approved by the owner proxy and Frozen (KC-304, EVD-106).*
 *Revision 1.2.3 (2026-12-16): R25 (service death) gains a provisional bound and an edge case for a map or UI crash taking the trip service down (DIV-030; ADR-0005 v1.1.0; DISC-DATA-MODEL v1.5.3). No automatic restart; R5 unchanged. Approved by the owner proxy (ADR-0001) and Frozen (KC-309).*
+
+*Revision 1.2.4 (2026-12-17, patch): from the foldable QA (bug 14, DIV-031). R25 (service death) is also raised at once from the crash handler when the trip's process dies on a JVM exception, and every start of the app offers to resume an interrupted trip ahead of the crash report. Both only make the alert earlier and the resume easier to reach; resuming is still the user's tap (R5) and the watchdog stays the backstop. Approved by the owner proxy (ADR-0001) and Frozen (KC-315, EVD-111).*
