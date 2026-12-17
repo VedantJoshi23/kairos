@@ -86,6 +86,9 @@ internal class CrashSheetState {
         report = if (saved?.getBoolean(KEY_CLOSED) == true) null else CrashGuard.lastCrash(context)
     }
 
+    /** The report to show: none while an interrupted trip's resume offer is up (bug 14). */
+    fun shown(offerPending: Boolean): String? = if (offerPending) null else report
+
     fun save(out: Bundle) = out.putBoolean(KEY_CLOSED, report == null)
 
     /** After Settings › Crash reports › Delete the report is gone: so is the sheet. */

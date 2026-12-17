@@ -531,7 +531,6 @@ private const val GRID_SOURCE = "kairos-grid"
 
 /** The tactical skin's live grid: about eight lines across the view, at a round spacing. */
 private fun drawGrid(map: MapLibreMap, style: Style, show: Boolean) {
-    if (!style.isFullyLoaded) return
     val existing = style.getSourceAs<GeoJsonSource>(GRID_SOURCE)
     if (!show) {
         existing?.setGeoJson(FeatureCollection.fromFeatures(emptyList()))

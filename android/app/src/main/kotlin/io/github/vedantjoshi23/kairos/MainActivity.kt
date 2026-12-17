@@ -223,7 +223,7 @@ class MainActivity : ComponentActivity() {
                         composable("map") {
                             // Owned by the activity, so Dismiss and Delete hold when Settings returns here (QA F3).
                             LaunchedEffect(Unit) { crashSheet.dropIfDeleted(this@MainActivity) }
-                            val report = crashSheet.report
+                            val report = crashSheet.shown(offerPending = resumeOffer.record.value != null)
                             AppRoot(
                                 style = style.getOrNull(),
                                 styleError = when {
@@ -236,12 +236,9 @@ class MainActivity : ComponentActivity() {
                                 flat = flat,
                                 onOpenSettings = { nav.navigate(SettingsRoutes.ROOT) },
                             )
-                            val offer = resumeOffer.record.value
-                            // A trip that started meanwhile ends the offer.
-                            LaunchedEffect(offer, TripService.active.collectAsState().value) { if (TripService.active.value) resumeOffer.clear() }
-                            offer?.let { ResumeOfferDialog(it, onResume = ::resumeInterruptedTrip, onLater = { resumeOffer.clear() }) }
+                            ResumeOfferHost(resumeOffer, tripActive = TripService.active.collectAsState().value, onResume = ::resumeInterruptedTrip)
                             // The report waits behind the offer: it is never the only thing shown after a crash.
-                            report?.takeIf { offer == null }?.let { r ->
+                            report?.let { r ->
                                 CrashSheet(
                                     report = r,
                                     onView = {
@@ -508,7 +505,8 @@ class MainActivity : ComponentActivity() {
         // form's suggestion read the user's position again (bug 15). Nothing is asked; no trip, no new prompt.
         LaunchedEffect(Unit) { destination?.let { camera = CameraRequest.Reveal(it.lat, it.lon) } }
         LaunchedEffect(disclosed) {
-            if (disclosed && !tripActive && me == null && destination != null) findFix(location, ctx)?.let { me = it }
+            if (!disclosed || tripActive) return@LaunchedEffect
+            if (me == null && destination != null) findFix(location, ctx)?.let { me = it }
         }
 
         // FEAT-GUIDED-TOUR: opt-in only. A trip, search, a pin or a dialog ends it; a request from Settings starts it.

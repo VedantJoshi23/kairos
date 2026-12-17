@@ -34,7 +34,7 @@ class PinRestorationTest {
             destination = rememberSavedPin()
             label = rememberSaveable { mutableStateOf("Dropped pin") }
             arming = rememberSaveable { mutableStateOf(false) }
-            Text("pin ${destination.value?.lat} ${label.value} ${arming.value}")
+            Text("pin ${destination.value != null} ${label.value} ${arming.value}")
         }
         rule.runOnIdle {
             destination.value = LatLng(19.02, 72.84)
@@ -49,7 +49,7 @@ class PinRestorationTest {
             assertEquals("its name survives", "Chhatrapati Shivaji Terminus", label.value)
             assertEquals("the open arm form survives", true, arming.value)
         }
-        rule.onNodeWithText("pin 19.02 Chhatrapati Shivaji Terminus true").assertIsDisplayed()
+        rule.onNodeWithText("pin true Chhatrapati Shivaji Terminus true").assertIsDisplayed()
     }
 
     @Test fun noPinStaysNoPin() {

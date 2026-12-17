@@ -4,6 +4,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -44,4 +45,11 @@ internal fun ResumeOfferDialog(record: TripBootRecord, onResume: () -> Unit, onL
         confirmButton = { TextButton(onClick = onResume, modifier = Modifier.testTag(RESUME_OFFER_RESUME_TAG)) { Text("Resume trip") } },
         dismissButton = { TextButton(onClick = onLater) { Text("Not now") } },
     )
+}
+
+/** Shows the offer while there is one, and drops it once a trip is running (a resume, or a trip started by hand). */
+@Composable
+internal fun ResumeOfferHost(state: ResumeOfferState, tripActive: Boolean, onResume: () -> Unit) {
+    LaunchedEffect(tripActive) { if (tripActive) state.clear() }
+    state.record.value?.let { ResumeOfferDialog(it, onResume = onResume, onLater = state::clear) }
 }
