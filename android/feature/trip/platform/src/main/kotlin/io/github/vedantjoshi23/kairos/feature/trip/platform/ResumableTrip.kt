@@ -7,7 +7,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.Stop
 
 /**
  * The one answer to "would a resume restore a trip?": the stored active trip has a stop that is live and holds an
- * active alarm. [TripService]'s restore and the launch offer ([io.github.vedantjoshi23.kairos.feature.trip.platform.boot.InterruptedTrip])
+ * active alarm. [TripService]'s restore and the launch offer ([InterruptedTrip])
  * both use it, so the app never offers a resume that would find nothing (DIV-031 C3).
  */
 internal object ResumableTrip {
