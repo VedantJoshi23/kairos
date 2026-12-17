@@ -339,18 +339,15 @@ class TripService : LifecycleService() {
 
     /** The stored trip as a session, or null when there is none with an active alarm. */
     private suspend fun restore(): Pair<TripSession, List<TripEffect>>? {
-        val stored = TripStore.activeTrip(this) ?: return null
-        val stops = TripRecords.toStops(stored, System.currentTimeMillis(), SystemClock.elapsedRealtime())
-        return stops.takeIf { all -> all.any { it.isLive && it.hasActiveAlarm } }?.let {
-            TripSession.restore(
-                TripId(stored.trip.id),
-                TravelMode.valueOf(stored.trip.mode),
-                it,
-                SystemClock.elapsedRealtime(),
-                r3SpeedCapMps = stored.trip.r3SpeedCapMps,
-                clock = elapsedClock,
-            )
-        }
+        val (stored, stops) = ResumableTrip.load(this, System.currentTimeMillis(), SystemClock.elapsedRealtime()) ?: return null
+        return TripSession.restore(
+            TripId(stored.trip.id),
+            TravelMode.valueOf(stored.trip.mode),
+            stops,
+            SystemClock.elapsedRealtime(),
+            r3SpeedCapMps = stored.trip.r3SpeedCapMps,
+            clock = elapsedClock,
+        )
     }
 
     private suspend fun nothingToResume() {

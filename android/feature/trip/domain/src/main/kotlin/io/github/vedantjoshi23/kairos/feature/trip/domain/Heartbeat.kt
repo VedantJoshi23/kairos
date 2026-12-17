@@ -85,7 +85,18 @@ object HeartbeatPolicy {
  * runs in this process means the service died without ending the trip (a crash, a kill). The offer
  * is independent of the crash report and of the R25 notification, so reopening the app by its icon
  * always shows it. It never starts anything itself: resume is a foreground user action (R5, R25).
+ * [resumable] says a resume would restore a trip (the stored trip has a live stop with an active alarm), so
+ * the offer is never made for a trip that has ended (DIV-031 C3).
  */
 object ResumeOffer {
-    fun shouldOffer(record: TripBootRecord?, serviceRunning: Boolean): Boolean = record != null && record.armed && !serviceRunning
+    fun shouldOffer(record: TripBootRecord?, serviceRunning: Boolean, resumable: Boolean): Boolean =
+        record != null && record.armed && !serviceRunning && resumable
+}
+
+/**
+ * Whether the launch intent's resume extra is honoured (DIV-031 C4): only on a fresh launch, so a recreation
+ * (saved state) or a relaunch from Recents never resumes a trip without a tap.
+ */
+object ResumeLaunch {
+    fun honour(hasExtra: Boolean, restored: Boolean, fromHistory: Boolean): Boolean = hasExtra && !restored && !fromHistory
 }

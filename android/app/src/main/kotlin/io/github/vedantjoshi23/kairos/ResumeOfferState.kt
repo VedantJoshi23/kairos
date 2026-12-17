@@ -21,9 +21,9 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.TripBootRecord
 internal class ResumeOfferState {
     val record: MutableState<TripBootRecord?> = mutableStateOf(null)
 
-    /** Offers when an armed trip has no service in this process; clears the offer otherwise. */
+    /** Offers when an armed trip has no service in this process; clears the offer otherwise. [stored] is already filtered by [InterruptedTrip.pending] to a trip a resume would restore. */
     fun update(stored: TripBootRecord?, serviceRunning: Boolean) {
-        record.value = stored?.takeIf { ResumeOffer.shouldOffer(it, serviceRunning) }
+        record.value = stored?.takeIf { ResumeOffer.shouldOffer(it, serviceRunning, resumable = true) }
     }
 
     fun clear() {

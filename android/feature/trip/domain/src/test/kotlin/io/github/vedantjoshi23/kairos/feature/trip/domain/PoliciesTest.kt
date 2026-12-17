@@ -34,6 +34,16 @@ class PoliciesTest {
         assertEquals(RadiusPolicy.suggest(1_400.0, TravelMode.WALK), RadiusPolicy.initialFor(1_400.0, TravelMode.WALK))
     }
 
+    /** Bug 17: the owner's 7.3 km straight-line trip is 2 km by road and rail, whichever way the default is computed. */
+    @Test
+    fun aSevenPointThreeKmTripDefaultsToTwoKmByRoadAndRail() {
+        listOf(TravelMode.ROAD, TravelMode.RAIL).forEach { m ->
+            assertEquals(2_000.0, RadiusPolicy.suggest(7_300.0, m))
+            assertEquals(2_000.0, RadiusPolicy.initialFor(7_300.0, m))
+        }
+        TravelMode.entries.forEach { m -> assertTrue(RadiusPolicy.initialFor(7_300.0, m) < 10_000.0) }
+    }
+
     @Test
     fun suggestionScalesWithModeAndStaysOutsideTheStart() {
         assertEquals(10_000.0, RadiusPolicy.suggest(400_000.0, TravelMode.RAIL))

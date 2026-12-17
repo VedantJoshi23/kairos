@@ -1,6 +1,8 @@
 package io.github.vedantjoshi23.kairos
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,6 +82,24 @@ class SearchModeSemanticsTest {
         assertTrue("the mode button sits inside the field", button.top >= field.top && button.bottom <= field.bottom)
         choose("Rail", "Road")
         rule.onNodeWithText("Search stops and places").assertExists()
+    }
+
+    /** Bug 20: on a tablet the results are not a narrow strip; they span the panel and are never narrower than the field. */
+    @Test fun resultsSpanTheWidePanelAndAreNotNarrowerThanTheField() {
+        rule.setContent {
+            KairosTheme {
+                val places = remember { PlaceSearch(port) }
+                Box(androidx.compose.ui.Modifier.requiredWidth(1200.dp)) {
+                    ModeSearchPanel(places, TravelMode.RAIL, {}, { null }, { null }, onPick = {}, onClose = {})
+                }
+            }
+        }
+        rule.onNode(hasSetTextAction()).performTextInput("ankleshwar")
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Ankleshwar Junction").fetchSemanticsNodes().isNotEmpty() }
+        val field = rule.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
+        val row = rule.onNodeWithText("Ankleshwar Junction").getUnclippedBoundsInRoot()
+        assertTrue("results (${row.width}) are at least as wide as the field (${field.width})", row.width >= field.width)
+        assertTrue("results use more than half the width (${row.width})", row.width > 600.dp)
     }
 
     @Test fun aModeChangeReRanksInPlaceAndAsksAgainOnlyForABoostQuery() {

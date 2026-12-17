@@ -233,6 +233,36 @@ class CommuteModeSemanticsTest {
         rule.onNodeWithText("8 km").assertExists()
     }
 
+    /** Bug 17: a 7.3 km trip with the location known is 2 km in Road and Rail (10% floored at the band), never 10 km. */
+    @Test
+    fun aShortRoadTripWithAKnownLocationDefaultsToTwoKm() {
+        show { ArmTripSheet("Dropped pin", armContext(7_300.0), initialMode = TravelMode.ROAD, onModeChange = {}, onStart = { _, _, _, _ -> }, onFix = {}, onCancel = {}) }
+        rule.onNodeWithText("2 km").assertExists()
+        rule.onAllNodesWithText("10 km").assertCountEquals(0)
+    }
+
+    @Test
+    fun aShortRailTripWithAKnownLocationDefaultsToTwoKm() {
+        show { ArmTripSheet("Dropped pin", armContext(7_300.0), initialMode = TravelMode.RAIL, onModeChange = {}, onStart = { _, _, _, _ -> }, onFix = {}, onCancel = {}) }
+        rule.onNodeWithText("2 km").assertExists()
+        rule.onAllNodesWithText("10 km").assertCountEquals(0)
+    }
+
+    /** Bug 17: switching mode after the sheet is open (untouched alarm) follows the suggestion, never 10 km at 7.3 km. */
+    @Test
+    fun switchingModeOnAShortTripNeverShowsTenKm() {
+        show {
+            var m by remember { mutableStateOf<TravelMode?>(null) }
+            ArmTripSheet("Dropped pin", armContext(7_300.0), initialMode = m, onModeChange = { m = it }, onStart = { _, _, _, _ -> }, onFix = {}, onCancel = {})
+        }
+        listOf("Road", "Rail", "Walk", "Cycle", "Road").forEach { label ->
+            rule.onNode(hasText(label) and isSelectable()).performScrollTo().performClick()
+            rule.waitForIdle()
+            rule.onAllNodesWithText("10 km").assertCountEquals(0)
+        }
+        rule.onNodeWithText("2 km").assertExists()
+    }
+
     @Test
     fun anEditedFirstAlarmIsNeverOverwrittenByTheSuggestion() {
         var distance by mutableStateOf<Double?>(null)

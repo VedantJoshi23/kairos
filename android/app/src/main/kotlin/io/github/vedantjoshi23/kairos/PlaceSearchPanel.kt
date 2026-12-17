@@ -68,7 +68,7 @@ import io.github.vedantjoshi23.kairos.feature.places.domain.PlaceSearch
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 import io.github.vedantjoshi23.kairos.feature.trip.ui.TravelModeIconButton
 
-/** The field and the results never grow past this, so in landscape search stays a column at the start edge. */
+/** The field never grows past this; the results list takes the panel's full width so a tablet does not leave them in a narrow strip (bug 20). */
 private val SEARCH_PANEL_MAX = 560.dp
 
 /**
@@ -130,11 +130,11 @@ fun PlaceSearchPanel(
             Modifier.fillMaxSize().statusBarsPadding().displayCutoutPadding().navigationBarsPadding().imePadding()
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
         ) {
-            Column(Modifier.widthIn(max = SEARCH_PANEL_MAX).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it.take(MAX_QUERY_CHARS) },
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    modifier = Modifier.widthIn(max = SEARCH_PANEL_MAX).fillMaxWidth().focusRequester(focus),
                     singleLine = true,
                     placeholder = { Text(placeholder, maxLines = 1) },
                     shape = MaterialTheme.shapes.extraLarge,

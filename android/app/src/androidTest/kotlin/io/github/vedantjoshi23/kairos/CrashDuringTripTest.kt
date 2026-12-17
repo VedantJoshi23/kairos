@@ -23,8 +23,10 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.AlarmPlan
 import io.github.vedantjoshi23.kairos.feature.trip.domain.StopId
 import io.github.vedantjoshi23.kairos.feature.trip.domain.StopPlan
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
+import io.github.vedantjoshi23.kairos.feature.trip.domain.TripBootRecord
 import io.github.vedantjoshi23.kairos.feature.trip.platform.ErrandIntents
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
+import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.CrashAlert
 import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.Watchdog
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -96,6 +98,7 @@ class CrashDuringTripTest {
         if (Build.VERSION.SDK_INT >= 33) ui.grantRuntimePermission(pkg, Manifest.permission.POST_NOTIFICATIONS)
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
+        CrashAlert.resetForTest()
         endAnyTrip()
     }
 
@@ -106,6 +109,20 @@ class CrashDuringTripTest {
         context.getSystemService(NotificationManager::class.java).cancelAll()
         CrashGuard.clear(context)
         runBlocking { BootRecordStore.clear(context) }
+    }
+
+    /** DIV-031 C1: two threads crashing together raise R25 once; the second call touches nothing. */
+    @Test
+    fun theCrashAlertRunsOncePerProcess() {
+        var raised = 0
+        var reads = 0
+        val record = TripBootRecord("t", armed = true, destinationLabel = "Home", alarmStates = listOf("ARMED"), heartbeat = null)
+        val first = CrashAlert.onProcessCrash(context, serviceRunning = true, readRecord = { reads++; record }, raise = { raised++ })
+        val second = CrashAlert.onProcessCrash(context, serviceRunning = true, readRecord = { reads++; record }, raise = { raised++ })
+        assertTrue(first)
+        assertEquals(false, second)
+        assertEquals("raise ran once", 1, raised)
+        assertEquals("the record was read once", 1, reads)
     }
 
     @Test

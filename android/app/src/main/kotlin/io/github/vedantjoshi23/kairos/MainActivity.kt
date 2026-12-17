@@ -76,6 +76,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightFinding
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightInput
 import io.github.vedantjoshi23.kairos.feature.trip.domain.PreflightItem
 import io.github.vedantjoshi23.kairos.feature.trip.domain.RadiusPolicy
+import io.github.vedantjoshi23.kairos.feature.trip.domain.ResumeLaunch
 import io.github.vedantjoshi23.kairos.feature.trip.domain.TravelMode
 import io.github.vedantjoshi23.kairos.feature.trip.platform.AlarmActivity
 import io.github.vedantjoshi23.kairos.feature.trip.platform.AppForeground
@@ -149,6 +150,9 @@ class MainActivity : ComponentActivity() {
         crashSheet.save(outState)
     }
 
+    /** This launch carries the resume extra and honours it (DIV-031 C4); the first onStart skips the offer check, then clears it. */
+    private var resumingThisLaunch = false
+
     /** The trip notification's "End trip" asked for the "End this trip?" dialog (TripService.ACTION_CONFIRM_END). */
     private var confirmEndFromNotification by mutableStateOf(false)
 
@@ -163,7 +167,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         confirmEndFromNotification = savedInstanceState == null && asksToConfirmEnd(intent)
-        if (intent.getBooleanExtra(AlarmActivity.EXTRA_RESUME, false)) {
+        // DIV-031 C4: the extra is honoured on a fresh launch only, never on a recreation or a relaunch from Recents.
+        resumingThisLaunch = ResumeLaunch.honour(
+            hasExtra = intent.getBooleanExtra(AlarmActivity.EXTRA_RESUME, false),
+            restored = savedInstanceState != null,
+            fromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0,
+        )
+        if (resumingThisLaunch) {
             // Resume after an interruption is always a foreground user action (R25, R5).
             startTripService(Intent(this, TripService::class.java).setAction(TripService.ACTION_RESUME))
         }
@@ -266,8 +276,10 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         // An armed trip with no service in this process: the service died without ending it (a crash or a kill).
-        // Not while this very launch is resuming it ([AlarmActivity.EXTRA_RESUME]); a trip starting clears the offer.
-        if (!intent.getBooleanExtra(AlarmActivity.EXTRA_RESUME, false)) {
+        // Not on the first start of a launch that is itself resuming it ([AlarmActivity.EXTRA_RESUME]); a trip starting clears the offer.
+        if (resumingThisLaunch) {
+            resumingThisLaunch = false
+        } else {
             lifecycleScope.launch {
                 val stored = InterruptedTrip.pending(applicationContext)
                 resumeOffer.update(stored, serviceRunning = TripService.active.value)
@@ -361,6 +373,9 @@ class MainActivity : ComponentActivity() {
         var arming by rememberSaveable { mutableStateOf(false) }
         var locating by remember { mutableStateOf(false) }
         var following by remember { mutableStateOf(true) }
+        // Bug 19: a trip just started from the arm or plan form shows "You" and the destination together; the follow camera
+        // would zoom onto "You" on the first fix, so following waits for the locate button (DIV-032).
+        var holdStartFrame by remember { mutableStateOf(false) }
         var mapError by remember { mutableStateOf<Throwable?>(null) }
         var showCredits by remember { mutableStateOf(false) }
         var permanentlyDenied by remember { mutableStateOf(false) }
@@ -483,7 +498,8 @@ class MainActivity : ComponentActivity() {
         // during a trip, and only until the user pans, so a new pin can be planned (EVD-077).
         LaunchedEffect(tripActive, simulating) {
             if (!tripActive && !simulating) return@LaunchedEffect
-            following = tripActive
+            following = tripActive && !holdStartFrame
+            if (!tripActive) holdStartFrame = false
             // Cancellation (trip ended, composition left) is normal, not a crash: rethrow it.
             try {
                 location.fixes(tripActive = false).collect { fix ->
@@ -798,6 +814,7 @@ class MainActivity : ComponentActivity() {
                                 arming = false
                                 destination = null
                                 scope.launch { settings.setPinHintDone() }
+                                holdStartFrame = me != null
                                 camera = me?.let { CameraRequest.Fit(listOf(it.position.lat to it.position.lon, dest.lat to dest.lon), settle = true) }
                                     ?: CameraRequest.Center(dest.lat, dest.lon, 12.0)
                             } else {
@@ -828,6 +845,7 @@ class MainActivity : ComponentActivity() {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         errand.clear()
                         scope.launch { settings.setPinHintDone() }
+                        holdStartFrame = me != null
                         camera = CameraRequest.Fit(listOfNotNull(me?.position?.let { it.lat to it.lon }) + stops.map { it.position.lat to it.position.lon }, settle = true)
                     } else {
                         scope.launch { snackbar.showSnackbar("Couldn't start the trip. Try again.", duration = SnackbarDuration.Long) }

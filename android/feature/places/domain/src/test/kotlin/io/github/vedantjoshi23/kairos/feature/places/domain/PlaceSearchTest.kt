@@ -2,6 +2,7 @@ package io.github.vedantjoshi23.kairos.feature.places.domain
 
 import io.github.vedantjoshi23.kairos.core.kernel.LatLng
 import io.github.vedantjoshi23.kairos.feature.places.api.Place
+import io.github.vedantjoshi23.kairos.feature.places.api.SearchBoost
 import io.github.vedantjoshi23.kairos.feature.places.api.SearchNotice
 import io.github.vedantjoshi23.kairos.feature.places.api.SearchOutcome
 import io.github.vedantjoshi23.kairos.feature.places.api.SearchSource
@@ -39,6 +40,17 @@ class PlaceSearchTest {
         assertEquals(SearchOutcome("cafe", listOf(cafe), SearchSource.ONLINE, "Search by Photon", null), out)
         // Law 5: the bias leaves the module coarsened to about 1 km.
         assertEquals("cafe" to LatLng(28.61, 77.21), port.queries.single())
+    }
+
+    /** Bug 21: with no travel mode chosen the same coarsened bias goes out as in Rail; only the boost differs. */
+    @Test fun theBiasIsTheSameWithoutAModeAsInRail() = runBlocking<Unit> {
+        val port = FakePort(PlacesAnswer.Ok(listOf(cafe), "Search by Photon"))
+        val search = PlaceSearch(port)
+        search.search("cafe", LatLng(52.5200, 13.4050), SearchBoost.NONE)
+        search.search("cafe", LatLng(52.5200, 13.4050), SearchBoost.RAIL)
+        assertEquals(2, port.queries.size)
+        assertEquals(LatLng(52.52, 13.41), port.queries[0].second)
+        assertEquals(port.queries[0], port.queries[1])
     }
 
     @Test fun noBiasWithoutAPosition() = runBlocking<Unit> {
