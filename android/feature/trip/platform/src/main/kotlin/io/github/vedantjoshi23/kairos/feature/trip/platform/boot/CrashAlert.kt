@@ -1,0 +1,43 @@
+package io.github.vedantjoshi23.kairos.feature.trip.platform.boot
+
+import android.content.Context
+import io.github.vedantjoshi23.kairos.feature.trip.data.bootrecord.BootRecordStore
+import io.github.vedantjoshi23.kairos.feature.trip.domain.ResumeOffer
+import io.github.vedantjoshi23.kairos.feature.trip.domain.TripBootRecord
+import io.github.vedantjoshi23.kairos.feature.trip.platform.alert.InterruptedNotifier
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * An uncaught exception ends the process, and the trip service lives in it (ADR-0015 is the
+ * isolation; until then this is the interim). Bug 14: a crash during a running trip must not cost
+ * the trip silently. From the crashing thread, before the process dies, this raises R25 "Trip alarm
+ * interrupted" at once and keeps the watchdog scheduled, so the alert does not wait for the
+ * heartbeat to go stale (90 s, or 9 to 14 minutes in older builds). Reads only the device-protected
+ * record; every step is bounded and none may throw into the crash path (Law 1, STD-CODE rule 5).
+ */
+object CrashAlert {
+    private const val READ_TIMEOUT_MS = 1_000L
+
+    /** Returns true when R25 was raised. [serviceRunning] is whether this process runs the trip service. */
+    fun onProcessCrash(
+        context: Context,
+        serviceRunning: Boolean = ServiceLiveness.running,
+        readRecord: suspend () -> TripBootRecord? = { BootRecordStore.read(context) },
+        raise: (TripBootRecord) -> Unit = { InterruptedNotifier.raise(context, it.destinationLabel, it.armedStopLabels, it.armedStopCount) },
+    ): Boolean {
+        if (!serviceRunning) return false
+        val record = runCatching { runBlocking { withTimeoutOrNull(READ_TIMEOUT_MS) { readRecord() } } }.getOrNull()
+        val raised = record != null && ResumeOffer.shouldOffer(record, serviceRunning = false) &&
+            runCatching { raise(record) }.isSuccess
+        // Whatever happened above, the watchdog stays the backstop: it repeats the alert until the trip resumes or ends.
+        runCatching { Watchdog.schedule(context, if (raised) SafetyTiming.WATCHDOG_PERIOD_MS else SafetyTiming.WATCHDOG_ARMED_DELAY_MS) }
+        return raised
+    }
+}
+
+/** For the app's launch: the armed trip record, if any (device-protected storage; never throws). */
+object InterruptedTrip {
+    suspend fun pending(context: Context): TripBootRecord? =
+        runCatching { BootRecordStore.read(context)?.takeIf { it.armed } }.getOrNull()
+}

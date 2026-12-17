@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.CrashAlert
 import io.github.vedantjoshi23.kairos.settings.CrashReportSheetContent
 import io.github.vedantjoshi23.kairos.settings.shareText
 import java.io.File
@@ -29,10 +30,24 @@ object CrashGuard {
     fun install(context: Context) {
         val app = context.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            runCatching { write(app, thread.name, error) }
-            previous?.uncaughtException(thread, error)
-        }
+        Thread.setDefaultUncaughtExceptionHandler { thread, error -> onUncaught(app, thread, error, previous) }
+    }
+
+    /**
+     * Order matters (bug 14; Law 1): the trip's R25 alert first, because the process is about to end
+     * and the trip service ends with it; then the report for the next launch; then the platform's
+     * handler. Each step is isolated, so a failure in one never skips the others.
+     */
+    internal fun onUncaught(
+        app: Context,
+        thread: Thread,
+        error: Throwable,
+        previous: Thread.UncaughtExceptionHandler?,
+        alert: (Context) -> Unit = { CrashAlert.onProcessCrash(it) },
+    ) {
+        runCatching { alert(app) }
+        runCatching { write(app, thread.name, error) }
+        previous?.uncaughtException(thread, error)
     }
 
     fun record(context: Context, where: String, error: Throwable) {

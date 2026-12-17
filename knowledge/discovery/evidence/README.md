@@ -6607,6 +6607,66 @@ claims:
     investigation: technical-architecture
 ```
 
+## EVD-110
+
+Numbered EVD-110 and KC-311 to KC-314 because parallel bug-bash branches add entries; the lead
+renumbers on merge.
+
+```yaml
+id: EVD-110
+type: implementation
+source: >
+  Foldable QA bugs 14 to 17 on branch m8/bugbash: StyleGate and the pin-drop guard, CrashAlert and
+  the launch resume offer, saved pin state, FitPadding. Tests: StyleSwitchTest, CrashDuringTripTest,
+  PinRestorationTest (instrumented), ResumeOfferTest and FitPaddingTest (JVM). CI run in the final
+  report of the change. The reporter's logs are not on the build VM.
+claims:
+  - id: KC-311
+    statement: >
+      Bug 14 crash: a MapLibre Style used after a newer style began loading throws
+      IllegalStateException. PinDropAnimator held the old Style across frames and a skin switch or a
+      fold did not stop it; the listener runs outside any runCatching, so the process died. Style
+      generations (StyleGate), a per-frame isFullyLoaded check and cancellation at the switch, stop
+      and destroy fix it. Inferred from the exception text and the code (about 80 percent).
+    status: inference
+    confidence: 80
+    evidence_ids: [EVD-110]
+    investigation: technical-architecture
+  - id: KC-312
+    statement: >
+      A crash ends the trip service with the process; CrashGuard never ended or erased the trip. The
+      boot record and watchdog survive, so R25 rings in about 90 to 120 s on this branch. The only
+      resume path was the R25 notification, so reopening by icon showed the crash sheet only. Now
+      CrashAlert raises R25 at crash time and ResumeOffer offers resume at every launch with an
+      armed record and no service, before the crash sheet (DIV-031).
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-110]
+    investigation: technical-architecture
+  - id: KC-313
+    statement: >
+      Bugs 15 and 16: the pin, its name and the arm form are rememberSaveable (pin through PinSaver),
+      and a restored pin takes one fix once the disclosure is in force and brings itself into view.
+      The route-preview fit padding is FitPadding: 8 percent of the visible area, 12 to 64 dp, shrunk
+      so the box keeps 40 percent of the height; the old fixed 64 dp on all sides plus the chrome left
+      a wide 4:3 viewport almost no box. No maxZoom was changed: newLatLngBounds has none.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-110]
+    investigation: technical-architecture
+  - id: KC-314
+    statement: >
+      Bug 17 is intended behaviour: RadiusPolicy.suggest gives Road 10 percent of the trip distance
+      between 2 and 10 km and at most half the trip, so 10 km appears for trips of 100 km or more with
+      the location known. With no fix the first alarm is the low end of the band (2 km in Road, never a
+      hidden 10 km, R22), and "You" is drawn only from the held fix, so the arm form's distance is null
+      exactly when no location is shown. No code change.
+    status: fact
+    confidence: 80
+    evidence_ids: [EVD-110]
+    investigation: technical-architecture
+```
+
 ## Open Questions and Gaps (per OV-000 gap detection)
 
 Ranked by how much they block downstream work.

@@ -156,15 +156,15 @@ internal class PinDropAnimator {
     private var lastKey: Pair<Double, Double>? = null
     private var running: List<ValueAnimator> = emptyList()
 
-    fun onOverlays(style: Style, overlays: List<Overlay>, animate: Boolean) {
+    fun onOverlays(style: Style, overlays: List<Overlay>, animate: Boolean, current: () -> Boolean = { true }) {
         val pin = overlays.firstOrNull { it.id == DESTINATION_ID && it.kind == Overlay.Kind.DESTINATION }
         val key = pin?.let { it.lat to it.lon }
         val dropped = key != null && key != lastKey
         lastKey = key
-        if (!dropped || !animate) return
+        if (!dropped || !animate || !style.isFullyLoaded) return
         running.forEach { it.cancel() }
         ensureRipple(style)
-        running = listOf(drop(style), ripple(style))
+        running = listOf(drop(style, current), ripple(style, current))
         running.forEach { it.start() }
     }
 
@@ -187,10 +187,11 @@ internal class PinDropAnimator {
         )
     }
 
-    private fun drop(style: Style): ValueAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+    private fun drop(style: Style, current: () -> Boolean): ValueAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = DROP_MS
         interpolator = DECELERATE
         addUpdateListener { a ->
+            if (!alive(style, current)) return@addUpdateListener cancel()
             val t = a.animatedFraction
             val scale = 0.6f + 0.4f * t
             val lift = -24f * (1f - t)
@@ -211,10 +212,11 @@ internal class PinDropAnimator {
         }
     }
 
-    private fun ripple(style: Style): ValueAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+    private fun ripple(style: Style, current: () -> Boolean): ValueAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = RIPPLE_MS
         interpolator = DECELERATE
         addUpdateListener { a ->
+            if (!alive(style, current)) return@addUpdateListener cancel()
             val t = a.animatedFraction
             style.getLayer(PIN_RIPPLE_LAYER)?.setProperties(
                 PropertyFactory.circleRadius(32f * t),
@@ -222,6 +224,9 @@ internal class PinDropAnimator {
             )
         }
     }
+
+    /** A frame may touch [style] only while it is still the loaded style of the live generation (bug 14). */
+    private fun alive(style: Style, current: () -> Boolean) = current() && style.isFullyLoaded
 
     private companion object {
         const val DROP_MS = 220L

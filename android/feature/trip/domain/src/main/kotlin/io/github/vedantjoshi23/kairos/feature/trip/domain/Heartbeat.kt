@@ -79,3 +79,13 @@ object HeartbeatPolicy {
     fun shouldRaiseInterrupted(verdict: BootVerdict): Boolean =
         verdict == BootVerdict.STALE || verdict == BootVerdict.DIFFERENT_BOOT
 }
+
+/**
+ * Whether the app offers to resume at launch (bug 14): an armed trip record while no trip service
+ * runs in this process means the service died without ending the trip (a crash, a kill). The offer
+ * is independent of the crash report and of the R25 notification, so reopening the app by its icon
+ * always shows it. It never starts anything itself: resume is a foreground user action (R5, R25).
+ */
+object ResumeOffer {
+    fun shouldOffer(record: TripBootRecord?, serviceRunning: Boolean): Boolean = record != null && record.armed && !serviceRunning
+}

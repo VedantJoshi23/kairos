@@ -93,6 +93,7 @@ rule 1).
 | DIV-028 | `FEAT-ARRIVAL-ALARM` v1.2.1 §3 (R4 "per alarm", R22 no hidden default); `FEAT-ERRAND-TRIP` §3 (R4 for each stop); `FEAT-ROUTE-PREVIEW` v1.1.0 §3 (Suggest order, route origin); `ADR-0012` point 1 and `KC-196` (open-ended trip needs `roundtrip=true`); `FEAT-PLACE-SEARCH` v1.2.1 §2, §3 (bias is the viewport centre; identical rows collapse); `DOM-ROUTING` Invariant 2 | The arm form starts at a trip-scaled suggestion; R4 asks once per stop; a suggested order is a better order; the line starts at "You"; search is biased to where the user is | Bugs from release 1.0.0 QA (EVD-104, KC-295 to KC-297): (1) the form started at 10 km with no fix and never adopted the suggestion; (2) the errand R4 dialog came once per stop; (3) "Suggest order" could lengthen the path (gateway round trip); (4) the drawn line and pin-card distance kept the first fix; (5) search was unbiased at start and Photon's bias is weak; same-named station rows were not merged; (6) guidance "Then Turn left." and "this phone" copy. Proposed spec patches (owner proxy to ratify): ADR-0012 point 1 and KC-196 revised to the open path (`roundtrip=false&destination=any`), plus a "never longer than the user's order" rule with the label "Your order is already the shortest by road"; FEAT-ERRAND-TRIP states that R4 is checked per alarm and asked once for all affected stops; FEAT-PLACE-SEARCH adds a local-first gateway order and the merge of same-named, same-kind rows within 500 m. The gateway change needs a redeploy. **Owner-proxy ruling 2026-12-16 (KC-304):** ratified with Frozen patches ADR-0012 v0.2.0, ADR-0011 v0.1.1, FEAT-ARRIVAL-ALARM v1.2.2, FEAT-ERRAND-TRIP v0.3.0, FEAT-ROUTE-PREVIEW v1.3.0, FEAT-PLACE-SEARCH v1.3.0 and FEAT-PROVIDER-GATEWAY v1.3.0; four code changes ordered (R1 to R4 in Notes), R1 to R4 are in CI (EVD-107, run 49824530087); the row stays open until the gateway is redeployed with R4 and the open-path trip change. See Notes | `m8/bugbash-logic` | open | 2027-01-31 |  |
 | DIV-029 | As filed: `FEAT-ERRAND-TRIP` §3 ("Each is a full-height modal sheet like the arm form"); `UX-BRIEF` §3.2 (landscape sheets 480 dp, portrait unstated), §3.5. Corrected by the proxy: the quoted sentence is a KDoc in `ErrandFlow.kt`, not FEAT-ERRAND-TRIP; the credit rule is R11 (`DISC-HIDDEN-BUSINESS-RULES`, Law 10) and `STD-SKINS` rule 4 | The errand plan is a full-height modal sheet; portrait sheet width is the Material default (640 dp) | The plan opens half-height (partially expanded) so the map and its credit stay in view (bug-bash item 12); portrait sheets and the home bottom slot share a 560 dp cap so a tablet shows one width (item 11). Numbered from 040 to avoid collisions with a parallel agent. **Owner-proxy ruling 2026-12-16 (KC-305):** both ratified (UX-BRIEF §3.5 amendment, FEAT-ERRAND-TRIP v0.3.0); the credit must stay reachable at full height, so one code change is ordered (L1 in Notes) and the row stays open until it is in CI. See Notes | `m8/bugbash-layout` | code-fixed | 2027-01-15 | 2026-12-16 |
 | DIV-030 | `CONST-CORE` Law 1 (service death raises a loud, distinct alert); `FEAT-ARRIVAL-ALARM` v1.2.1 §3 (R25 service death: stale heartbeat raises the alert within the S3-measured bound; no automatic restart, R5); `ARCH-SYSTEM` §3 (safety path in a fresh process); `ADR-0005` | The trip service survives a crash of the map or UI, or a crash is caught and re-armed within a stated bound | `TripService`, the map and the UI share one process, so a native crash in MapLibre's render thread (SIGSEGV in `GL2Encoder::s_glDrawElements`, found in the store-screenshot bug bash, Pixel_8 emulator, versionCode 213) kills the foreground service and its heartbeat with it. The armed trip is unprotected until the 5-minute stale threshold and the next 9-minute inexact watchdog fire, then R25 rings; the user must open the app to resume (`START_NOT_STICKY`, no auto-restart). The alert is raised, so the Law's letter holds; the gap is up to about 14 minutes with no alarm armed. Part (a), the MapLibre trigger, is mitigated by a bump to 11.8.8 (KC-308); part (b), process isolation or a faster restart, is proposed and needs the owner proxy's ruling. Ruled 2026-12-16 (EVD-108, KC-309): interim approved (heartbeat-pushed watchdog, 30 s / 90 s / 5 min) with exit-reason logging; FEAT-ARRIVAL-ALARM v1.2.3, ADR-0005 v1.1.0, DISC-DATA-MODEL v1.5.3, STD-PERFORMANCE v1.1.1, STD-OBSERVABILITY v1.0.1; process isolation required, in its own ADR, after release unless a release gate trips. Code and tests landed (EVD-109, KC-310); isolation ADR-0015 is a Draft. See Notes | bug bash `m8/bugbash-crash` | both | 2027-01-31 |  |
+| DIV-031 | `FEAT-ARRIVAL-ALARM` v1.2.3 §3 (R25: a stale heartbeat raises the alert; "Open Kairos to resume" from the alert is the resume path); `CONST-CORE` Law 1 | After a crash during an armed trip the alert is immediate and the app offers to resume however it is reopened | A JVM exception on the main thread (bug 14, `IllegalStateException: Calling getLayer when a newer style is loading`) ended the process and the trip service with it. R25 waited for the watchdog (90 s in this branch, 9 to 14 minutes in the reporter's older build); reopening the app by its icon showed only the crash-report sheet, because the one resume path was the R25 notification's `EXTRA_RESUME`. Interim code, proposed for the owner proxy's ruling: the uncaught-exception handler raises R25 at once when the service runs in the crashing process (`CrashAlert`), and every launch offers "Resume your trip?" when a boot record is armed and no service runs (`ResumeOffer`), ahead of the crash sheet; nothing starts without the user's tap (R5). The map cause is fixed separately (style generations, `StyleGate`). See Notes | bug bash `m8/bugbash` (QA, foldable) | both | 2027-01-31 |  |
 
 **Status values:** `open` · `spec-updated` · `code-fixed` · `both`.
 **Due:** `YYYY-MM-DD`; required for adoption entries, empty otherwise.
@@ -1204,3 +1205,48 @@ v1.0.1 (rule 5 process exits). ARCH-SYSTEM is unchanged until the isolation ADR.
 the interim code and tests landed and ADR-0015 exists as a Draft. The isolation build itself and
 the release gates remain open work under ADR-0015; the due date (2027-01-31) applies to it.
 
+#### DIV-031
+
+Found by the QA reporter on a foldable (bug 14, Critical). Numbered DIV-031, EVD-110 and KC-311 on.
+The reporter's log and screenshot are not on the build VM, so the cause rests on the exception text
+and the code.
+
+**Cause of the crash (KC-311).** MapLibre's `Style` throws `IllegalStateException` ("Calling
+getLayer when a newer style is loading") when an old `Style` is used after `setStyle` has begun a
+newer one. Kairos held an old `Style` across frames in `PinDropAnimator` (`MapRings.kt`): its two
+`ValueAnimator` update listeners call `style.getLayer(...)` every frame for 220 and 400 ms, and a
+skin switch (`LaunchedEffect(styleJson)` in `KairosMap.kt`) neither stopped them nor checked the
+style. An animator listener runs from the Choreographer, outside every `runCatching` in the file, so
+the exception is uncaught and ends the process. A fold is the same race with more time: the activity
+is recreated, the old map is stopped and destroyed while the animator still holds its style. Fix:
+`StyleGate` generations (a switch starts a new generation; the animator checks it and
+`style.isFullyLoaded` each frame and cancels itself), the animator is cancelled at the switch, at
+ON_STOP and at ON_DESTROY, the load callback draws only if it is still the current generation, and
+`drawOverlays` and `drawGrid` return when their style is not fully loaded. Overlays and the grid are
+re-applied from the new style's own load callback, as before. This is inferred from the exception
+text and the code, not from the log: confidence about 80 percent that the animator is the escaping
+access (the other accesses are inside `runCatching`, which only reports).
+
+**Why the trip was lost and nothing was offered (KC-312).** The trip service runs in the app
+process, so the crash ended it (ADR-0015 is the isolation; `START_NOT_STICKY`, R5). The boot record
+stays armed and the heartbeat watchdog survives a crash (it is an AlarmManager alarm, not process
+state), so on this branch R25 rings within about 90 to 120 seconds of the last heartbeat; the
+reporter's build had the 5-minute and 9-minute thresholds, which fits "no notification appeared"
+within a short test. `CrashGuard` only wrote the report and passed the exception on: it neither
+ended nor erased the trip. The resume path existed only in the R25 notification
+(`AlarmActivity.EXTRA_RESUME` to `MainActivity`), so a user who reopened the app by its icon saw the
+crash sheet and no offer. Fix: `CrashAlert.onProcessCrash` raises R25 from the crashing thread at
+once and reschedules the watchdog; `ResumeOffer` and `ResumeOfferDialog` offer to resume on every
+start when a trip record is armed and no service runs, before the crash sheet.
+
+**Decision needed.** The immediate R25 at crash time and the launch offer go beyond FEAT-ARRIVAL-ALARM
+v1.2.3 §3, which names the notification as the resume path. They are additions that make the alert
+earlier and the resume reachable, never later or silent. Proposed: the owner proxy rules and the
+feature spec records both (FEAT-ARRIVAL-ALARM v1.2.4). Status: `code-fixed`, spec change proposed.
+
+**ADR-0015 release gate (b).** A process crash during an armed trip has now been reported on a real
+foldable (the reporter's device). Read literally, gate (b) has tripped. What can be told: the cause
+is a Kairos UI-thread bug, not a native fault, and it is fixed here. What cannot: whether it
+reproduces on a matrix device (STD-TESTING rule 8) without the fix, and whether the owner proxy
+counts a fixed, understood bug as the gate's "reproduces". The lead decides; the safety effect of
+isolation (the trip surviving any UI crash) is unchanged by this fix.

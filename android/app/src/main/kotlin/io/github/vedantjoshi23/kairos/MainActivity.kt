@@ -83,6 +83,7 @@ import io.github.vedantjoshi23.kairos.feature.trip.platform.ErrandIntents
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripAlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripCommuteMode
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
+import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.InterruptedTrip
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripSummaries
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmContext
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmTripSheet
@@ -136,6 +137,9 @@ class MainActivity : ComponentActivity() {
     private val settings by lazy { MapSettings(applicationContext) }
 
     private val crashSheet = CrashSheetState()
+
+    /** An interrupted trip to resume (bug 14): shown ahead of the crash report, whatever that sheet does. */
+    private val resumeOffer = ResumeOfferState()
 
     /** Settings › "Show the tour": set by Settings, taken by the map when it is back in front (FEAT-GUIDED-TOUR). */
     private val tourRequests = MutableStateFlow(false)
@@ -232,7 +236,12 @@ class MainActivity : ComponentActivity() {
                                 flat = flat,
                                 onOpenSettings = { nav.navigate(SettingsRoutes.ROOT) },
                             )
-                            report?.let { r ->
+                            val offer = resumeOffer.record.value
+                            // A trip that started meanwhile ends the offer.
+                            LaunchedEffect(offer, TripService.active.collectAsState().value) { if (TripService.active.value) resumeOffer.clear() }
+                            offer?.let { ResumeOfferDialog(it, onResume = ::resumeInterruptedTrip, onLater = { resumeOffer.clear() }) }
+                            // The report waits behind the offer: it is never the only thing shown after a crash.
+                            report?.takeIf { offer == null }?.let { r ->
                                 CrashSheet(
                                     report = r,
                                     onView = {
@@ -255,6 +264,24 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         // Not setIntent: the launch intent stays the activity's own, so a recreation never re-asks.
         if (asksToConfirmEnd(intent)) confirmEndFromNotification = true
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // An armed trip with no service in this process: the service died without ending it (a crash or a kill).
+        // Not while this very launch is resuming it ([AlarmActivity.EXTRA_RESUME]); a trip starting clears the offer.
+        if (!intent.getBooleanExtra(AlarmActivity.EXTRA_RESUME, false)) {
+            lifecycleScope.launch {
+                val stored = InterruptedTrip.pending(applicationContext)
+                resumeOffer.update(stored, serviceRunning = TripService.active.value)
+            }
+        }
+    }
+
+    /** The offer's Resume: a foreground user action, so the service may start (R25, R5). */
+    private fun resumeInterruptedTrip() {
+        resumeOffer.clear()
+        startTripService(Intent(this, TripService::class.java).setAction(TripService.ACTION_RESUME))
     }
 
     // The alert adapter opens the alarm screen itself while the app is in front (AppForeground).
@@ -321,9 +348,10 @@ class MainActivity : ComponentActivity() {
         var pendingAfterConsent by remember { mutableStateOf<(() -> Unit)?>(null) }
         var me by remember { mutableStateOf<LocationFixDto?>(null) }
         var camera by remember { mutableStateOf<CameraRequest?>(null) }
-        var destination by remember { mutableStateOf<LatLng?>(null) }
+        // Saved across a configuration change (bug 15): a fold or resize recreates the activity.
+        var destination by rememberSavedPin()
         // The pin's name: "Dropped pin" for a long-press, the place's name for a search result.
-        var destinationLabel by remember { mutableStateOf(PIN_LABEL) }
+        var destinationLabel by rememberSaveable { mutableStateOf(PIN_LABEL) }
         var searchOpen by remember { mutableStateOf(false) }
         // The viewport centre once the camera settles: the search bias (FEAT-PLACE-SEARCH §2).
         var viewportCentre by remember { mutableStateOf<LatLng?>(null) }
@@ -333,7 +361,7 @@ class MainActivity : ComponentActivity() {
         var pinDrops by remember { mutableIntStateOf(0) }
         // Layout rework: the running trip shows as a small widget until expanded; kept across rotation.
         var tripExpanded by rememberSaveable { mutableStateOf(false) }
-        var arming by remember { mutableStateOf(false) }
+        var arming by rememberSaveable { mutableStateOf(false) }
         var locating by remember { mutableStateOf(false) }
         var following by remember { mutableStateOf(true) }
         var mapError by remember { mutableStateOf<Throwable?>(null) }
@@ -474,6 +502,14 @@ class MainActivity : ComponentActivity() {
         }
 
         BackHandler(enabled = destination != null && !tripActive) { destination = null }
+
+        // After a recreation (a fold or resize) the pin and its card are back but the held fix and the camera are not:
+        // bring the pin into view, and take one fix, only once the disclosure is in force, so the card's distance and the
+        // form's suggestion read the user's position again (bug 15). Nothing is asked; no trip, no new prompt.
+        LaunchedEffect(Unit) { destination?.let { camera = CameraRequest.Reveal(it.lat, it.lon) } }
+        LaunchedEffect(disclosed) {
+            if (disclosed && !tripActive && me == null && destination != null) findFix(location, ctx)?.let { me = it }
+        }
 
         // FEAT-GUIDED-TOUR: opt-in only. A trip, search, a pin or a dialog ends it; a request from Settings starts it.
         val tour = rememberTourState(

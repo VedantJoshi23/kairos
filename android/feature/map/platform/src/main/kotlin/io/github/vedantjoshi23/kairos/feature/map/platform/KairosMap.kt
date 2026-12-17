@@ -179,14 +179,23 @@ fun KairosMap(
     val currentPan = rememberUpdatedState(onUserPan)
     val currentIdle = rememberUpdatedState(onCameraIdle)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val gate = remember { StyleGate() }
+    val pinDrop = remember { PinDropAnimator() }
+    DisposableEffect(Unit) { onDispose { pinDrop.cancel() } }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> mapView.onStart()
                 Lifecycle.Event.ON_RESUME -> mapView.onResume()
                 Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                Lifecycle.Event.ON_STOP -> mapView.onStop()
-                Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
+                Lifecycle.Event.ON_STOP -> {
+                    pinDrop.cancel()
+                    mapView.onStop()
+                }
+                Lifecycle.Event.ON_DESTROY -> {
+                    pinDrop.cancel()
+                    mapView.onDestroy()
+                }
                 else -> Unit
             }
         }
@@ -205,7 +214,7 @@ fun KairosMap(
                 true
             }
             map.addOnCameraIdleListener {
-                map.style?.let { s -> drawGrid(map, s, currentGrid.value) }
+                map.loadedStyle()?.let { s -> drawGrid(map, s, currentGrid.value) }
                 map.cameraPosition.target?.let { t -> currentIdle.value(t.latitude, t.longitude) }
             }
             map.addOnCameraMoveListener { currentBearing.value(map.cameraPosition.bearing.toFloat()) }
@@ -225,11 +234,18 @@ fun KairosMap(
         }
     }
 
-    // Skin switch: the camera is untouched, overlays and grid are redrawn (C1, J2).
+    // Skin switch: the camera is untouched, overlays and grid are redrawn (C1, J2). Bug 14: a switch
+    // starts a new style generation and stops the pin animation first, so nothing holds the old
+    // Style while a newer one loads (MapLibre throws "Calling getLayer when a newer style is
+    // loading"), and a switch overtaken by a newer one draws nothing. Overlays and grid are
+    // re-applied in the new style's own load callback.
     LaunchedEffect(styleJson) {
         mapView.getMapAsync { map ->
+            val generation = gate.beginSwitch()
+            pinDrop.cancel()
             runCatching {
                 map.setStyle(Style.Builder().fromJson(styleJson)) { style ->
+                    if (!gate.isCurrent(generation) || !style.isFullyLoaded) return@setStyle
                     runCatching {
                         drawOverlays(style, currentOverlays.value)
                         drawGrid(map, style, currentGrid.value)
@@ -238,20 +254,19 @@ fun KairosMap(
             }.onFailure(onError)
         }
     }
-    val pinDrop = remember { PinDropAnimator() }
-    DisposableEffect(Unit) { onDispose { pinDrop.cancel() } }
     LaunchedEffect(overlays) {
         mapView.getMapAsync { map ->
-            map.style?.let { s ->
+            map.loadedStyle()?.let { s ->
+                val generation = gate.current
                 runCatching {
                     drawOverlays(s, overlays)
-                    pinDrop.onOverlays(s, overlays, animate)
+                    pinDrop.onOverlays(s, overlays, animate) { gate.isCurrent(generation) }
                 }.onFailure(onError)
             }
         }
     }
     LaunchedEffect(showGrid) {
-        mapView.getMapAsync { map -> map.style?.let { s -> drawGrid(map, s, showGrid) } }
+        mapView.getMapAsync { map -> map.loadedStyle()?.let { s -> drawGrid(map, s, showGrid) } }
     }
     // 3D shows a tilted camera; 2D is flat and tilt gestures are off. A skin switch keeps the
     // centre and zoom (FEAT-SKINNED-MAP §3); only the 2D/3D button also zooms in (ZoomAtLeast).
@@ -300,7 +315,7 @@ fun KairosMap(
                         .build()
                     move(map, CameraUpdateFactory.newCameraPosition(position), animate, 600)
                 }
-                is CameraRequest.Fit -> fitPoints(map, mapView.height, request, top, bottom, density, animate)
+                is CameraRequest.Fit -> fitPoints(map, mapView.height, request, top, bottom, density, animate, mapView.width)
                 is CameraRequest.ZoomAtLeast -> {
                     val cam = map.cameraPosition
                     if (cam.zoom < request.zoom) move(map, CameraUpdateFactory.zoomTo(request.zoom), animate, 500)
@@ -439,6 +454,7 @@ internal fun drawOverlaysForTest(style: Style, overlays: List<Overlay>) = drawOv
  * never moves the camera: only the user, locate-me and a trip's follow do (EVD-077).
  */
 private fun drawOverlays(style: Style, overlays: List<Overlay>) {
+    if (!style.isFullyLoaded) return
     drawRings(style, overlays)
     val road = overlays.filter { it.kind == Overlay.Kind.ROAD_PATH }
     val line = road.ifEmpty { overlays.filter { it.kind == Overlay.Kind.PATH } }
@@ -515,6 +531,7 @@ private const val GRID_SOURCE = "kairos-grid"
 
 /** The tactical skin's live grid: about eight lines across the view, at a round spacing. */
 private fun drawGrid(map: MapLibreMap, style: Style, show: Boolean) {
+    if (!style.isFullyLoaded) return
     val existing = style.getSourceAs<GeoJsonSource>(GRID_SOURCE)
     if (!show) {
         existing?.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
