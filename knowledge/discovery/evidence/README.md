@@ -6935,6 +6935,42 @@ claims:
     investigation: technical-architecture
 ```
 
+## EVD-115
+
+```yaml
+id: EVD-115
+type: implementation
+source: >
+  Implementation on m8/bugbash of the owner-proxy rulings DIV-032 (T1 to T5) and DIV-033 (G1), 2026-12-17:
+  MainActivity, TripCamera (new), KairosMap (CameraRequest.Fit), KairosMapFit (fitPoints), FitNeed (new, map
+  domain), the gateway's Gateway.search and Providers.nearbyExtras; JVM tests TripCameraTest, FitNeedTest,
+  BoostSearchTest. CI run ids are in the DIV-032 and DIV-033 Notes.
+claims:
+  - id: KC-330
+    statement: >
+      DIV-032 T1 to T5 are implemented as ruled: holdStartFrame is removed and the trip-start effect sets
+      following = tripActive; TripCamera.request returns the guidance camera, else a Fit of "You" and the next
+      stop (maxZoom 16, onlyIfNeeded unless forced), else Center(You, 13); the fix collector calls it with
+      force = false, the two trip-start sites and locate-me with force = true; CameraRequest.Fit gains maxZoom
+      and onlyIfNeeded, fitPoints uses getCameraForLatLngBounds with the same FitPadding, caps the zoom and
+      skips the move by the pure FitNeed.needed; followAfterGuidance turns following on when guidance starts
+      during a trip. Checked on a device by QA-PLAN 16.13.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-115, EVD-114]
+    investigation: technical-architecture
+  - id: KC-331
+    statement: >
+      DIV-033 G1 is implemented as ruled: Providers.nearbyExtras drops boost extras beyond LOCAL_RADIUS_M when
+      a bias is set and a primary result is near it, and Gateway.search applies it to the extras after the
+      samePlace filter; primaryCount, boostApplied and the boost cache are unchanged. BoostSearchTest has the
+      three fixtures (Berlin primary, all-far primary, no bias). The redeploy and the HTTPS check remain.
+    status: fact
+    confidence: 85
+    evidence_ids: [EVD-115, EVD-114]
+    investigation: technical-architecture
+```
+
 ## Open Questions and Gaps (per OV-000 gap detection)
 
 Ranked by how much they block downstream work.
