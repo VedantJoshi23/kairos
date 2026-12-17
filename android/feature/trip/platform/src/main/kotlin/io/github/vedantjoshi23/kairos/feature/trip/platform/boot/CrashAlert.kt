@@ -28,7 +28,8 @@ object CrashAlert {
     ): Boolean {
         if (!serviceRunning) return false
         val record = runCatching { runBlocking { withTimeoutOrNull(READ_TIMEOUT_MS) { readRecord() } } }.getOrNull()
-        val raised = record != null && ResumeOffer.shouldOffer(record, serviceRunning = false) &&
+        val raised = record != null &&
+            ResumeOffer.shouldOffer(record, serviceRunning = false) &&
             runCatching { raise(record) }.isSuccess
         // Whatever happened above, the watchdog stays the backstop: it repeats the alert until the trip resumes or ends.
         runCatching { Watchdog.schedule(context, if (raised) SafetyTiming.WATCHDOG_PERIOD_MS else SafetyTiming.WATCHDOG_ARMED_DELAY_MS) }

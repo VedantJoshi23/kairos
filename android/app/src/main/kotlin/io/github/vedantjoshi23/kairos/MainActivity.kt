@@ -83,8 +83,8 @@ import io.github.vedantjoshi23.kairos.feature.trip.platform.ErrandIntents
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripAlarmDefaults
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripCommuteMode
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripService
-import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.InterruptedTrip
 import io.github.vedantjoshi23.kairos.feature.trip.platform.TripSummaries
+import io.github.vedantjoshi23.kairos.feature.trip.platform.boot.InterruptedTrip
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmContext
 import io.github.vedantjoshi23.kairos.feature.trip.ui.ArmTripSheet
 import io.github.vedantjoshi23.kairos.feature.trip.ui.CommuteModeChooser

@@ -21,8 +21,8 @@ class FitPaddingTest {
         val w = 2200
         val h = 1800
         val i = FitPadding.compute(w, h, topPx = 300.0, bottomPx = 1000.0, reserveBottomPx = 0, density = 2.6f)
-        assertTrue("height box " + boxH(h, i), boxH(h, i) >= h * FitPadding.MIN_BOX_FRACTION - 1)
-        assertTrue("width box " + boxW(w, i), boxW(w, i) >= w * 0.8)
+        assertTrue(boxH(h, i) >= h * FitPadding.MIN_BOX_FRACTION - 1, "height box " + boxH(h, i))
+        assertTrue(boxW(w, i) >= w * 0.8, "width box " + boxW(w, i))
     }
 
     @Test fun paddingNeverEatsTheBoxEvenWithHugeChrome() {
